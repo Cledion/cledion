@@ -1,0 +1,1434 @@
+{
+  "$defs": {
+    "AgreementCase": {
+      "additionalProperties": false,
+      "description": "One case of the two-person check, as the platform's kit compared its two answers.",
+      "properties": {
+        "agree": {
+          "description": "Whether the two answers agree under the score kit's comparison.",
+          "title": "Agree",
+          "type": "boolean"
+        },
+        "case_id": {
+          "description": "The case: one of `labels.json`'s two-person cases.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Case Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "case_id",
+        "agree"
+      ],
+      "title": "AgreementCase",
+      "type": "object"
+    },
+    "DecidedBy": {
+      "additionalProperties": false,
+      "description": "The gate that decided the verdict, and why.",
+      "properties": {
+        "gate": {
+          "description": "The deciding gate: one of `gates`, run.",
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Gate",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why, as a code (`within_margin`).",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "reason"
+      ],
+      "title": "DecidedBy",
+      "type": "object"
+    },
+    "DifferenceEstimate": {
+      "additionalProperties": false,
+      "description": "A paired difference (a candidate minus the live system) with its interval.",
+      "properties": {
+        "ci": {
+          "description": "Its interval: lower, then upper bound.",
+          "items": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Ci",
+          "type": "array"
+        },
+        "mean": {
+          "description": "The difference.",
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "title": "Mean",
+          "type": "number"
+        },
+        "method": {
+          "const": "paired_bootstrap_by_group",
+          "description": "How the interval was computed: a paired bootstrap over the cases' groups.",
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mean",
+        "ci",
+        "method"
+      ],
+      "title": "DifferenceEstimate",
+      "type": "object"
+    },
+    "GateOutcome": {
+      "additionalProperties": false,
+      "description": "How one gate came out.",
+      "properties": {
+        "gate": {
+          "description": "The gate, 1 to 6.",
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Gate",
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why, as a code (`within_margin`, `outside_margin`, `people_disagree`, `not_run_in_an_audit`); null when there is nothing to add.",
+          "title": "Reason"
+        },
+        "status": {
+          "description": "How it came out.",
+          "enum": [
+            "passed",
+            "failed",
+            "not_run"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "status",
+        "reason"
+      ],
+      "title": "GateOutcome",
+      "type": "object"
+    },
+    "Hosting": {
+      "additionalProperties": false,
+      "description": "Where the chosen model would run, for the app's cost formulas (v0).",
+      "properties": {
+        "gpu": {
+          "description": "The GPU (`L4`).",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Gpu",
+          "type": "string"
+        },
+        "gpus": {
+          "description": "How many.",
+          "minimum": 1,
+          "title": "Gpus",
+          "type": "integer"
+        },
+        "hourly_usd": {
+          "description": "Dollars per GPU-hour.",
+          "exclusiveMinimum": 0.0,
+          "title": "Hourly Usd",
+          "type": "number"
+        },
+        "operations_usd_month": {
+          "default": 0.0,
+          "description": "Operations, dollars a month, this process's share.",
+          "minimum": 0.0,
+          "title": "Operations Usd Month",
+          "type": "number"
+        },
+        "processes_sharing": {
+          "default": 1,
+          "description": "How many processes share these GPUs, each as its adapter.",
+          "minimum": 1,
+          "title": "Processes Sharing",
+          "type": "integer"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where it would run.",
+          "title": "Region"
+        },
+        "standby": {
+          "default": false,
+          "description": "A second copy on standby doubles the GPU cost.",
+          "title": "Standby",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "gpu",
+        "gpus",
+        "hourly_usd"
+      ],
+      "title": "Hosting",
+      "type": "object"
+    },
+    "Intervals": {
+      "additionalProperties": false,
+      "description": "The settings every interval of the file was computed with.",
+      "properties": {
+        "level": {
+          "description": "The intervals' level: 0.95.",
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Level",
+          "type": "number"
+        },
+        "resamples": {
+          "description": "Each bootstrap's resamples.",
+          "minimum": 1,
+          "title": "Resamples",
+          "type": "integer"
+        },
+        "seed": {
+          "description": "The bootstraps' seed, fixed before the run: not the audit's draw's (`audit.seed`) nor the sample's (the predictions' `sample_seed`).",
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "level",
+        "resamples",
+        "seed"
+      ],
+      "title": "Intervals",
+      "type": "object"
+    },
+    "RepeatCheck": {
+      "additionalProperties": false,
+      "description": "The repeat check: each case answered twice, on a fresh server each time.",
+      "properties": {
+        "compared": {
+          "description": "The cases whose two replies were compared.",
+          "minimum": 0,
+          "title": "Compared",
+          "type": "integer"
+        },
+        "differed": {
+          "description": "Of them, the cases whose replies' bytes differed.",
+          "minimum": 0,
+          "title": "Differed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compared",
+        "differed"
+      ],
+      "title": "RepeatCheck",
+      "type": "object"
+    },
+    "ScoreEstimate": {
+      "additionalProperties": false,
+      "description": "A rate with its interval.",
+      "properties": {
+        "ci": {
+          "description": "Its interval: lower, then upper bound.",
+          "items": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Ci",
+          "type": "array"
+        },
+        "mean": {
+          "description": "The rate.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean",
+          "type": "number"
+        },
+        "method": {
+          "description": "How the interval was computed.",
+          "enum": [
+            "wilson",
+            "bootstrap_by_group"
+          ],
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mean",
+        "ci",
+        "method"
+      ],
+      "title": "ScoreEstimate",
+      "type": "object"
+    },
+    "SettledShare": {
+      "additionalProperties": false,
+      "description": "How many of the test set's expected answers were settled one way.",
+      "properties": {
+        "cases": {
+          "description": "The cases settled that way.",
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "how": {
+          "description": "By a rule written as code, by a person, or not settled.",
+          "enum": [
+            "rule",
+            "person",
+            "unsettled"
+          ],
+          "title": "How",
+          "type": "string"
+        },
+        "share": {
+          "description": "Their share of the test set's cases.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "how",
+        "cases",
+        "share"
+      ],
+      "title": "SettledShare",
+      "type": "object"
+    },
+    "SliceScore": {
+      "additionalProperties": false,
+      "description": "The live system's score on one slice.",
+      "properties": {
+        "cases": {
+          "description": "The cases in the slice.",
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "label": {
+          "description": "The slice's label: one of the test set's `slices`.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Label",
+          "type": "string"
+        },
+        "name": {
+          "description": "The slice, for a person (`lang: de`).",
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "score": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "The score on them, with its Wilson interval."
+        },
+        "value": {
+          "description": "The cases' value for it.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "value",
+        "cases",
+        "score"
+      ],
+      "title": "SliceScore",
+      "type": "object"
+    },
+    "SweepPoint": {
+      "additionalProperties": false,
+      "description": "One point of the concurrency sweep: so many requests in flight, at the process's real\ntoken lengths.",
+      "properties": {
+        "concurrency": {
+          "description": "The requests kept in flight.",
+          "minimum": 1,
+          "title": "Concurrency",
+          "type": "integer"
+        },
+        "cut_requests": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The replies cut at the token limit (`finish_reason` `length`); absent means 0. More than 5% of `requests` (`cut_requests` x 20 > `requests`) fails the point.",
+          "title": "Cut Requests"
+        },
+        "error_requests": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The requests that got no answer: an error, a server's error, or a stream that ended without its `[DONE]` or past its deadline; absent means 0. Any fails the point.",
+          "title": "Error Requests"
+        },
+        "not_sent": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The calls left unsent once a request had errored and stopped the point; absent means 0. They count in none of the other counts nor in `p95_ms`.",
+          "title": "Not Sent"
+        },
+        "output_tokens_per_s_total": {
+          "description": "Every reply's output tokens over the point's wall-clock seconds.",
+          "minimum": 0.0,
+          "title": "Output Tokens Per S Total",
+          "type": "number"
+        },
+        "p95_ms": {
+          "description": "The 95th percentile (nearest rank) of the time from a request to its whole reply, in milliseconds, over every request the point sent (those that errored or were cut too).",
+          "minimum": 0.0,
+          "title": "P95 Ms",
+          "type": "number"
+        },
+        "requests": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The requests the point sent: with `not_sent`, at least 20 and at least its `concurrency` (fewer never reached that level). Required beside `error_requests`, `cut_requests` or `not_sent`.",
+          "title": "Requests"
+        }
+      },
+      "required": [
+        "concurrency",
+        "p95_ms",
+        "output_tokens_per_s_total"
+      ],
+      "title": "SweepPoint",
+      "type": "object"
+    },
+    "SystemUsage": {
+      "additionalProperties": false,
+      "description": "One system's measured usage on the test set (1.1): counts the predictions and the\nreferences hold, never a price or a cost (the app's formulas make those).",
+      "properties": {
+        "latency_p50_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The calls' median latency, in milliseconds; null when none was measured.",
+          "title": "Latency P50 Ms"
+        },
+        "latency_p95_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Their 95th-percentile latency, in milliseconds; null when none was measured.",
+          "title": "Latency P95 Ms"
+        },
+        "requests": {
+          "description": "The calls measured: the live system's recorded calls (its references), or every prediction line of the system (both repeats).",
+          "minimum": 0,
+          "title": "Requests",
+          "type": "integer"
+        },
+        "system": {
+          "description": "The system: `live`, or a candidate's `system`.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "System",
+          "type": "string"
+        },
+        "tokens_in": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The input tokens of those calls, summed; null when none was counted.",
+          "title": "Tokens In"
+        },
+        "tokens_out": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The output tokens of those calls, summed; null when none was counted.",
+          "title": "Tokens Out"
+        }
+      },
+      "required": [
+        "system",
+        "requests",
+        "tokens_in",
+        "tokens_out",
+        "latency_p50_ms",
+        "latency_p95_ms"
+      ],
+      "title": "SystemUsage",
+      "type": "object"
+    },
+    "TestSetRef": {
+      "additionalProperties": false,
+      "description": "The test set a later record was made from: its version, the hash of its cases, how many\nthere are, and the hash of its manifest.",
+      "properties": {
+        "cases": {
+          "description": "How many cases it holds (the manifest's `counts.cases`).",
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "cases_sha256": {
+          "description": "SHA-256 of `cases.jsonl` (the manifest's `cases_sha256`).",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Cases Sha256",
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "description": "SHA-256 of `manifest.json`'s bytes: it pins the output fields and the slices the record was made with, which the cases' hash does not.",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "version": {
+          "description": "The test set's version (the manifest's `version`).",
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "cases_sha256",
+        "cases",
+        "manifest_sha256"
+      ],
+      "title": "TestSetRef",
+      "type": "object"
+    },
+    "Throughput": {
+      "additionalProperties": false,
+      "description": "What one open model sustained on one GPU (1.2), measured by the platform's own requests on\nthe test set's cases: counts, times and speeds, never a cost.",
+      "properties": {
+        "decode_tokens_per_s_p50": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The median of each request's decode speed (its output tokens after the first, over the seconds from the first token to the last), one request in flight; null when no request was streamed.",
+          "title": "Decode Tokens Per S P50"
+        },
+        "goal_p95_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The goal the sweep was read against: the 95th percentile of the time to the whole reply, in milliseconds; null when no sweep ran.",
+          "title": "Goal P95 Ms"
+        },
+        "gpu": {
+          "description": "The GPU's name, as `nvidia-smi` gives it (`NVIDIA L4`).",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Gpu",
+          "type": "string"
+        },
+        "gpus": {
+          "description": "How many GPUs served the model.",
+          "minimum": 1,
+          "title": "Gpus",
+          "type": "integer"
+        },
+        "input_tokens_p50": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The median (nearest rank) of the requests' input tokens; null when none.",
+          "title": "Input Tokens P50"
+        },
+        "max_concurrency_meeting_goal": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "c*: the most requests in flight this GPU held without failing the goal, the last point of the sweep before the first that failed it; the last point when none failed (the sweep reached its cap: a lower bound); 0 when the first failed (the model does not fit one GPU at this goal); null when no sweep ran.",
+          "title": "Max Concurrency Meeting Goal"
+        },
+        "measured_at": {
+          "description": "When the measuring ended.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "Measured At",
+          "type": "string"
+        },
+        "output_tokens_p50": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The median (nearest rank) of the replies' output tokens; null when none.",
+          "title": "Output Tokens P50"
+        },
+        "sweep": {
+          "description": "The sweep's points, by concurrency rising, each once, up to and with the first that failed the goal: any `error_requests`, more than 5% `cut_requests`, or its `p95_ms` over `goal_p95_ms`; empty when no sweep ran.",
+          "items": {
+            "$ref": "#/$defs/SweepPoint"
+          },
+          "title": "Sweep",
+          "type": "array"
+        },
+        "ttft_ms_p50": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The median time to the first token, in milliseconds, one request in flight; null when no request was streamed.",
+          "title": "Ttft Ms P50"
+        },
+        "ttft_ms_p95": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its 95th percentile (nearest rank); null when no request was streamed.",
+          "title": "Ttft Ms P95"
+        }
+      },
+      "required": [
+        "gpu",
+        "gpus",
+        "measured_at",
+        "input_tokens_p50",
+        "output_tokens_p50",
+        "ttft_ms_p50",
+        "ttft_ms_p95",
+        "decode_tokens_per_s_p50",
+        "goal_p95_ms",
+        "max_concurrency_meeting_goal",
+        "sweep"
+      ],
+      "title": "Throughput",
+      "type": "object"
+    },
+    "VerdictAgreement": {
+      "additionalProperties": false,
+      "description": "The two-person agreement (gate 3), computed by the platform with the score kit from the\ntwo answers per case that `labels.json`'s two-person check holds; never written by the app.",
+      "properties": {
+        "agreed": {
+          "description": "How many of them agree.",
+          "minimum": 0,
+          "title": "Agreed",
+          "type": "integer"
+        },
+        "cases": {
+          "description": "Each case of the two-person check, once, and whether it agrees.",
+          "items": {
+            "$ref": "#/$defs/AgreementCase"
+          },
+          "minItems": 1,
+          "title": "Cases",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cases",
+        "agreed"
+      ],
+      "title": "VerdictAgreement",
+      "type": "object"
+    },
+    "VerdictAudit": {
+      "additionalProperties": false,
+      "description": "The audit of the agreed cases (1.1): the predictions' `to_audit`, settled blind.",
+      "properties": {
+        "agreed_wrong": {
+          "description": "Of the drawn cases that were settled, how many cases (not fields) the live system and the candidate agreed on and were both wrong, by the settled expected answers: a case counts once when any of its output fields is wrong.",
+          "minimum": 0,
+          "title": "Agreed Wrong",
+          "type": "integer"
+        },
+        "drawn": {
+          "description": "The agreed cases drawn: the count of the predictions' `to_audit`.",
+          "minimum": 0,
+          "title": "Drawn",
+          "type": "integer"
+        },
+        "rate": {
+          "description": "Each agreed case's chance of being drawn: the predictions' `audit_rate`.",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Rate",
+          "type": "number"
+        },
+        "seed": {
+          "description": "The seed of the audit's draw: the predictions' `audit_seed` (7 in our own runs); not the bootstraps' (`run.intervals.seed`), which may hold the same number.",
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drawn",
+        "rate",
+        "seed",
+        "agreed_wrong"
+      ],
+      "title": "VerdictAudit",
+      "type": "object"
+    },
+    "VerdictBaseline": {
+      "additionalProperties": false,
+      "description": "The live system (the predictions' system `live`), scored on the same cases.",
+      "properties": {
+        "absolute_accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightedEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.1. Its absolute accuracy against the settled expected answers, estimated with inverse-probability weights (gate 2 reads the live system's); absent in 1.0. In the first pilots, gate 2 reads the full random sample's estimate (the predictions' `to_sample`; blind, unweighted), with this inverse-probability-weighted estimate reported beside it: if the two differ by more than the noise floor, gate 2 fails with reason `audit_mismatch`. A verdict member for the sample's estimate waits for 1.2."
+        },
+        "model": {
+          "description": "The live system's model.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its provider; null when unknown.",
+          "title": "Provider"
+        },
+        "score": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "Its score, with its Wilson interval."
+        },
+        "score_by_group": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "Its score, with an interval from a bootstrap over the cases' groups."
+        },
+        "slices": {
+          "description": "Its score on each slice: each label's values, each once.",
+          "items": {
+            "$ref": "#/$defs/SliceScore"
+          },
+          "title": "Slices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "model",
+        "score",
+        "score_by_group",
+        "slices"
+      ],
+      "title": "VerdictBaseline",
+      "type": "object"
+    },
+    "VerdictCandidate": {
+      "additionalProperties": false,
+      "description": "One open model scored against the live system.",
+      "properties": {
+        "absolute_accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightedEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.1. Its absolute accuracy against the settled expected answers, estimated with inverse-probability weights (gate 2 reads the live system's); absent in 1.0. In the first pilots, gate 2 reads the full random sample's estimate (the predictions' `to_sample`; blind, unweighted), with this inverse-probability-weighted estimate reported beside it: if the two differ by more than the noise floor, gate 2 fails with reason `audit_mismatch`. A verdict member for the sample's estimate waits for 1.2."
+        },
+        "difference": {
+          "$ref": "#/$defs/DifferenceEstimate",
+          "description": "It minus the live system, paired over the same cases."
+        },
+        "latency_p50_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its median latency, in milliseconds.",
+          "title": "Latency P50 Ms"
+        },
+        "latency_p95_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its 95th-percentile latency, in milliseconds.",
+          "title": "Latency P95 Ms"
+        },
+        "model": {
+          "description": "The model.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Model",
+          "type": "string"
+        },
+        "repeat_check": {
+          "$ref": "#/$defs/RepeatCheck",
+          "description": "How many of its replies differed on repeat."
+        },
+        "score": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "Its score, with its Wilson interval."
+        },
+        "score_by_group": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "Its score, with an interval from a bootstrap over the cases' groups."
+        },
+        "slices": {
+          "description": "Its results on each slice: each label's values, each once.",
+          "items": {
+            "$ref": "#/$defs/VerdictSlice"
+          },
+          "title": "Slices",
+          "type": "array"
+        },
+        "system": {
+          "description": "Its id in the predictions (`systems`).",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "System",
+          "type": "string"
+        },
+        "throughput": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Throughput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.2. Its throughput on one GPU: its system's `throughput` in the predictions, copied as it is; absent when they hold none, and in 1.0 and 1.1."
+        },
+        "tuned": {
+          "default": false,
+          "description": "Whether it was post-trained for the process.",
+          "title": "Tuned",
+          "type": "boolean"
+        },
+        "worst_slice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerdictSlice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its slice with the lowest difference: one of `slices`; null with none."
+        }
+      },
+      "required": [
+        "model",
+        "score",
+        "difference",
+        "system",
+        "score_by_group",
+        "slices",
+        "repeat_check"
+      ],
+      "title": "VerdictCandidate",
+      "type": "object"
+    },
+    "VerdictPower": {
+      "additionalProperties": false,
+      "description": "The power the test set was sized for (1.1), computed before it froze.",
+      "properties": {
+        "cases_needed": {
+          "description": "The cases the margin needs at the planned power (300 is a floor, not a target); the set's own count is `test_set.cases`.",
+          "minimum": 0,
+          "title": "Cases Needed",
+          "type": "integer"
+        },
+        "margin": {
+          "description": "The margin it was computed for: the run's `margin`.",
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.5,
+          "title": "Margin",
+          "type": "number"
+        },
+        "planned_power": {
+          "description": "The planned power: the chance of telling a difference of the margin (0.8).",
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Planned Power",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cases_needed",
+        "margin",
+        "planned_power"
+      ],
+      "title": "VerdictPower",
+      "type": "object"
+    },
+    "VerdictRun": {
+      "additionalProperties": false,
+      "description": "The scoring run (v0, and how its intervals were computed).",
+      "properties": {
+        "bar": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.2. Gate 2's bar for the live system's accuracy, as the run was given it.",
+          "title": "Bar"
+        },
+        "finished_at": {
+          "description": "When it finished.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "id": {
+          "description": "The run's id.",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "intervals": {
+          "$ref": "#/$defs/Intervals",
+          "description": "How the intervals were computed."
+        },
+        "margin": {
+          "description": "How much worse than the live system still counts as as good (0.03 is 3 points), set before the run from the card's cost of an error.",
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.5,
+          "title": "Margin",
+          "type": "number"
+        },
+        "measure": {
+          "description": "What the score measures (`field accuracy`).",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Measure",
+          "type": "string"
+        },
+        "scorer": {
+          "description": "The scorer and its version (`cledion.score.kit <version>`).",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Scorer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "finished_at",
+        "scorer",
+        "measure",
+        "margin",
+        "intervals"
+      ],
+      "title": "VerdictRun",
+      "type": "object"
+    },
+    "VerdictSlice": {
+      "additionalProperties": false,
+      "description": "A candidate on one slice: its score, and its difference with the live system there.",
+      "properties": {
+        "cases": {
+          "description": "The cases in the slice.",
+          "minimum": 0,
+          "title": "Cases",
+          "type": "integer"
+        },
+        "difference": {
+          "$ref": "#/$defs/DifferenceEstimate",
+          "description": "The candidate minus the live system."
+        },
+        "label": {
+          "description": "The slice's label: one of the test set's `slices`.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Label",
+          "type": "string"
+        },
+        "name": {
+          "description": "The slice, for a person (`lang: de`).",
+          "pattern": "^[^\\r\\n]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "score": {
+          "$ref": "#/$defs/ScoreEstimate",
+          "description": "The score on them, with its Wilson interval."
+        },
+        "value": {
+          "description": "The cases' value for it.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "value",
+        "cases",
+        "score",
+        "difference"
+      ],
+      "title": "VerdictSlice",
+      "type": "object"
+    },
+    "VerdictTesting": {
+      "additionalProperties": false,
+      "description": "The order the candidates were tested in, and where it stopped (1.1): from the largest model\ndown, stopping at the first failure.",
+      "properties": {
+        "order": {
+          "description": "Every candidate's `system`, each once, in the order they were to be tested.",
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Order",
+          "type": "array"
+        },
+        "stopped_at": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first candidate that failed: testing stopped there. The candidates after it in `order` were not tested against the gates (none of them passed or failed, and none decides the verdict), though each is still scored: the format requires every candidate's results in `candidates` and its usage in `usage`. Null when none failed.",
+          "title": "Stopped At"
+        }
+      },
+      "required": [
+        "order",
+        "stopped_at"
+      ],
+      "title": "VerdictTesting",
+      "type": "object"
+    },
+    "WeightedEstimate": {
+      "additionalProperties": false,
+      "description": "An absolute accuracy, estimated with inverse-probability weights (1.1): each settled case\ncounts as the cases it stands for (an audited agreed case for 1 / the audit's rate of them),\nso the agreed cases' errors are counted, not only the disagreements'. The first pilots' random\nfull sample has its own estimate, blind and unweighted, which gate 2 reads with this one\nbeside it; the verdict holds no member for it before 1.2. How a case settled only\nbecause the sample drew it weighs in this estimate is not set in 1.1 either: it waits for\n1.2, with the sample's own member.",
+      "properties": {
+        "ci": {
+          "description": "Its interval: lower, then upper bound.",
+          "items": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Ci",
+          "type": "array"
+        },
+        "mean": {
+          "description": "The weighted accuracy.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean",
+          "type": "number"
+        },
+        "method": {
+          "const": "inverse_probability_weighted",
+          "description": "How it was estimated: inverse-probability weights, its interval from a bootstrap over the cases' groups.",
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mean",
+        "ci",
+        "method"
+      ],
+      "title": "WeightedEstimate",
+      "type": "object"
+    }
+  },
+  "$id": "https://cledion.local/schemas/verdict/1.2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The verdict (``verdict.json``).",
+  "properties": {
+    "agreement": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerdictAgreement"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The two-person agreement that gate 3 reads, computed by the platform with the score kit from `labels.json`'s two-person check (the app writes the two answers only); null when the labels hold no two-person check. Required when gate 3 ran."
+    },
+    "audit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerdictAudit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.1. The audit of the agreed cases; absent in 1.0 or with no audit."
+    },
+    "baseline": {
+      "$ref": "#/$defs/VerdictBaseline",
+      "description": "The live system, scored on the same cases."
+    },
+    "candidates": {
+      "description": "The open models scored, each once.",
+      "items": {
+        "$ref": "#/$defs/VerdictCandidate"
+      },
+      "minItems": 1,
+      "title": "Candidates",
+      "type": "array"
+    },
+    "chosen": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The candidate the verdict is about, by its `model`; required for now and close.",
+      "title": "Chosen"
+    },
+    "decided_by": {
+      "$ref": "#/$defs/DecidedBy",
+      "description": "The gate that decided, and its reason."
+    },
+    "format": {
+      "const": "cledion.verdict.v1",
+      "description": "The verdict's format.",
+      "title": "Format",
+      "type": "string"
+    },
+    "gates": {
+      "description": "How each gate looked at came out, each once.",
+      "items": {
+        "$ref": "#/$defs/GateOutcome"
+      },
+      "minItems": 1,
+      "title": "Gates",
+      "type": "array"
+    },
+    "hosting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Hosting"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where the chosen model would run."
+    },
+    "kind": {
+      "const": "cledion.verdict",
+      "description": "What the file is.",
+      "title": "Kind",
+      "type": "string"
+    },
+    "labels_sha256": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "SHA-256 of the `labels.json` it was scored with; null when there were none.",
+      "title": "Labels Sha256"
+    },
+    "notes": {
+      "description": "Notes for the report.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "one_time_usd": {
+      "default": 0.0,
+      "description": "Evaluation, training and engineering, dollars, once.",
+      "minimum": 0.0,
+      "title": "One Time Usd",
+      "type": "number"
+    },
+    "power": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerdictPower"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.1. The power the test set was sized for; absent in 1.0."
+    },
+    "predictions_sha256": {
+      "description": "SHA-256 of the `predictions.json` it was scored from.",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Predictions Sha256",
+      "type": "string"
+    },
+    "process_key": {
+      "description": "The process's key: the test set's `process_key`.",
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]*$",
+      "title": "Process Key",
+      "type": "string"
+    },
+    "run": {
+      "$ref": "#/$defs/VerdictRun",
+      "description": "The scoring run."
+    },
+    "schema_version": {
+      "description": "This format's version: `1.2.0` (this code also reads 1.0.0 and 1.1.0).",
+      "maxLength": 64,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "settled": {
+      "description": "How the expected answers were settled: `rule`, `person` and `unsettled`, each once; their cases add up to the test set's.",
+      "items": {
+        "$ref": "#/$defs/SettledShare"
+      },
+      "title": "Settled",
+      "type": "array"
+    },
+    "test_set": {
+      "$ref": "#/$defs/TestSetRef",
+      "description": "The test set it was scored on."
+    },
+    "testing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerdictTesting"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.1. The order the candidates were tested in and where it stopped."
+    },
+    "usage": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/SystemUsage"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.1. Each system's measured usage: the live system and every candidate, each once, none left out (a usage of some only is refused): requests, tokens and latency, never a cost; the app prices them with the hosting assumptions and its own formulas.",
+      "title": "Usage"
+    },
+    "verdict": {
+      "description": "`now`: an untuned open model is within the margin, on the whole set and its worst slice; `close`: outside it, but the gates say post-training should close it; `not_yet`: neither, rescored on each new open release.",
+      "enum": [
+        "now",
+        "close",
+        "not_yet"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "format",
+    "process_key",
+    "test_set",
+    "run",
+    "baseline",
+    "candidates",
+    "verdict",
+    "decided_by",
+    "gates",
+    "settled",
+    "predictions_sha256",
+    "labels_sha256",
+    "agreement"
+  ],
+  "title": "Verdict",
+  "type": "object"
+}

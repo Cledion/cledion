@@ -1,0 +1,19 @@
+[package]
+name = "cledion-audit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The audit: the platform's verdict file, the cost formulas, the audit report as HTML and PDF"
+
+[dependencies]
+cledion-llm = { path = "../cledion-llm" }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }

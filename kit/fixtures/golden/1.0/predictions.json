@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.predictions_manifest",
+  "format": "cledion.prediction.v1",
+  "process_key": "prompt:invoice-extract",
+  "test_set": {
+    "version": 1,
+    "cases_sha256": "73d143bab1cdc3c6e50816ae4c56adf42ccca2186c0bdbe4695355f6d9a75f5d",
+    "cases": 7,
+    "manifest_sha256": "39916f8d896ca2b7ef5aba83c01e123f9e5a2d5946f51c29b9026f250f5e0881"
+  },
+  "created_at": "2026-12-01T10:00:00Z",
+  "systems": [
+    {
+      "id": "live",
+      "model": "frontier-model-a",
+      "tuned": false,
+      "provider": "provider-a",
+      "models": [
+        "frontier-model-a"
+      ]
+    },
+    {
+      "id": "open-4b",
+      "model": "open-model-4b",
+      "tuned": false,
+      "provider": null,
+      "models": null
+    },
+    {
+      "id": "open-2b",
+      "model": "open-model-2b",
+      "tuned": false,
+      "provider": null,
+      "models": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "live-recorded",
+      "system": "live",
+      "repeat": 1,
+      "settings": {}
+    },
+    {
+      "id": "open-4b-1",
+      "system": "open-4b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-4b-2",
+      "system": "open-4b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-1",
+      "system": "open-2b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-2",
+      "system": "open-2b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    }
+  ],
+  "to_settle": [
+    "case-0003",
+    "case-0005"
+  ],
+  "to_settle_candidate": "open-4b",
+  "files": [
+    {
+      "name": "predictions.jsonl",
+      "sha256": "fe726cb1b5ca14dbb813a7b454e66ba510b56824b5df0e3aa8fe8f57b99d2f0a",
+      "lines": 35,
+      "bytes": 13355
+    }
+  ]
+}

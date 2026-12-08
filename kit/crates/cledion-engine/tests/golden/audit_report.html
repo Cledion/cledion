@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI process audit: Synthetic audit</title><style>
+:root{--paper:#f5f3f2;--card:#fff;--ink:#172033;--sub:#5b6472;--quiet:#6f7785;--line:#e4e1dd}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,'Helvetica Neue',Arial,sans-serif}
+main{max-width:1040px;margin:32px auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:48px 56px}
+h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}h2{font-size:18px;font-weight:600;margin:40px 0 12px}
+h3{font-size:14px;font-weight:600;margin:20px 0 8px}.meta{color:var(--quiet);font-size:13px;margin:0 0 24px}
+p{margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 16px}
+th{text-align:left;font-weight:500;color:var(--sub);border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin-top:40px;color:var(--quiet);font-size:12px}
+@media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}}
+</style></head><body><main>
+<h1>AI process audit: Synthetic audit</h1>
+<p class="meta">Report made 6 Dec 2026 · the 30 days to 30 Nov 2026 · cledion.audit_report 1.1.0</p>
+<section><h2>1. Summary</h2>
+<p>5 AI processes were found in the 30 days to 30 Nov 2026: $9,750 a month at the window&#39;s rate.</p>
+<p>The traces explain 93.3% of anthropic&#39;s bill from 31 Oct 2026 to 30 Nov 2026 ($8,550 of $9,160), within its tolerance of 10%.</p>
+<p>The calls to openai were not checked against a bill.</p>
+<p>Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the company&#39;s own cases, 4 are the map&#39;s estimates.</p>
+<p>Only 2 processes are worth measuring, fewer than the 3 to 5 a measured audit takes on; measure them. Proposed: doc-type-classify, invoice-extract.</p>
+<p>An estimated saving holds only if the candidate model&#39;s quality holds on the company&#39;s own cases.</p>
+<table><thead><tr><th>Process</th><th>Outcome</th><th>Basis</th><th class="n">Saving a month</th></tr></thead><tbody>
+<tr><td>invoice-extract</td><td>worth measuring</td><td>estimated</td><td class="n">low $46, expected $606, high $900</td></tr>
+<tr><td>doc-type-classify</td><td>worth measuring</td><td>estimated</td><td class="n">low $1,963, expected $2,629, high $2,986</td></tr>
+<tr><td>ticket-fields</td><td>unlikely to pay</td><td>estimated</td><td class="n">low -$2,281, expected -$1,850, high -$1,634</td></tr>
+<tr><td>order-change-agent</td><td>out of scope</td><td>–</td><td class="n">–</td></tr>
+<tr><td>supplier-date-extract</td><td>measure to know</td><td>estimated</td><td class="n">–</td></tr>
+</tbody></table>
+</section>
+<section><h2>2. The map</h2>
+<table><thead><tr><th>Process</th><th class="n">Requests a day</th><th class="n">Cost a month</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th>Flags</th><th>Estimated verdict (estimated, not measured)</th></tr></thead><tbody>
+<tr><td>invoice-extract</td><td class="n">2,000</td><td class="n">$2,700</td><td>claude-sonnet-5-5 (100%)</td><td class="n">1,890 ms / 4,200 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>worth measuring; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+<tr><td>doc-type-classify</td><td class="n">1,000</td><td class="n">$4,800</td><td>claude-opus-5 (100%)</td><td class="n">2,250 ms / 5,000 ms</td><td class="n">0%</td><td>repeated identical requests; a top-tier model on a short output; the source deletes its oldest traces</td><td>worth measuring; a label; try qwen3.5-4b, qwen3.5-9b</td></tr>
+<tr><td>ticket-fields</td><td class="n">133</td><td class="n">$150</td><td>claude-haiku-5 (100%)</td><td class="n">2,025 ms / 4,500 ms</td><td class="n">7.4%</td><td>errors and retries; the source deletes its oldest traces</td><td>unlikely to pay; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+<tr><td>order-change-agent</td><td class="n">33.3</td><td class="n">$900</td><td>claude-sonnet-5-5 (100%)</td><td class="n">4,050 ms / 9,000 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>out of scope: mapped only, nothing estimated</td></tr>
+<tr><td>supplier-date-extract</td><td class="n">400</td><td class="n">$1,200</td><td>gpt-5.6-luna (100%)</td><td class="n">810 ms / 1,800 ms</td><td class="n">0%</td><td>–</td><td>measure to know; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+</tbody></table>
+<p>Every verdict in this section is estimated, not measured: it rests on the candidate models&#39; sources and the money model&#39;s speed table, never on the company&#39;s own cases, and its saving holds only if the candidate&#39;s quality holds. A process mapped only has no estimate.</p>
+<p>invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.</p>
+<p>doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.</p>
+<p>ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.</p>
+<p>order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.</p>
+<p>supplier-date-extract: No candidate is priced at this process&#39;s goal, and one is not estimated at it: measure it.</p>
+<p>A flag&#39;s effect a month is on the money model&#39;s month of 730 hours, not the 30 days of the costs in the table above.</p>
+<p>Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.</p>
+<p>Flag on doc-type-classify: repeated identical requests. The process&#39;s cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.</p>
+<p>Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9. Effect: $2,433 to $4,380 a month.</p>
+<p>Flag on doc-type-classify: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.</p>
+<p>Flag on ticket-fields: errors and retries. The process&#39;s cost a month times the share of its calls that failed or retried a failed call, times 0.25 to 1. Effect: $5.46 to $22 a month.</p>
+<p>Flag on ticket-fields: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.</p>
+<p>Flag on order-change-agent: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.</p>
+</section>
+<section><h2>3. The money</h2>
+<p>Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on demand in eu-central-1. The company may edit this file and run the money model again.</p>
+<p>A month in this section is 730 hours (30.4 days); the summary and the map count a month as 30 days at the window&#39;s rate, so the same cost reads 1.4% higher here.</p>
+<p>GPU prices and their sources:</p>
+<p>L4 (NVIDIA L4, g6.xlarge): $1.0064 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.</p>
+<p>L40S (NVIDIA L40S, g6e.xlarge): $2.327 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.</p>
+<p>H100 (NVIDIA H100, p5.4xlarge): $8.60 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.</p>
+<p>Speed figures the measuring job did not report come from the file&#39;s table, marked estimated: Claude&#39;s estimates for vLLM serving (5 Dec 2026), from each GPU&#39;s memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.</p>
+<p>doc-type-classify: worth measuring, estimated, if quality holds. Priced with qwen3.5-4b. Today $4,867 a month. Saving a month: low $1,963, expected $2,629, high $2,986. If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file&#39;s table: not measured.</p>
+<p>invoice-extract: worth measuring, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $2,738 a month. Saving a month: low $46, expected $606, high $900. If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file&#39;s table: not measured.</p>
+<p>supplier-date-extract: measure to know, estimated, if quality holds. Not priced; its first candidate is qwen3.5-0.8b. Today $1,217 a month. No candidate is priced at this process&#39;s goal, and one is not estimated at it: measure it.</p>
+<p>ticket-fields: unlikely to pay, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $152 a month. Saving a month: low -$2,281, expected -$1,850, high -$1,634. If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay. Its throughput is estimated, from the defaults file&#39;s table: not measured.</p>
+<h3>doc-type-classify: every assumption (estimated)</h3>
+<table><thead><tr><th>Assumption</th><th class="n">Value</th><th>Source</th></tr></thead><tbody>
+<tr><td>Today&#39;s cost</td><td class="n">$4,867 a month</td><td>traces</td></tr>
+<tr><td>Requests</td><td class="n">30,417 a month</td><td>traces</td></tr>
+<tr><td>Input tokens a request (median)</td><td class="n">812 tokens</td><td>traces</td></tr>
+<tr><td>Output tokens a request (median)</td><td class="n">3 tokens</td><td>traces</td></tr>
+<tr><td>Peak requests a second</td><td class="n">0.23 requests a second</td><td>traces</td></tr>
+<tr><td>Speed goal, p95 end to end</td><td class="n">5,000 ms</td><td>traces</td></tr>
+<tr><td>Uptime goal</td><td class="n">99.5% of the month</td><td>defaults file</td></tr>
+<tr><td>Outages</td><td class="n">Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.</td><td>defaults file</td></tr>
+<tr><td>Model</td><td class="n">qwen3.5-4b</td><td>given</td></tr>
+<tr><td>Region</td><td class="n">eu-central-1</td><td>defaults file</td></tr>
+<tr><td>GPU</td><td class="n">NVIDIA L4 (g6.xlarge)</td><td>defaults file</td></tr>
+<tr><td>GPU price, on-demand list, checked 2026-12-05</td><td class="n">$1.0064 a GPU-hour</td><td>defaults file</td></tr>
+<tr><td>Commitment discount off the always-on GPUs&#39; price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)</td><td class="n">0% of the price</td><td>defaults file</td></tr>
+<tr><td>GPUs a model copy</td><td class="n">1 GPU</td><td>defaults file</td></tr>
+<tr><td>Time to first token (median) (estimated)</td><td class="n">180 ms</td><td>defaults file</td></tr>
+<tr><td>Decode speed a request (estimated)</td><td class="n">38 tokens a second</td><td>defaults file</td></tr>
+<tr><td>c*, requests in flight one copy holds within the goal (estimated)</td><td class="n">24 requests</td><td>defaults file</td></tr>
+<tr><td>Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)</td><td class="n">4,000 ms</td><td>defaults file</td></tr>
+<tr><td>Input tokens a request the estimates assume</td><td class="n">1,000 tokens</td><td>defaults file</td></tr>
+<tr><td>Output tokens a request the estimates assume</td><td class="n">100 tokens</td><td>defaults file</td></tr>
+<tr><td>Hours a month</td><td class="n">730 hours</td><td>defaults file</td></tr>
+<tr><td>Headroom over the peak</td><td class="n">1.3 ×</td><td>defaults file</td></tr>
+<tr><td>One spare copy from an uptime goal of</td><td class="n">99.9% of the month</td><td>defaults file</td></tr>
+<tr><td>Running (storage, network, monitoring)</td><td class="n">5% of the GPU cost</td><td>defaults file</td></tr>
+<tr><td>Operations, one deployment</td><td class="n">$800 a month</td><td>defaults file</td></tr>
+<tr><td>Processes priced on this deployment</td><td class="n">1 process</td><td>given</td></tr>
+<tr><td>Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year</td><td class="n">$120 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)</td><td class="n">$360 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year</td><td class="n">$1.01 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process&#39;s share)</td><td class="n">$68 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)</td><td class="n">$135 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process&#39;s share)</td><td class="n">$134 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year</td><td class="n">$100 a month</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, low case</td><td class="n">0.75 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, low case</td><td class="n">2 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, low case</td><td class="n">10% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, expected case</td><td class="n">5% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, high case</td><td class="n">1.25 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, high case</td><td class="n">0.5 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, high case</td><td class="n">2% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>One-time migration</td><td class="n">$8,000</td><td>defaults file</td></tr>
+<tr><td>Worth measuring needs an expected saving of at least</td><td class="n">$250 a month</td><td>defaults file</td></tr>
+<tr><td>and at least this share of today&#39;s cost</td><td class="n">10%</td><td>defaults file</td></tr>
+<tr><td>The money defaults file, by SHA-256</td><td class="n">c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped</td><td>defaults file</td></tr>
+</tbody></table>
+<h3>invoice-extract: every assumption (estimated)</h3>
+<table><thead><tr><th>Assumption</th><th class="n">Value</th><th>Source</th></tr></thead><tbody>
+<tr><td>Today&#39;s cost</td><td class="n">$2,738 a month</td><td>traces</td></tr>
+<tr><td>Requests</td><td class="n">60,833 a month</td><td>traces</td></tr>
+<tr><td>Input tokens a request (median)</td><td class="n">812 tokens</td><td>traces</td></tr>
+<tr><td>Output tokens a request (median)</td><td class="n">23 tokens</td><td>traces</td></tr>
+<tr><td>Peak requests a second</td><td class="n">0.46 requests a second</td><td>traces</td></tr>
+<tr><td>Speed goal, p95 end to end</td><td class="n">4,200 ms</td><td>traces</td></tr>
+<tr><td>Uptime goal</td><td class="n">99.5% of the month</td><td>defaults file</td></tr>
+<tr><td>Outages</td><td class="n">Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.</td><td>defaults file</td></tr>
+<tr><td>Model</td><td class="n">qwen3.5-0.8b</td><td>given</td></tr>
+<tr><td>Region</td><td class="n">eu-central-1</td><td>defaults file</td></tr>
+<tr><td>GPU</td><td class="n">NVIDIA L4 (g6.xlarge)</td><td>defaults file</td></tr>
+<tr><td>GPU price, on-demand list, checked 2026-12-05</td><td class="n">$1.0064 a GPU-hour</td><td>defaults file</td></tr>
+<tr><td>Commitment discount off the always-on GPUs&#39; price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)</td><td class="n">0% of the price</td><td>defaults file</td></tr>
+<tr><td>GPUs a model copy</td><td class="n">1 GPU</td><td>defaults file</td></tr>
+<tr><td>Time to first token (median) (estimated)</td><td class="n">60 ms</td><td>defaults file</td></tr>
+<tr><td>Decode speed a request (estimated)</td><td class="n">90 tokens a second</td><td>defaults file</td></tr>
+<tr><td>c*, requests in flight one copy holds within the goal (estimated)</td><td class="n">64 requests</td><td>defaults file</td></tr>
+<tr><td>Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)</td><td class="n">4,000 ms</td><td>defaults file</td></tr>
+<tr><td>Input tokens a request the estimates assume</td><td class="n">1,000 tokens</td><td>defaults file</td></tr>
+<tr><td>Output tokens a request the estimates assume</td><td class="n">100 tokens</td><td>defaults file</td></tr>
+<tr><td>Hours a month</td><td class="n">730 hours</td><td>defaults file</td></tr>
+<tr><td>Headroom over the peak</td><td class="n">1.3 ×</td><td>defaults file</td></tr>
+<tr><td>One spare copy from an uptime goal of</td><td class="n">99.9% of the month</td><td>defaults file</td></tr>
+<tr><td>Running (storage, network, monitoring)</td><td class="n">5% of the GPU cost</td><td>defaults file</td></tr>
+<tr><td>Operations, one deployment</td><td class="n">$800 a month</td><td>defaults file</td></tr>
+<tr><td>Processes priced on this deployment</td><td class="n">1 process</td><td>given</td></tr>
+<tr><td>Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year</td><td class="n">$120 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)</td><td class="n">$360 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year</td><td class="n">$1.01 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process&#39;s share)</td><td class="n">$68 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)</td><td class="n">$135 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process&#39;s share)</td><td class="n">$134 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year</td><td class="n">$100 a month</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, low case</td><td class="n">0.75 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, low case</td><td class="n">2 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, low case</td><td class="n">10% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, expected case</td><td class="n">5% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, high case</td><td class="n">1.25 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, high case</td><td class="n">0.5 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, high case</td><td class="n">2% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>One-time migration</td><td class="n">$8,000</td><td>defaults file</td></tr>
+<tr><td>Worth measuring needs an expected saving of at least</td><td class="n">$250 a month</td><td>defaults file</td></tr>
+<tr><td>and at least this share of today&#39;s cost</td><td class="n">10%</td><td>defaults file</td></tr>
+<tr><td>The money defaults file, by SHA-256</td><td class="n">c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped</td><td>defaults file</td></tr>
+</tbody></table>
+<h3>supplier-date-extract: every assumption (estimated)</h3>
+<table><thead><tr><th>Assumption</th><th class="n">Value</th><th>Source</th></tr></thead><tbody>
+<tr><td>Today&#39;s cost</td><td class="n">$1,217 a month</td><td>traces</td></tr>
+<tr><td>Requests</td><td class="n">12,167 a month</td><td>traces</td></tr>
+<tr><td>Input tokens a request (median)</td><td class="n">812 tokens</td><td>traces</td></tr>
+<tr><td>Output tokens a request (median)</td><td class="n">23 tokens</td><td>traces</td></tr>
+<tr><td>Peak requests a second</td><td class="n">0.09 requests a second</td><td>traces</td></tr>
+<tr><td>Speed goal, p95 end to end</td><td class="n">1,800 ms</td><td>traces</td></tr>
+<tr><td>Uptime goal</td><td class="n">99.5% of the month</td><td>defaults file</td></tr>
+<tr><td>Outages</td><td class="n">Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.</td><td>defaults file</td></tr>
+<tr><td>Model</td><td class="n">qwen3.5-0.8b</td><td>given</td></tr>
+<tr><td>Region</td><td class="n">eu-central-1</td><td>defaults file</td></tr>
+<tr><td>GPU</td><td class="n">NVIDIA L4 (g6.xlarge)</td><td>defaults file</td></tr>
+<tr><td>GPU price, on-demand list, checked 2026-12-05</td><td class="n">$1.0064 a GPU-hour</td><td>defaults file</td></tr>
+<tr><td>Commitment discount off the always-on GPUs&#39; price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)</td><td class="n">0% of the price</td><td>defaults file</td></tr>
+<tr><td>GPUs a model copy</td><td class="n">1 GPU</td><td>defaults file</td></tr>
+<tr><td>Time to first token (median) (estimated)</td><td class="n">60 ms</td><td>defaults file</td></tr>
+<tr><td>Decode speed a request (estimated)</td><td class="n">90 tokens a second</td><td>defaults file</td></tr>
+<tr><td>c*, requests in flight one copy holds within the goal (estimated)</td><td class="n">64 requests</td><td>defaults file</td></tr>
+<tr><td>Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)</td><td class="n">4,000 ms</td><td>defaults file</td></tr>
+<tr><td>Input tokens a request the estimates assume</td><td class="n">1,000 tokens</td><td>defaults file</td></tr>
+<tr><td>Output tokens a request the estimates assume</td><td class="n">100 tokens</td><td>defaults file</td></tr>
+<tr><td>Hours a month</td><td class="n">730 hours</td><td>defaults file</td></tr>
+<tr><td>Headroom over the peak</td><td class="n">1.3 ×</td><td>defaults file</td></tr>
+<tr><td>One spare copy from an uptime goal of</td><td class="n">99.9% of the month</td><td>defaults file</td></tr>
+<tr><td>Running (storage, network, monitoring)</td><td class="n">5% of the GPU cost</td><td>defaults file</td></tr>
+<tr><td>Operations, one deployment</td><td class="n">$800 a month</td><td>defaults file</td></tr>
+<tr><td>Processes priced on this deployment</td><td class="n">0 processes</td><td>given</td></tr>
+<tr><td>Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year</td><td class="n">$120 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)</td><td class="n">$360 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year</td><td class="n">$1.01 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)</td><td class="n">$135 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year</td><td class="n">$100 a month</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, low case</td><td class="n">0.75 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, low case</td><td class="n">2 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, low case</td><td class="n">10% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, expected case</td><td class="n">5% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, high case</td><td class="n">1.25 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, high case</td><td class="n">0.5 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, high case</td><td class="n">2% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>One-time migration</td><td class="n">$8,000</td><td>defaults file</td></tr>
+<tr><td>Worth measuring needs an expected saving of at least</td><td class="n">$250 a month</td><td>defaults file</td></tr>
+<tr><td>and at least this share of today&#39;s cost</td><td class="n">10%</td><td>defaults file</td></tr>
+<tr><td>The money defaults file, by SHA-256</td><td class="n">c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped</td><td>defaults file</td></tr>
+</tbody></table>
+<h3>ticket-fields: every assumption (estimated)</h3>
+<table><thead><tr><th>Assumption</th><th class="n">Value</th><th>Source</th></tr></thead><tbody>
+<tr><td>Today&#39;s cost</td><td class="n">$152 a month</td><td>traces</td></tr>
+<tr><td>Requests</td><td class="n">4,056 a month</td><td>traces</td></tr>
+<tr><td>Input tokens a request (median)</td><td class="n">812 tokens</td><td>traces</td></tr>
+<tr><td>Output tokens a request (median)</td><td class="n">23 tokens</td><td>traces</td></tr>
+<tr><td>Peak requests a second</td><td class="n">0.03 requests a second</td><td>traces</td></tr>
+<tr><td>Speed goal, p95 end to end</td><td class="n">4,500 ms</td><td>traces</td></tr>
+<tr><td>Uptime goal</td><td class="n">99.5% of the month</td><td>defaults file</td></tr>
+<tr><td>Outages</td><td class="n">Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.</td><td>defaults file</td></tr>
+<tr><td>Model</td><td class="n">qwen3.5-0.8b</td><td>given</td></tr>
+<tr><td>Region</td><td class="n">eu-central-1</td><td>defaults file</td></tr>
+<tr><td>GPU</td><td class="n">NVIDIA L4 (g6.xlarge)</td><td>defaults file</td></tr>
+<tr><td>GPU price, on-demand list, checked 2026-12-05</td><td class="n">$1.0064 a GPU-hour</td><td>defaults file</td></tr>
+<tr><td>Commitment discount off the always-on GPUs&#39; price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)</td><td class="n">0% of the price</td><td>defaults file</td></tr>
+<tr><td>GPUs a model copy</td><td class="n">1 GPU</td><td>defaults file</td></tr>
+<tr><td>Time to first token (median) (estimated)</td><td class="n">60 ms</td><td>defaults file</td></tr>
+<tr><td>Decode speed a request (estimated)</td><td class="n">90 tokens a second</td><td>defaults file</td></tr>
+<tr><td>c*, requests in flight one copy holds within the goal (estimated)</td><td class="n">64 requests</td><td>defaults file</td></tr>
+<tr><td>Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)</td><td class="n">4,000 ms</td><td>defaults file</td></tr>
+<tr><td>Input tokens a request the estimates assume</td><td class="n">1,000 tokens</td><td>defaults file</td></tr>
+<tr><td>Output tokens a request the estimates assume</td><td class="n">100 tokens</td><td>defaults file</td></tr>
+<tr><td>Hours a month</td><td class="n">730 hours</td><td>defaults file</td></tr>
+<tr><td>Headroom over the peak</td><td class="n">1.3 ×</td><td>defaults file</td></tr>
+<tr><td>One spare copy from an uptime goal of</td><td class="n">99.9% of the month</td><td>defaults file</td></tr>
+<tr><td>Running (storage, network, monitoring)</td><td class="n">5% of the GPU cost</td><td>defaults file</td></tr>
+<tr><td>Operations, one deployment</td><td class="n">$800 a month</td><td>defaults file</td></tr>
+<tr><td>Processes priced on this deployment</td><td class="n">1 process</td><td>given</td></tr>
+<tr><td>Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year</td><td class="n">$120 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)</td><td class="n">$360 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year</td><td class="n">$1.01 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process&#39;s share)</td><td class="n">$68 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)</td><td class="n">$135 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process&#39;s share)</td><td class="n">$134 a month</td><td>defaults file</td></tr>
+<tr><td>Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year</td><td class="n">$100 a month</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, low case</td><td class="n">0.75 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, low case</td><td class="n">2 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, low case</td><td class="n">10% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, expected case</td><td class="n">1 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, expected case</td><td class="n">5% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>Throughput factor, high case</td><td class="n">1.25 ×</td><td>defaults file</td></tr>
+<tr><td>Upkeep factor, high case</td><td class="n">0.5 ×</td><td>defaults file</td></tr>
+<tr><td>Fallback to the hosted model, high case</td><td class="n">2% of today&#39;s cost</td><td>defaults file</td></tr>
+<tr><td>One-time migration</td><td class="n">$8,000</td><td>defaults file</td></tr>
+<tr><td>Worth measuring needs an expected saving of at least</td><td class="n">$250 a month</td><td>defaults file</td></tr>
+<tr><td>and at least this share of today&#39;s cost</td><td class="n">10%</td><td>defaults file</td></tr>
+<tr><td>The money defaults file, by SHA-256</td><td class="n">c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped</td><td>defaults file</td></tr>
+</tbody></table>
+</section>
+<section><h2>4. Where the data goes today</h2>
+<p>The calls went to anthropic (98,320 calls: claude-haiku-5, claude-opus-5, claude-sonnet-5-5); openai (12,000 calls: gpt-5.6-luna).</p>
+<p>The traces do not record the region a provider served each call from: the company&#39;s agreement with each provider says where it runs.</p>
+<p>The measuring job runs only on the company&#39;s own machine: its own GPU, or a cloud account the company owns. The region configured for this audit, for a job in the company&#39;s own AWS account, is eu-central-1.</p>
+<p>The measuring job&#39;s record says it ran in the company&#39;s own AWS account, in eu-central-1.</p>
+<table><thead><tr><th>Source read</th><th>Kind</th><th>Host</th><th class="n">Calls</th></tr></thead><tbody>
+<tr><td>Langfuse (cloud)</td><td>langfuse</td><td>cloud.langfuse.com</td><td class="n">98,320</td></tr>
+<tr><td>otel export</td><td>otel</td><td>–</td><td class="n">12,000</td></tr>
+</tbody></table>
+</section>
+<section><h2>5. What was not measured, and why</h2>
+<p>In this audit the quality of a cheaper model on the company&#39;s own cases was not measured, because the store holds no prompt or answer.</p>
+<p>So no process here has a measured verdict (move, close call or keep).</p>
+<p>The map estimated a verdict for invoice-extract, doc-type-classify, ticket-fields and supplier-date-extract; an estimated saving holds only if the candidate model&#39;s quality holds on the company&#39;s own cases.</p>
+<p>The quality side of each estimated verdict rests on our own runs on synthetic tasks of the same kinds, listed in the estimates written 6 Dec 2026, not on the company&#39;s cases; the task names below are those synthetic tasks, not this audit&#39;s processes:</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for product-spec-fields, JSON of 5 to 9 product specs with units.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for address-normalize, JSON of 7 address parts.</p>
+<p>Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the largest system our own runs tried, for when the 4B does not fit.</p>
+<p>The speed side rests on the money defaults (written 5 Dec 2026), Claude&#39;s estimates for vLLM serving (5 Dec 2026), from each GPU&#39;s memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.</p>
+<p>Not measurable, so mapped only: order-change-agent: its output is tool calls; it makes several model calls a request.</p>
+</section>
+<section><h2>6. The method</h2>
+<p>The ladder: the measuring job runs the open Qwen3.5 models (0.8B, 2B, 4B and 9B) on vLLM on one GPU, under the capped JSON grammar, each case answered twice. Its throughput stage raises the requests in flight until a point fails the speed goal; c* is the most requests one GPU held within the goal.</p>
+<p>vLLM&#39;s batch-invariant mode was off: vLLM refuses it for Qwen3.5 on the L4, so two answers to one case can differ slightly between runs.</p>
+<p>The money model: a request holds a slot for W = time to first token + output tokens ÷ decode tokens a second; requests in flight N = peak rate × W; GPUs = N × 1.3 (headroom) ÷ c*, rounded up, at least 1, plus a spare GPU when the uptime goal is 99.9% or more.</p>
+<p>Net saving a month = today&#39;s cost − (GPUs + running at 5% of the GPU cost + operations + upkeep + fallback to the hosted model), a month being 730 hours.</p>
+<p>Three cases: the expected one, a low (pessimistic) one with throughput ×0.75, upkeep ×2 and 10% fallback, and a high one with throughput ×1.25, upkeep ×0.5 and 2% fallback; the expected case takes ×1, ×1 and 5%.</p>
+<p>Measured outcome: move when even the low case saves and the expected saving is at least the larger of $250 and 10% of today&#39;s cost; keep when the expected case saves nothing or costs more; close call otherwise.</p>
+<p>Estimated outcome: worth measuring when the expected saving, if quality holds, meets the same bar; unlikely to pay when it does not; measure to know when the speed table holds no estimate at the process&#39;s speed goal. An estimate never says move.</p>
+<p>Today&#39;s cost prices only the uncached input and the output until the price table has cache rates: a floor, the safe side for a saving.</p>
+<p>No quality verdict was measured in this audit, so the gates, the bootstrap, settled cases and two-person agreement did not apply.</p>
+</section>
+<section><h2>7. When each figure was measured, and what would change it</h2>
+<table><thead><tr><th>Figure</th><th>When</th><th>What would change it</th></tr></thead><tbody>
+<tr><td>Costs, volumes, speeds and errors from the traces</td><td>the 30 days to 30 Nov 2026 (30 days covered)</td><td>a prompt change, a new model, or a doubling or halving of volume changes the costs and rates</td></tr>
+<tr><td>GPU prices</td><td>checked 5 Dec 2026</td><td>a price change, or the company&#39;s own discount, entered in the defaults file</td></tr>
+<tr><td>Estimated throughput</td><td>the defaults file&#39;s table, written 5 Dec 2026</td><td>a measurement of the candidate on a GPU, which always wins over the table</td></tr>
+<tr><td>Candidate models for each task shape</td><td>the estimates file, written 6 Dec 2026</td><td>a new open model family</td></tr>
+<tr><td>Anthropic&#39;s bill</td><td>31 Oct 2026 to 30 Nov 2026</td><td>a new bill period</td></tr>
+</tbody></table>
+<p>This report was made on 6 Dec 2026.</p>
+</section>
+<section><h2>8. The data-handling record</h2>
+<p>Read: Langfuse (cloud), of kind langfuse, 98,320 calls; otel export, of kind otel, 12,000 calls; 110,320 calls in all.</p>
+<p>Redacted before anything was stored: 42 items (secrets at every level; email addresses and phone numbers too where a read ran at the strict level).</p>
+<p>Every read the store records, finished or not, used audit.toml&#39;s privacy = &quot;strict&quot; and content = &quot;none&quot;: 2 reads.</p>
+<p>The store holds no prompt or answer content.</p>
+<p>The outbox is empty.</p>
+<p>Two deletion records belong to an audit: the measuring job&#39;s (measuring-job/deletion-record.json) covers what the job made for its run, in the company&#39;s own AWS account or on its own GPU; close&#39;s (deletion-record.json) covers the store and the files on this machine.</p>
+<p>The measuring job&#39;s deletion record is in measuring-job/deletion-record.json: it says the job started 30 Nov 2026, finished 30 Nov 2026, and ran in the company&#39;s own AWS account, in eu-central-1; every deletion reported verified: yes.</p>
+<p>This report cannot check who wrote this record, where, or what it says was deleted: its deletions and their checks are printed as the record&#39;s own claim.</p>
+<p>The record names job job-01JSYNTHETIC0000000000000, which nothing else in this folder records.</p>
+<p>The files the record says the job kept have 1 distinct SHA-256 digest, and answers import stored no predictions for this audit to compare with, so nothing this report can check ties the record to this audit.</p>
+<p>The record lists as deleted: instance i-0abc123def4567890, terminated, reported verified gone (check: instance state terminated).</p>
+<p>The record lists as deleted: bucket objects cledion-job-synthetic, deleted, reported verified gone (check: head bucket http 404).</p>
+<p>The record lists as deleted: stack cledion-job-synthetic, deleted, reported verified gone (check: describe stacks not found).</p>
+<p>Kept: the record says the job brought 1 file (2,048 bytes) back to the audit folder, named with its SHA-256 in report.json.</p>
+<p>No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the record shows only what it says the job made and deleted.</p>
+<p>Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report.</p>
+</section>
+<footer>Made with Cledion on 6 Dec 2026 from traces read on the company&#39;s own machine. It holds counts, costs, dates and the names of processes, models, providers, sources and their hosts, and GPUs, the region set for the audit, the addresses GPU prices were read from, paths in the audit folder, the measuring job&#39;s id and the resources its record names, and SHA-256 digests of files: no prompt, answer or case text, and nothing about a person.</footer>
+</main></body></html>

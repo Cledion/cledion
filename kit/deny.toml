@@ -1,0 +1,39 @@
+[licenses]
+version = 2
+# The free-to-use licences (MPL-2.0: a crate is used unmodified), and
+# Unicode-3.0 (url's ICU crates).
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "MIT-0",
+    "MIT-CMU",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "BlueOak-1.0.0",
+    "CNRI-Python",
+    "ISC",
+    "PSF-2.0",
+    "Python-2.0",
+    "0BSD",
+    "Zlib",
+    "CC0-1.0",
+    "Unlicense",
+    "MPL-2.0",
+    "Unicode-3.0",
+]
+unused-allowed-license = "allow"
+exceptions = [
+    # sqlcipher-src declares `MIT AND BSD-3-Clause AND blessing AND WTFPL`. blessing is
+    # SQLite's public-domain dedication. WTFPL is listed only because
+    # the expression names it: libtomcrypt is public domain or WTFPL, the user's choice, and
+    # is not compiled on Linux, where SQLCipher links the system OpenSSL.
+    { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
+]
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

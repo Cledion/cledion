@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MoveRules",
+  "type": "object",
+  "properties": {
+    "can_move": {
+      "$ref": "#/$defs/CanMove"
+    },
+    "keep": {
+      "$ref": "#/$defs/Keep"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "price_reference": {
+      "description": "The call the prices are compared on: the current model's list price against the\ncandidate's GPU time, for the same tokens.",
+      "$ref": "#/$defs/PriceReference"
+    },
+    "problems": {
+      "$ref": "#/$defs/Problems"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "test_first": {
+      "$ref": "#/$defs/TestFirst"
+    },
+    "written_on": {
+      "description": "`YYYY-MM-DD`.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "written_on",
+    "can_move",
+    "test_first",
+    "keep",
+    "problems",
+    "price_reference"
+  ],
+  "$defs": {
+    "CanMove": {
+      "description": "All of these hold.",
+      "type": "object",
+      "properties": {
+        "feeds": {
+          "description": "What the answer may feed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feed"
+          }
+        },
+        "max_calls_in_function": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "max_json_fields": {
+          "description": "The most top-level fields a JSON answer may have.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "wrong_answer_costs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Level"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "max_json_fields",
+        "feeds",
+        "max_calls_in_function",
+        "wrong_answer_costs"
+      ]
+    },
+    "Feed": {
+      "type": "string",
+      "enum": [
+        "code_branch",
+        "stored_data",
+        "person",
+        "another_model_call",
+        "api_caller"
+      ]
+    },
+    "Input": {
+      "type": "string",
+      "enum": [
+        "user_text",
+        "document",
+        "record_fields",
+        "retrieved_documents",
+        "images",
+        "conversation",
+        "tool_results"
+      ]
+    },
+    "Keep": {
+      "description": "Any of these holds.",
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "description": "A task kept whatever it feeds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        },
+        "tasks_for_a_person": {
+          "description": "Kept when it feeds a person.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        },
+        "tasks_with_free_text": {
+          "description": "Kept when the answer is free text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tasks",
+        "tasks_for_a_person",
+        "tasks_with_free_text"
+      ]
+    },
+    "Level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "PriceReference": {
+      "type": "object",
+      "properties": {
+        "input_tokens": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "input_tokens",
+        "output_tokens"
+      ]
+    },
+    "Problems": {
+      "type": "object",
+      "properties": {
+        "model_name_places": {
+          "description": "The same model literal in more places than this.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model_name_places"
+      ]
+    },
+    "Task": {
+      "type": "string",
+      "enum": [
+        "classify",
+        "extract",
+        "transform",
+        "translate",
+        "summarise",
+        "write_for_person",
+        "answer_from_documents",
+        "act_with_tools",
+        "write_code",
+        "embed",
+        "other"
+      ]
+    },
+    "TestFirst": {
+      "description": "Any of these holds, and nothing puts the process in Keep.",
+      "type": "object",
+      "properties": {
+        "calls_in_function_max": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "calls_in_function_min": {
+          "description": "`calls_in_function` from `min` to `max`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        },
+        "max_labels": {
+          "description": "A `classify` with more labels than this.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tasks",
+        "max_labels",
+        "calls_in_function_min",
+        "calls_in_function_max",
+        "inputs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "as_of": "2026-12",
+  "currency": "USD",
+  "notes": [
+    "Standard (non-batch) per-million-token rates. input_per_mtok_usd is the uncached input rate; cache_read_per_mtok_usd and cache_write_per_mtok_usd, where present, are the provider's rates for input read from and written to a prompt cache. A model without a cache rate leaves those cache tokens unpriced.",
+    "Anthropic: the cache read rate is 'Cache hits and refreshes'; the write rate is the 5-minute cache write, the lower of its two, since a trace does not say which cache duration a write used.",
+    "OpenAI: the read rate is 'Cached input'; the write rate is the page's '30m write' column, the lower of its two, since a trace does not say which duration a write used. gpt-5.4-mini's row lists no write rate, so it has none. OpenAI's traces report cached reads only.",
+    "Google Gemini: the read rate is 'Context caching'. The hourly storage price for explicit caching is not a per-call price and is left out. The page states no write rate, so there is none.",
+    "Bedrock and other hosts of the same model: the table holds the provider's direct prices, cache rates included, matched after dropping the Bedrock prefix; a host's own price list may differ.",
+    "claude-haiku-5-5: rates, cache rates included, apply to prompts up to 100K tokens; above that Anthropic lists $0.50 input / $2.50 output.",
+    "OpenAI models: rates, cache rates included, are the short-context ones, up to 272K input tokens; long-context requests are billed higher.",
+    "gemini-3.1-pro-preview: rates, cache rate included, apply to prompts up to 200K tokens.",
+    "gemini-3.8-flash: rates, cache rate included, apply through 31 Dec 2026 and double on 1 Jan 2027.",
+    "gpt-5.6-sol: list rates checked against OpenAI's page on 6 Dec 2026.",
+    "claude-opus-5, claude-opus-4-8 and claude-sonnet-5 are listed because Anthropic's server-side refusal fallback may serve a request on them.",
+    "Local models (Ollama, llama.cpp, company model servers) are intentionally absent: estimate_cost_usd returns None for them.",
+    "claude-fable-5-2, gpt-5.6-terra, gpt-5.6-luna, gpt-5.4-mini, gemini-3.1-pro-preview, gemini-3.8-flash and mistral-large-4: list prices from our own price table (Nov 2026), used to price traced calls that recorded no cost.",
+    "Model ids are matched after dropping a provider path, a Bedrock region or vendor prefix and a version or date suffix (cledion-llm cost.rs)."
+  ],
+  "sources": [
+    "https://platform.claude.com/docs/en/about-claude/pricing (list rates read 2026-11-03; cache rates read 2026-12-06)",
+    "https://developers.openai.com/api/docs/pricing (list rates read 2026-11-28; cache rates and gpt-5.6-sol's list rates read 2026-12-06)",
+    "https://developers.openai.com/api/docs/models/gpt-6.2-sol (read 2026-11-28)",
+    "our own price table of the providers' list prices (29 Nov 2026)",
+    "https://ai.google.dev/gemini-api/docs/pricing, which redirects to https://aistudio.google.com/docs/pricing (cache rates read 2026-12-06)"
+  ],
+  "models": {
+    "claude-opus-5-5": {
+      "input_per_mtok_usd": 4.0,
+      "output_per_mtok_usd": 20.0,
+      "cache_read_per_mtok_usd": 0.2,
+      "cache_write_per_mtok_usd": 5.0
+    },
+    "claude-sonnet-5-5": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 10.0,
+      "cache_read_per_mtok_usd": 0.1,
+      "cache_write_per_mtok_usd": 2.5
+    },
+    "claude-haiku-5-5": {
+      "input_per_mtok_usd": 0.1,
+      "output_per_mtok_usd": 0.5,
+      "cache_read_per_mtok_usd": 0.01,
+      "cache_write_per_mtok_usd": 0.125
+    },
+    "claude-opus-5": {
+      "input_per_mtok_usd": 5.0,
+      "output_per_mtok_usd": 25.0,
+      "cache_read_per_mtok_usd": 0.5,
+      "cache_write_per_mtok_usd": 6.25
+    },
+    "claude-opus-4-8": {
+      "input_per_mtok_usd": 5.0,
+      "output_per_mtok_usd": 25.0,
+      "cache_read_per_mtok_usd": 0.5,
+      "cache_write_per_mtok_usd": 6.25
+    },
+    "claude-sonnet-5": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 10.0,
+      "cache_read_per_mtok_usd": 0.2,
+      "cache_write_per_mtok_usd": 2.5
+    },
+    "gpt-6.2-sol": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 10.0,
+      "cache_read_per_mtok_usd": 0.1,
+      "cache_write_per_mtok_usd": 2.5
+    },
+    "claude-fable-5-2": {
+      "input_per_mtok_usd": 8.0,
+      "output_per_mtok_usd": 40.0,
+      "cache_read_per_mtok_usd": 0.2,
+      "cache_write_per_mtok_usd": 10.0
+    },
+    "gpt-5.6-sol": {
+      "input_per_mtok_usd": 5.0,
+      "output_per_mtok_usd": 30.0,
+      "cache_read_per_mtok_usd": 0.5,
+      "cache_write_per_mtok_usd": 6.25
+    },
+    "gpt-5.6-terra": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 12.0,
+      "cache_read_per_mtok_usd": 0.2,
+      "cache_write_per_mtok_usd": 2.5
+    },
+    "gpt-5.6-luna": {
+      "input_per_mtok_usd": 0.2,
+      "output_per_mtok_usd": 1.2,
+      "cache_read_per_mtok_usd": 0.02,
+      "cache_write_per_mtok_usd": 0.25
+    },
+    "gpt-5.4-mini": {
+      "input_per_mtok_usd": 0.75,
+      "output_per_mtok_usd": 4.5,
+      "cache_read_per_mtok_usd": 0.075
+    },
+    "gemini-3.1-pro-preview": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 12.0,
+      "cache_read_per_mtok_usd": 0.2
+    },
+    "gemini-3.8-flash": {
+      "input_per_mtok_usd": 0.75,
+      "output_per_mtok_usd": 3.75,
+      "cache_read_per_mtok_usd": 0.075
+    },
+    "mistral-large-4": {
+      "input_per_mtok_usd": 0.7,
+      "output_per_mtok_usd": 2.1
+    }
+  }
+}

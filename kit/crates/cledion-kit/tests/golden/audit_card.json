@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.audit_card",
+  "process_key": "name:doc-type-classify",
+  "task": "Sort each incoming document into one of five types",
+  "input_kind": "text",
+  "output_kind": "label",
+  "input_fields": [],
+  "output_fields": [
+    {
+      "name": "category",
+      "kind": "choice",
+      "required": true,
+      "description": "The document's type"
+    }
+  ],
+  "rules": [],
+  "error_cost": "medium",
+  "error_cost_note": "",
+  "labelers": "document intake staff",
+  "data_rights": "allowed",
+  "data_rights_note": "Synthetic data made for the test.",
+  "users_are_subjects": false,
+  "open_questions": []
+}

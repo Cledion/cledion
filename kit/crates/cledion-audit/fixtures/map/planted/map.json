@@ -1,0 +1,1027 @@
+{
+  "flags": [
+    {
+      "effect": "No money: the source starts deleting the oldest cases on 2026-12-05, day 5 after the read; export them before then.",
+      "effect_usd_month": null,
+      "evidence": [
+        {
+          "name": "retention_days",
+          "value": 90.0
+        },
+        {
+          "name": "oldest_trace_age_days",
+          "value": 85.0
+        },
+        {
+          "name": "days_left",
+          "value": 5.0
+        }
+      ],
+      "kind": "source_deletes_soon",
+      "models": [],
+      "process_key": "contract-review",
+      "source": {
+        "kind": "langfuse",
+        "plan": "core",
+        "plan_assumed": false
+      },
+      "thresholds": [
+        {
+          "name": "max_days_left",
+          "value": 7.0
+        }
+      ]
+    },
+    {
+      "effect": "The process's cost a month times the share of its calls that failed or retried a failed call, times 0.25 to 1.",
+      "effect_usd_month": {
+        "high": 273.75,
+        "low": 68.4375
+      },
+      "evidence": [
+        {
+          "name": "error_and_retried_calls",
+          "value": 540.0
+        },
+        {
+          "name": "calls",
+          "value": 4000.0
+        },
+        {
+          "name": "share",
+          "value": 0.135
+        }
+      ],
+      "kind": "errors_and_retries",
+      "models": [],
+      "process_key": "flaky-extract",
+      "source": null,
+      "thresholds": [
+        {
+          "name": "min_share",
+          "value": 0.05
+        },
+        {
+          "name": "min_calls",
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "effect": "No money: the source starts deleting the oldest cases on 2026-12-04, day 4 after the read; export them before then.",
+      "effect_usd_month": null,
+      "evidence": [
+        {
+          "name": "retention_days",
+          "value": 30.0
+        },
+        {
+          "name": "oldest_trace_age_days",
+          "value": 26.0
+        },
+        {
+          "name": "days_left",
+          "value": 4.0
+        }
+      ],
+      "kind": "source_deletes_soon",
+      "models": [],
+      "process_key": "hobby-source",
+      "source": {
+        "kind": "langfuse",
+        "plan": "hobby",
+        "plan_assumed": true
+      },
+      "thresholds": [
+        {
+          "name": "max_days_left",
+          "value": 7.0
+        }
+      ]
+    },
+    {
+      "effect": "The input's cost a month times the prefix's share of the median input, times 0.5 to 0.9.",
+      "effect_usd_month": {
+        "high": 5535.833333333334,
+        "low": 3075.462962962963
+      },
+      "evidence": [
+        {
+          "name": "input_tokens_p50",
+          "value": 9000.0
+        },
+        {
+          "name": "shared_prefix_tokens",
+          "value": 7000.0
+        },
+        {
+          "name": "prefix_share",
+          "value": 0.7777777777777778
+        }
+      ],
+      "kind": "long_shared_prefix",
+      "models": [],
+      "process_key": "long-context-qa",
+      "source": null,
+      "thresholds": [
+        {
+          "name": "min_input_tokens",
+          "value": 4000.0
+        },
+        {
+          "name": "min_prefix_tokens",
+          "value": 1024.0
+        },
+        {
+          "name": "min_prefix_share",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "effect": "The cost a month on the top-tier models times 0.5 to 0.9.",
+      "effect_usd_month": {
+        "high": 10950.0,
+        "low": 6083.333333333333
+      },
+      "evidence": [
+        {
+          "name": "top_tier_calls",
+          "value": 6000.0
+        },
+        {
+          "name": "calls",
+          "value": 6000.0
+        },
+        {
+          "name": "share",
+          "value": 1.0
+        },
+        {
+          "name": "output_tokens_p50",
+          "value": 3.0
+        }
+      ],
+      "kind": "top_tier_on_short_output",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "process_key": "premium-classify",
+      "source": null,
+      "thresholds": [
+        {
+          "name": "max_output_tokens",
+          "value": 64.0
+        },
+        {
+          "name": "min_call_share",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "effect": "No money: the source starts deleting the oldest cases on 2026-12-04, day 4 after the read; export them before then.",
+      "effect_usd_month": null,
+      "evidence": [
+        {
+          "name": "retention_days",
+          "value": 14.0
+        },
+        {
+          "name": "oldest_trace_age_days",
+          "value": 10.0
+        },
+        {
+          "name": "days_left",
+          "value": 4.0
+        }
+      ],
+      "kind": "source_deletes_soon",
+      "models": [],
+      "process_key": "rare-lookup",
+      "source": {
+        "kind": "langsmith",
+        "plan": null,
+        "plan_assumed": false
+      },
+      "thresholds": [
+        {
+          "name": "max_days_left",
+          "value": 7.0
+        }
+      ]
+    },
+    {
+      "effect": "The process's cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1.",
+      "effect_usd_month": {
+        "high": 1520.8333333333333,
+        "low": 760.4166666666666
+      },
+      "evidence": [
+        {
+          "name": "repeated_input_calls",
+          "value": 1800.0
+        },
+        {
+          "name": "calls",
+          "value": 9000.0
+        },
+        {
+          "name": "share",
+          "value": 0.2
+        }
+      ],
+      "kind": "repeated_requests",
+      "models": [],
+      "process_key": "repeat-lookup",
+      "source": null,
+      "thresholds": [
+        {
+          "name": "min_share",
+          "value": 0.1
+        },
+        {
+          "name": "min_calls",
+          "value": 50.0
+        }
+      ]
+    }
+  ],
+  "kind": "cledion.map",
+  "ranking": {
+    "mapped_only": [
+      {
+        "monthly_cost_usd": 9125.0,
+        "output": "free_text",
+        "process_key": "long-context-qa",
+        "reasons": [
+          "free_text_output"
+        ],
+        "verdict": "out_of_scope"
+      },
+      {
+        "monthly_cost_usd": 3548.611111111111,
+        "output": "json",
+        "process_key": "contract-review",
+        "reasons": [
+          "too_few_cases",
+          "input_over_limit"
+        ],
+        "verdict": "out_of_scope"
+      },
+      {
+        "monthly_cost_usd": 3041.6666666666665,
+        "output": "json",
+        "process_key": "order-agent",
+        "reasons": [
+          "several_calls_a_request"
+        ],
+        "verdict": "out_of_scope"
+      },
+      {
+        "monthly_cost_usd": 2534.722222222222,
+        "output": "free_text",
+        "process_key": "reply-writer",
+        "reasons": [
+          "free_text_output"
+        ],
+        "verdict": "out_of_scope"
+      },
+      {
+        "monthly_cost_usd": 1216.6666666666665,
+        "output": "json",
+        "process_key": "scan-reader",
+        "reasons": [
+          "image_or_audio_input"
+        ],
+        "verdict": "out_of_scope"
+      },
+      {
+        "monthly_cost_usd": 405.55555555555554,
+        "output": "label",
+        "process_key": "rare-lookup",
+        "reasons": [
+          "too_few_cases"
+        ],
+        "verdict": "out_of_scope"
+      }
+    ],
+    "measurable": [
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-4b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 9563.908533333333,
+                "figures_sha256": "0b87ec0fbeeaf9f068c389a2b8c7b55c25eae43ff6b25b1134c76eeb85e90f37",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 9563.908533333333,
+                "figures_sha256": "ee50249f28c0d6f288d0fa7de25eb234ea25020782c0e7297d9c1f532aed82a4",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "label",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 12166.666666666666,
+        "output": "label",
+        "people_settle_expected": 49,
+        "process_key": "premium-classify",
+        "rank": 1,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-4b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 5229.533533333333,
+                "figures_sha256": "8c52714ed97a13a99dc533d79ffe8065582bd45748950961151371919026a9f9",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 5229.533533333333,
+                "figures_sha256": "e44ba9a4be49bdef8d41e3b2f86e8e48c9b03642560fee74397a419268916c95",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "label",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 7604.166666666666,
+        "output": "label",
+        "people_settle_expected": 137,
+        "process_key": "repeat-lookup",
+        "rank": 2,
+        "rule_checkable": false,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-4b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for address-normalize, JSON of 7 address parts"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the largest system our own runs tried, for when the 4B does not fit"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 3592.102977777778,
+                "figures_sha256": "ab36703349af840b6b960e6977eb4035e2a92fc4d1a6fc4f8a3211c4b882b3bf",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3592.102977777778,
+                "figures_sha256": "157c458b71c4dc22d133fbdca7fd520ff205276cfa0622c58364c51d295f4a4e",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "normalisation",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 5880.555555555556,
+        "output": "json",
+        "people_settle_expected": 49,
+        "process_key": "address-clean",
+        "rank": 3,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-0.8b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-2b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "4c17b702cb41faaf92974165866d5fa3e96cb9daeb6ea225f14887cdaef91054",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "7adcaa852ca3e31065d7492638e590230a101da2d0a1d5c11da79da2cf25a5c0",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "f18692bd95f07eec04f8bab1b938c9cebfdbba6618e27320e9806686c4dca2ca",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "short_json",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 5677.777777777777,
+        "output": "json",
+        "people_settle_expected": 49,
+        "process_key": "tie-zeta-rules",
+        "rank": 4,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-0.8b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-2b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "4c17b702cb41faaf92974165866d5fa3e96cb9daeb6ea225f14887cdaef91054",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "7adcaa852ca3e31065d7492638e590230a101da2d0a1d5c11da79da2cf25a5c0",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3399.4640888888885,
+                "figures_sha256": "f18692bd95f07eec04f8bab1b938c9cebfdbba6618e27320e9806686c4dca2ca",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "short_json",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 5677.777777777777,
+        "output": "json",
+        "people_settle_expected": 137,
+        "process_key": "tie-alpha-open",
+        "rank": 5,
+        "rule_checkable": false,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-0.8b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-2b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": 3014.1863111111106,
+                "figures_sha256": "e9289d71282cc34a7d3a0755640651c371f8a87424e95926b7e5b9bf09b8fd5c",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3014.1863111111106,
+                "figures_sha256": "b533776191abc4dffb0c9ff7df75a5c880e7394f126080111a0a54c8c339919d",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": 3014.1863111111106,
+                "figures_sha256": "2c7a8cbe6035ee90e2c9060ec7e0fbcc31b1a697d1278a9ce9378db3413b1e6a",
+                "outcome": "worth_measuring",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "worth_measuring",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "short_json",
+          "verdict": "worth_measuring"
+        },
+        "monthly_cost_usd": 5272.222222222222,
+        "output": "json",
+        "people_settle_expected": 49,
+        "process_key": "repeat-lookup-under",
+        "rank": 6,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-4b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": null,
+                "figures_sha256": "33c7856414059507784ad8d89e37db5e90143a2d312697350dbb7b36fd3cb06e",
+                "outcome": null,
+                "reason_code": "money_not_estimated_at_goal"
+              },
+              {
+                "expected_saving_usd_month": null,
+                "figures_sha256": "d3707214c695a9e408712e3a18e4d9e73097ee7456eb305fe94c43e76647d33c",
+                "outcome": null,
+                "reason_code": "money_not_estimated_at_goal"
+              }
+            ],
+            "chosen": null,
+            "outcome": null,
+            "reason_code": "money_not_estimated_at_goal"
+          },
+          "premise": "if quality holds",
+          "reason_code": "money_not_estimated_at_goal",
+          "shape": "label",
+          "verdict": "measure_to_know"
+        },
+        "monthly_cost_usd": 8111.11111111111,
+        "output": "label",
+        "people_settle_expected": 49,
+        "process_key": "fast-route",
+        "rank": 7,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-0.8b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-2b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": -68.03591111111132,
+                "figures_sha256": "a8947e3c5fa0f6a1e22e7a6f8c5a8cad36508e7196d367f7e4ea04547654df41",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": -68.03591111111132,
+                "figures_sha256": "33a635e232e9d56c05e8fd944f635571d17db72b02a1f7a06c55e1b47a1437fc",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": -68.03591111111132,
+                "figures_sha256": "c0bf2f5c4955fffc39498631932ff04fd668ca57c7fa519633ba2a21901de79b",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "unlikely_to_pay",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "short_json",
+          "verdict": "unlikely_to_pay"
+        },
+        "monthly_cost_usd": 2027.7777777777776,
+        "output": "json",
+        "people_settle_expected": 49,
+        "process_key": "flaky-extract",
+        "rank": 8,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-0.8b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-2b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": -260.6747999999998,
+                "figures_sha256": "0bc9ec2ca41aa36ddc5d216f0482e10f95e4b3005b45b3cc57853d8a96b930b6",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": -260.6747999999998,
+                "figures_sha256": "f5c44f96cdbe9d87b3428f2ab2953d0c91cdd7941e7e0aab87037bb0788dd011",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": -260.6747999999998,
+                "figures_sha256": "c2d4a9f8f9e62d5759159bb9623b2442e49c9e384fc62aa273b0897b836af35f",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "unlikely_to_pay",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "short_json",
+          "verdict": "unlikely_to_pay"
+        },
+        "monthly_cost_usd": 1825.0,
+        "output": "json",
+        "people_settle_expected": 49,
+        "process_key": "prefix-under",
+        "rank": 9,
+        "rule_checkable": true,
+        "test_set_cases": 490
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for product-spec-fields, JSON of 5 to 9 product specs with units"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": -549.6331333333335,
+                "figures_sha256": "60427574e8ec83cbac6490b80a7083b2459264ed02dbd8f67f0aca3f7c8331ba",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "unlikely_to_pay",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "long_json",
+          "verdict": "unlikely_to_pay"
+        },
+        "monthly_cost_usd": 1520.8333333333333,
+        "output": "json",
+        "people_settle_expected": 42,
+        "process_key": "premium-tickets",
+        "rank": 10,
+        "rule_checkable": true,
+        "test_set_cases": 420
+      },
+      {
+        "estimate": {
+          "candidates": [
+            {
+              "gpu": null,
+              "model": "qwen3.5-4b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5"
+                }
+              ]
+            },
+            {
+              "gpu": null,
+              "model": "qwen3.5-9b",
+              "sources": [
+                {
+                  "date": "2026-12-04",
+                  "kind": "gate_b",
+                  "reference": "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8"
+                }
+              ]
+            }
+          ],
+          "money": {
+            "candidates": [
+              {
+                "expected_saving_usd_month": -1127.5498,
+                "figures_sha256": "8bca5c541fa11e46bb2117a9c07d6b6541cb318d8bb7a0a07656d5b6d12b278a",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              },
+              {
+                "expected_saving_usd_month": -1127.5498,
+                "figures_sha256": "633362604573d0866d226a99515f56b304d7d63f951e0f85542801ac8b363530",
+                "outcome": "unlikely_to_pay",
+                "reason_code": null
+              }
+            ],
+            "chosen": 0,
+            "outcome": "unlikely_to_pay",
+            "reason_code": null
+          },
+          "premise": "if quality holds",
+          "reason_code": null,
+          "shape": "label",
+          "verdict": "unlikely_to_pay"
+        },
+        "monthly_cost_usd": 912.5,
+        "output": "label",
+        "people_settle_expected": 42,
+        "process_key": "hobby-source",
+        "rank": 11,
+        "rule_checkable": true,
+        "test_set_cases": 420
+      }
+    ],
+    "proposal": "The 5 processes worth measuring with the most money today: measure these, if quality holds on the company's own cases.",
+    "proposed": [
+      "premium-classify",
+      "repeat-lookup",
+      "address-clean",
+      "tie-zeta-rules",
+      "tie-alpha-open"
+    ]
+  },
+  "schema_version": "1.0.0"
+}

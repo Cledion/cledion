@@ -1,0 +1,21 @@
+{
+  "id": "the call's own id (the known answers' key)",
+  "trace_id": "the request the call belongs to (an agent's calls share it; so do a retry and its failed call)",
+  "started_at": "when the call started, RFC 3339 in UTC",
+  "ended_at": "when it ended",
+  "process": "the managed prompt's name: the process key",
+  "prompt_version": "the prompt's version",
+  "model": "the live model, as its vendor names it",
+  "provider": "its vendor",
+  "user_id": "a pseudonymous user (u-0001), never a person's name",
+  "session_id": "the user's session",
+  "status": "ok or error",
+  "error": "the error's code, when it failed",
+  "system": "CSV: the system text (empty when the input was not logged)",
+  "input": "CSV: the messages after the system text, as a JSON array in OpenAI's chat shape",
+  "output": "CSV: the answer: its text, or its tool calls as a JSON array",
+  "tools": "the tools the model could call, in OpenAI's shape",
+  "input_tokens": "CSV: tokens in",
+  "output_tokens": "CSV: tokens out",
+  "cost_usd": "CSV: the call's cost at the model's list price (the app's prices.json)"
+}

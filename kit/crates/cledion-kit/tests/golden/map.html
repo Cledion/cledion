@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI process map: Fixture audit</title><style>
+:root{--paper:#f5f3f2;--card:#fff;--ink:#172033;--sub:#5b6472;--quiet:#6f7785;--line:#e4e1dd}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,'Helvetica Neue',Arial,sans-serif}
+main{max-width:1040px;margin:32px auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:48px 56px}
+h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}h2{font-size:18px;font-weight:600;margin:40px 0 12px}
+h3{font-size:14px;font-weight:600;margin:20px 0 8px}.meta{color:var(--quiet);font-size:13px;margin:0 0 24px}
+p{margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 16px}
+th{text-align:left;font-weight:500;color:var(--sub);border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin-top:40px;color:var(--quiet);font-size:12px}
+@media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}}
+</style></head><body><main>
+<h1>AI process map: Fixture audit</h1>
+<p class="meta">30 days ending 2026-11-30T00:00:00Z: 420 calls, 30.0 requests a day, $12.50 a month across 1 processes.</p>
+<section><h2>Processes</h2>
+<table><thead><tr><th>Process</th><th>Key</th><th class="n">Requests a day</th><th class="n">Cost a month</th><th class="n">Cost known</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th class="n">Repeated inputs</th><th>Card</th></tr></thead><tbody>
+<tr><td>doc-type-classify</td><td>name:doc-type-classify</td><td class="n">30.0</td><td class="n">$12.50</td><td class="n">100%</td><td>claude-haiku-5 (100%)</td><td class="n">640 ms / 1,400 ms</td><td class="n">1%</td><td class="n">5%</td><td>confirmed</td></tr>
+</tbody></table>
+</section>
+<section><h2>Calls left out of the counts</h2>
+<p>These calls hold a value no count may hold, so the flags and the ranking below count none of them; the table above counts every call.</p>
+<table><thead><tr><th>Process</th><th class="n">Calls left out</th><th class="n">Of its calls</th><th>Why</th></tr></thead><tbody>
+<tr><td>name:doc-type-classify</td><td class="n">2</td><td class="n">422</td><td>a token count is below 0 or above 10,000,000</td></tr>
+</tbody></table>
+</section>
+<footer>Counts per process, never per person. This map holds no flags and no ranking of what to measure.</footer>
+</main></body></html>

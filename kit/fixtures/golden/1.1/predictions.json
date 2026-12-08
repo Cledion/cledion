@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.1.0",
+  "kind": "cledion.predictions_manifest",
+  "format": "cledion.prediction.v1",
+  "process_key": "prompt:invoice-extract",
+  "test_set": {
+    "version": 1,
+    "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814",
+    "cases": 22,
+    "manifest_sha256": "aeaf13a071d6acf288fbc552a8498c377dfb15c88adda8fed474beeadbcf4af7"
+  },
+  "created_at": "2026-12-01T10:00:00Z",
+  "systems": [
+    {
+      "id": "live",
+      "model": "frontier-model-a",
+      "tuned": false,
+      "provider": "provider-a",
+      "models": [
+        "frontier-model-a"
+      ]
+    },
+    {
+      "id": "open-4b",
+      "model": "open-model-4b",
+      "tuned": false,
+      "provider": null,
+      "models": null
+    },
+    {
+      "id": "open-2b",
+      "model": "open-model-2b",
+      "tuned": false,
+      "provider": null,
+      "models": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "live-recorded",
+      "system": "live",
+      "repeat": 1,
+      "settings": {}
+    },
+    {
+      "id": "open-4b-1",
+      "system": "open-4b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-4b-2",
+      "system": "open-4b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-1",
+      "system": "open-2b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-2",
+      "system": "open-2b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    }
+  ],
+  "to_settle": [
+    "case-0003",
+    "case-0005"
+  ],
+  "to_settle_candidate": "open-4b",
+  "files": [
+    {
+      "name": "predictions.jsonl",
+      "sha256": "92d67d992baf3f1160982fd3abaaebba3eadc52ff2607c9c674eb78ece4b0bd5",
+      "lines": 110,
+      "bytes": 41124
+    }
+  ],
+  "to_audit": [
+    "case-0001",
+    "case-0006"
+  ],
+  "audit_rate": 0.1,
+  "audit_seed": 7,
+  "to_sample": [
+    "case-0002",
+    "case-0004",
+    "case-0005",
+    "case-0006"
+  ],
+  "sample_seed": 13
+}

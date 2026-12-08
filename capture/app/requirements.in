@@ -1,0 +1,9 @@
+# The test app's own dependencies, kept out of the repository's uv.lock (whose telemetry check
+# refuses any OpenTelemetry SDK, exporter or instrumentation). Locked with hashes into
+# requirements.txt by the command written at its top. Its --exclude-newer date is the
+# repository's own ([tool.uv] in pyproject.toml), which uv also applies when it installs from the
+# repository's root; the two move together, on purpose.
+openai==3.41.0
+opentelemetry-instrumentation-genai-openai==1.3b0
+opentelemetry-distro==0.66b1
+opentelemetry-exporter-otlp-proto-http==1.45.1

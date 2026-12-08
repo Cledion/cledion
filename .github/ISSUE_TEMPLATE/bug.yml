@@ -1,0 +1,41 @@
+name: Bug report
+description: cledion-audit or its skill does not do what its documents say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste traces, prompts, keys or anything from a company's records.
+        Report a security problem privately, as SECURITY.md says, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `cledion-audit --version`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Your operating system, and the coding agent if one ran the skill.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you ran
+      description: The commands, or what you asked the agent.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The output or the error. Remove anything from a company's records first.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected

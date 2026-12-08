@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "projectId": "cmeUTHHbjlVmfoW6ppCfwdYpM",
+  "exportSource": "TRACES_OBSERVATIONS_EVENTS",
+  "window": {
+    "minTimestamp": "2026-11-21T00:00:00.000Z",
+    "maxTimestamp": "2026-11-22T00:00:00.000Z"
+  },
+  "maxTimestamp": "2026-11-22T00:00:00.000Z",
+  "createdAt": "2026-11-22T00:30:00.000Z",
+  "tables": [
+    "traces",
+    "observations",
+    "observations_v2",
+    "scores"
+  ],
+  "files": [
+    {
+      "key": "cmeUTHHbjlVmfoW6ppCfwdYpM/traces/2026-11-22T00-00-00.parquet",
+      "table": "traces",
+      "fileType": "PARQUET",
+      "format": "parquet",
+      "compressed": false,
+      "contentType": "application/vnd.apache.parquet",
+      "sizeBytes": 6169,
+      "rowCount": null
+    },
+    {
+      "key": "cmeUTHHbjlVmfoW6ppCfwdYpM/observations/2026-11-22T00-00-00.parquet",
+      "table": "observations",
+      "fileType": "PARQUET",
+      "format": "parquet",
+      "compressed": false,
+      "contentType": "application/vnd.apache.parquet",
+      "sizeBytes": 14077,
+      "rowCount": null
+    },
+    {
+      "key": "cmeUTHHbjlVmfoW6ppCfwdYpM/observations_v2/2026-11-22T00-00-00.parquet",
+      "table": "observations_v2",
+      "fileType": "PARQUET",
+      "format": "parquet",
+      "compressed": false,
+      "contentType": "application/vnd.apache.parquet",
+      "sizeBytes": 15593,
+      "rowCount": null
+    },
+    {
+      "key": "cmeUTHHbjlVmfoW6ppCfwdYpM/scores/2026-11-22T00-00-00.parquet",
+      "table": "scores",
+      "fileType": "PARQUET",
+      "format": "parquet",
+      "compressed": false,
+      "contentType": "application/vnd.apache.parquet",
+      "sizeBytes": 2247,
+      "rowCount": null
+    }
+  ]
+}

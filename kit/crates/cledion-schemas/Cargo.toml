@@ -1,0 +1,15 @@
+[package]
+name = "cledion-schemas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Record formats shared by the host and the UI: strict, versioned, read one major back"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+anyhow = { workspace = true }
+semver = { workspace = true }

@@ -1,0 +1,156 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.test_set_manifest",
+  "format": "cledion.test_case.v1",
+  "format_note": "Invented data, for the format's tests.",
+  "test_set_id": "ts-0001",
+  "process_key": "prompt:invoice-extract",
+  "process_label": "invoice-extract",
+  "version": 1,
+  "created_at": "2026-11-30T12:00:00Z",
+  "cutoff_at": "2026-11-17T00:00:00Z",
+  "newest_at": "2026-11-29T16:20:00Z",
+  "window_weeks": 2,
+  "min_cases": 6,
+  "grouping": "user or session, source trace, near-duplicate document",
+  "near_duplicate": "character 5-gram Jaccard >= 0.9, input without the process's instructions",
+  "card": {
+    "task": "Extract the supplier, the total, the due date and the kind of an invoice.",
+    "output_kind": "json",
+    "error_cost": "medium",
+    "labelers": "accounts payable",
+    "data_rights": "allowed",
+    "confirmed_at": "2026-11-28T09:00:00Z"
+  },
+  "counts": {
+    "traces": 11,
+    "unusable": 1,
+    "in_window": 8,
+    "near_duplicates": 1,
+    "cases": 7,
+    "groups": 4,
+    "older": 2,
+    "held_back": 1,
+    "free_for_training": 1
+  },
+  "canary": "CLEDION-CANARY-invented-0001",
+  "files": [
+    {
+      "name": "cases.jsonl",
+      "sha256": "73d143bab1cdc3c6e50816ae4c56adf42ccca2186c0bdbe4695355f6d9a75f5d",
+      "lines": 7,
+      "bytes": 6551
+    }
+  ],
+  "cases_sha256": "73d143bab1cdc3c6e50816ae4c56adf42ccca2186c0bdbe4695355f6d9a75f5d",
+  "contents": "Invented trace text only. Groups are labels within this set, not ids of people.",
+  "output_fields": [
+    {
+      "name": "vendor",
+      "type": "name",
+      "many": false,
+      "choices": null,
+      "path": "/vendor",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "total",
+      "type": "money",
+      "many": false,
+      "choices": null,
+      "path": "/total",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "due_date",
+      "type": "date",
+      "many": false,
+      "choices": null,
+      "path": "/due_date",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "kind",
+      "type": "choice",
+      "many": false,
+      "choices": [
+        "invoice",
+        "credit_note"
+      ],
+      "path": "/kind",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "line_position",
+      "type": "number",
+      "many": true,
+      "choices": null,
+      "path": "/lines",
+      "item_path": "/position",
+      "key": true,
+      "json_type": "integer",
+      "nullable": true
+    },
+    {
+      "name": "line_description",
+      "type": "text",
+      "many": true,
+      "choices": null,
+      "path": "/lines",
+      "item_path": "/description",
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "line_amount",
+      "type": "number",
+      "many": true,
+      "choices": null,
+      "path": "/lines",
+      "item_path": "/amount",
+      "key": false,
+      "json_type": "number",
+      "nullable": true
+    },
+    {
+      "name": "tool",
+      "type": "choice",
+      "many": false,
+      "choices": [
+        "lookup_supplier"
+      ],
+      "path": "/tool_calls/0/name",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    },
+    {
+      "name": "tool_supplier",
+      "type": "name",
+      "many": false,
+      "choices": null,
+      "path": "/tool_calls/0/arguments/name",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": true
+    }
+  ],
+  "slices": [
+    "lang"
+  ]
+}

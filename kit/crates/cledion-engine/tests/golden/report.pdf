@@ -1,0 +1,151 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (AI process audit) /Producer (Cledion) >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 6304 >>
+stream
+BT 0.09 0.12 0.2 rg /F2 24 Tf 56 770 Td (AI process audit) Tj ET
+BT 0.43 0.47 0.52 rg /F1 9.5 Tf 56 750 Td (Golden audit ∑ 1 Dec 2026 ∑ 820 model calls from Synthetic export) Tj ET
+BT 0.09 0.12 0.2 rg /F1 12.5 Tf 56 724 Td (2 AI processes cost $1.54 a month at the rate of the last 28 days. 1 has a verdict: 0) Tj ET
+BT 0.09 0.12 0.2 rg /F1 12.5 Tf 56 706 Td (now, 1 close, 0 not yet.) Tj ET
+0.96 0.95 0.95 rg 56 628 113.25 60 re f
+BT 0.09 0.12 0.2 rg /F2 15 Tf 66 664 Td (2) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 66 648 Td (AI processes) Tj ET
+0.96 0.95 0.95 rg 179.25 628 113.25 60 re f
+BT 0.09 0.12 0.2 rg /F2 15 Tf 189.25 664 Td ($1.54) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 189.25 648 Td (a month today) Tj ET
+0.96 0.95 0.95 rg 302.5 628 113.25 60 re f
+BT 0.09 0.12 0.2 rg /F2 15 Tf 312.5 664 Td (0 ∑ 1 ∑ 0) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 312.5 648 Td (now ∑ close ∑ not yet) Tj ET
+0.96 0.95 0.95 rg 425.75 628 113.25 60 re f
+BT 0.09 0.12 0.2 rg /F2 15 Tf 435.75 664 Td ($0.00) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 435.75 648 Td (a month saved by moving) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 435.75 638 Td (now) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 598 Td (Processes) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 56 576 Td (Process) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 221.43 576 Td (Calls a day) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 274 576 Td (Model) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 401.21 576 Td (A month) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 442 576 Td (Verdict) Tj ET
+BT 0.36 0.39 0.45 rg /F1 8 Tf 483.42 576 Td (Saving a month) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 570 m 539 570 l S
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 556 Td (invoice-extract) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 243.49 556 Td (24.9) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 274 556 Td (claude-sonnet-5-5) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 556 Td ($1.52) Tj ET
+BT 0.72 0.54 0.12 rg /F2 9 Tf 442 556 Td (Close) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 520.99 556 Td (-$67) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 550 m 539 550 l S
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 536 Td (ticket-triage) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 248.49 536 Td (4.3) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 274 536 Td (gpt-5.4-mini) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 536 Td ($0.02) Tj ET
+BT 0.43 0.47 0.52 rg /F1 9 Tf 442 536 Td (Not scored) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 536 536 Td (-) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 530 m 539 530 l S
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 500 Td (Verdicts) Tj ET
+BT 0.09 0.12 0.2 rg /F2 11 Tf 56 470 Td (invoice-extract) Tj ET
+BT 0.72 0.54 0.12 rg /F2 11 Tf 509.05 470 Td (Close) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 453.5 Td (Verdict) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 453.5 Td (Close. An open model can take it over after post-training.) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 438 Td (Current model) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 438 Td (frontier-model-a: 100% field accuracy \(98% to 100%\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 422.5 Td (Open model) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 422.5 Td (open-model-4b, untuned: 97% \(94% to 99%\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 407 Td (Difference) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 407 Td (-3.0 points \(-7.2 to 0.0\); the margin is 3.0 points) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 391.5 Td (Worst slice) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 391.5 Td (lang: de, 11 cases: -3.0 points \(-10.0 to 0.0\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 376 Td (Decided by) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 376 Td (gate 4, untuned open models against the margin: outside margin \(gates 1 passed, 2 passed, 3) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 363.5 Td (passed, 5 not run\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 348 Td (Testing) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 348 Td (in the order open-model-4b, open-model-2b; stopped at open-model-4b, so 1 after it were not) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 335.5 Td (tested against the gates) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 320 Td (Audit) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 320 Td (2 of the cases where the models agreed were checked \(rate 0.1\); both were wrong together on 0) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 304.5 Td (Absolute accuracy) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 304.5 Td (current model 100% \(100% to 100%\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 289 Td (Expected answers) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 289 Td (17 by rule, 5 by person) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 273.5 Td (Two people) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 273.5 Td (agreed on 2 of 2 cases) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 258 Td (Cost today) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 258 Td ($1.52 a month at 24.9 calls a day \(under $0.01 a call\)) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 242.5 Td (Self-hosted) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 242.5 Td ($69 a month on 1 ◊ L4 \(eu-central\), shared by 9 processes) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 227 Td (Saving) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 227 Td (none: self-hosting costs $67 a month more) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 211.5 Td (Break-even) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 211.5 Td (1,130 calls a day) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 196 Td (Payback) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 196 Td ($900 one-time, not earned back) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 180.5 Td (Scored) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 180.5 Td (3 Dec 2026 on test set version 1 \(22 cases, sha256 b78df5c610a6\); run verdict-run-0001; file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 168 Td (sha256 2867b27a1081) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 152.5 Td (Note) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 152.5 Td (Invented rows; every number the rows give is computed from them with the score kit.) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 143.5 m 539 143.5 l S
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 113.5 Td (How to read this) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 93 Td (Each process is the set of model calls that share a prompt, a trace name or a system-prompt template. Volume and cost) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 80.5 Td (come from the traces of the period; where a call recorded no cost it is priced at the model's list price.) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit ∑ Golden audit) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 1 of 2) Tj ET
+
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1704 >>
+stream
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 765.5 Td (A test set holds the newest weeks of a process's real cases, at least 300, frozen with a sha256. Cases sharing a user,) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 753 Td (session or document stay together, near-duplicates are removed, and nothing in the set is used for training.) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 734.5 Td (The platform scores the current model and open models on every case with the same strict scorer, and compares them) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 722 Td (with a paired bootstrap. Now: the open model's lower bound stays above minus the margin on the whole set and on the) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 709.5 Td (worst slice, and it costs less. Close: the gap is outside the margin but post-training should close it. Not yet: neither. The) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 697 Td (margin is set before the run from the cost of an error.) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 678.5 Td (Cost today = calls a day x 30 x cost per call. Self-hosted = GPUs x hourly price x 730, doubled with a standby copy,) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 666 Td (shared between the processes on the GPU, plus operations. Saving = cost today - self-hosted. Break-even = self-hosted) Tj ET
+BT 0.36 0.39 0.45 rg /F1 9 Tf 56 653.5 Td (/ \(30 x cost per call\). Payback = one-time cost / saving.) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 630.5 Td (Made with Cledion on 1 Dec 2026 from traces read on this computer. It holds counts, costs and scores only: no case, prompt or person.) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit ∑ Golden audit) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 2 of 2) Tj ET
+
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000000326 00000 n 
+0000000393 00000 n 
+0000000529 00000 n 
+0000006885 00000 n 
+0000007021 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 5 0 R >>
+startxref
+8777
+%%EOF

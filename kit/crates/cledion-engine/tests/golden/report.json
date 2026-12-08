@@ -1,0 +1,138 @@
+{
+  "workspace": "Golden audit",
+  "generated_at": "2026-12-01T12:00:00Z",
+  "covered_days": 28.166666666666668,
+  "traces": 820,
+  "sources": [
+    "Synthetic export"
+  ],
+  "monthly_cost_usd": 1.5405656804733727,
+  "now": 0,
+  "close": 1,
+  "not_yet": 0,
+  "saving_now_usd_month": -0.0,
+  "lead": "2 AI processes cost $1.54 a month at the rate of the last 28 days. 1 has a verdict: 0 now, 1 close, 0 not yet.",
+  "processes": [
+    {
+      "key": "prompt:invoice-extract",
+      "label": "invoice-extract",
+      "requests_per_day": 24.852071005917157,
+      "monthly_cost_usd": 1.515834319526627,
+      "model": "claude-sonnet-5-5",
+      "card_status": "confirmed",
+      "test_set": {
+        "version": 1,
+        "cases": 22,
+        "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814"
+      },
+      "verdict": {
+        "decision": "close",
+        "chosen": "open-model-4b",
+        "difference": {
+          "mean": -0.030303,
+          "ci": [
+            -0.072464,
+            0.0
+          ],
+          "method": "paired_bootstrap_by_group"
+        },
+        "margin": 0.03,
+        "economics": {
+          "requests_per_day": 24.852071005917157,
+          "api_usd_month": 1.515834319526627,
+          "api_usd_per_request": 0.002033142857142857,
+          "self_hosted_usd_month": 68.94444444444444,
+          "saving_usd_month": -67.42861012491781,
+          "break_even_requests_per_day": 1130.3426810734288,
+          "payback_months": null,
+          "one_time_usd": 900.0
+        },
+        "checks": [],
+        "facts": [
+          {
+            "label": "Verdict",
+            "value": "Close. An open model can take it over after post-training."
+          },
+          {
+            "label": "Current model",
+            "value": "frontier-model-a: 100% field accuracy (98% to 100%)"
+          },
+          {
+            "label": "Open model",
+            "value": "open-model-4b, untuned: 97% (94% to 99%)"
+          },
+          {
+            "label": "Difference",
+            "value": "-3.0 points (-7.2 to 0.0); the margin is 3.0 points"
+          },
+          {
+            "label": "Worst slice",
+            "value": "lang: de, 11 cases: -3.0 points (-10.0 to 0.0)"
+          },
+          {
+            "label": "Decided by",
+            "value": "gate 4, untuned open models against the margin: outside margin (gates 1 passed, 2 passed, 3 passed, 5 not run)"
+          },
+          {
+            "label": "Testing",
+            "value": "in the order open-model-4b, open-model-2b; stopped at open-model-4b, so 1 after it were not tested against the gates"
+          },
+          {
+            "label": "Audit",
+            "value": "2 of the cases where the models agreed were checked (rate 0.1); both were wrong together on 0"
+          },
+          {
+            "label": "Absolute accuracy",
+            "value": "current model 100% (100% to 100%)"
+          },
+          {
+            "label": "Expected answers",
+            "value": "17 by rule, 5 by person"
+          },
+          {
+            "label": "Two people",
+            "value": "agreed on 2 of 2 cases"
+          },
+          {
+            "label": "Cost today",
+            "value": "$1.52 a month at 24.9 calls a day (under $0.01 a call)"
+          },
+          {
+            "label": "Self-hosted",
+            "value": "$69 a month on 1 × L4 (eu-central), shared by 9 processes"
+          },
+          {
+            "label": "Saving",
+            "value": "none: self-hosting costs $67 a month more"
+          },
+          {
+            "label": "Break-even",
+            "value": "1,130 calls a day"
+          },
+          {
+            "label": "Payback",
+            "value": "$900 one-time, not earned back"
+          },
+          {
+            "label": "Scored",
+            "value": "3 Dec 2026 on test set version 1 (22 cases, sha256 b78df5c610a6); run verdict-run-0001; file sha256 2867b27a1081"
+          },
+          {
+            "label": "Note",
+            "value": "Invented rows; every number the rows give is computed from them with the score kit."
+          }
+        ]
+      }
+    },
+    {
+      "key": "name:ticket-triage",
+      "label": "ticket-triage",
+      "requests_per_day": 4.260355029585798,
+      "monthly_cost_usd": 0.02473136094674556,
+      "model": "gpt-5.4-mini",
+      "card_status": null,
+      "test_set": null,
+      "verdict": null
+    }
+  ]
+}

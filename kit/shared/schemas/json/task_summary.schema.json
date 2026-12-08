@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TaskSummary",
+  "description": "A structured task, as the Tasks list shows it.",
+  "type": "object",
+  "properties": {
+    "best_fit": {
+      "description": "The best measured fit on this task's held-out examples, if any model was measured.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelFit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capture_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "decision_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "example_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/TaskStatus"
+    },
+    "step_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "status",
+    "step_count",
+    "decision_count",
+    "capture_count",
+    "example_count"
+  ],
+  "$defs": {
+    "ModelFit": {
+      "type": "object",
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "n": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "score": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "score",
+        "n"
+      ]
+    },
+    "TaskStatus": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "reviewed",
+        "archived"
+      ]
+    }
+  }
+}

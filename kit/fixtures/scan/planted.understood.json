@@ -1,0 +1,2103 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.audit_scan",
+  "repository": "planted",
+  "commit": null,
+  "scanned_at": "2026-12-07T00:00:00Z",
+  "counts": {
+    "files_by_language": {
+      "python": 12,
+      "typescript": 5
+    },
+    "scanned": 17,
+    "not_scanned": {
+      ".go": 1
+    },
+    "left_out_files": {
+      "env_file": 1,
+      "link": 1,
+      "test": 1,
+      "too_large": 1
+    },
+    "left_out_folders": {
+      "tests": 1
+    }
+  },
+  "call_sites": [
+    {
+      "path": "app/agent.py",
+      "function": "run_agent",
+      "line": 20,
+      "provider": "openai",
+      "library": "openai",
+      "method": "responses.create",
+      "model": {
+        "literal": "gpt-5.6-terra"
+      },
+      "answer": {
+        "shape": "tools",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": {
+          "count": 1,
+          "forced": false
+        },
+        "images": false,
+        "loop": true,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": true,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/assist.py",
+      "function": "Assistant.tidy",
+      "line": 12,
+      "provider": "anthropic",
+      "library": "anthropic",
+      "method": "beta.messages.create",
+      "model": {
+        "literal": "claude-haiku-5-5"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": 300,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": 30.0,
+        "timeout_set": true,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/assist.py",
+      "function": "outline",
+      "line": 21,
+      "provider": "anthropic",
+      "library": "anthropic",
+      "method": "messages.create",
+      "model": {
+        "literal": "claude-haiku-5-5"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": 300,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/calls.py",
+      "function": "summarise_call",
+      "line": 9,
+      "provider": "bedrock",
+      "library": "boto3",
+      "method": "converse",
+      "model": {
+        "literal": "anthropic.claude-haiku-5-5-v1:0"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": "5866879519c5",
+      "facts": {
+        "temperature": 0.0,
+        "max_output_tokens": 200,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/chains.py",
+      "function": "contact_from_email",
+      "line": 20,
+      "provider": "anthropic",
+      "library": "langchain",
+      "method": "invoke",
+      "model": {
+        "literal": "claude-sonnet-5-5"
+      },
+      "answer": {
+        "shape": "json",
+        "fields": 3,
+        "labels": null,
+        "schema": "Contact"
+      },
+      "stream": false,
+      "prompt_hash": "6f10b06fb0c0",
+      "facts": {
+        "temperature": 0.0,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": true,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/chains.py",
+      "function": "answer_policy",
+      "line": 26,
+      "provider": "openai",
+      "library": "llama-index",
+      "method": "complete",
+      "model": {
+        "literal": "gpt-5.6-terra"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/chains.py",
+      "function": "caption",
+      "line": 34,
+      "provider": "vertex",
+      "library": "vertexai",
+      "method": "generate_content",
+      "model": {
+        "literal": "gemini-3.1-pro-preview"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": "6d35f9d8e1c9",
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/extract.py",
+      "function": "extract_invoice",
+      "line": 27,
+      "provider": "anthropic",
+      "library": "anthropic",
+      "method": "messages.create",
+      "model": {
+        "setting": "EXTRACT_MODEL"
+      },
+      "answer": {
+        "shape": "json",
+        "fields": 4,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": 500,
+        "tools": {
+          "count": 1,
+          "forced": true
+        },
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": true
+      }
+    },
+    {
+      "path": "app/llm.py",
+      "function": "ask",
+      "line": 12,
+      "provider": "openai",
+      "library": "openai",
+      "method": "chat.completions.create",
+      "model": {
+        "constant": {
+          "name": "MODEL",
+          "literal": "gpt-5.6-luna"
+        }
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": "e51628e6512c",
+      "facts": {
+        "temperature": 0.2,
+        "max_output_tokens": 300,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": 20.0,
+        "timeout_set": true,
+        "retries": 2,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/local.py",
+      "function": "tag_language",
+      "line": 13,
+      "provider": "ollama",
+      "library": "ollama",
+      "method": "chat",
+      "model": {
+        "literal": "qwen3.5-0.8b"
+      },
+      "answer": {
+        "shape": "label",
+        "fields": 1,
+        "labels": 3,
+        "schema": "LANGUAGE"
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/local.py",
+      "function": "legacy_label",
+      "line": 22,
+      "provider": "openai",
+      "library": "litellm",
+      "method": "completion",
+      "model": {
+        "literal": "gpt-4-0613"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": true,
+        "timeout": 30.0,
+        "timeout_set": true,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/local.py",
+      "function": "double_check",
+      "line": 32,
+      "provider": "ollama",
+      "library": "ollama",
+      "method": "generate",
+      "model": {
+        "literal": "qwen3.5-4b"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 2,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/local.py",
+      "function": "double_check",
+      "line": 33,
+      "provider": "ollama",
+      "library": "ollama",
+      "method": "generate",
+      "model": {
+        "literal": "qwen3.5-4b"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 2,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/triage.py",
+      "function": "route_ticket",
+      "line": 16,
+      "provider": "openai",
+      "library": "openai",
+      "method": "beta.chat.completions.parse",
+      "model": {
+        "literal": "gpt-5.6-luna"
+      },
+      "answer": {
+        "shape": "label",
+        "fields": 1,
+        "labels": 3,
+        "schema": "Route"
+      },
+      "stream": false,
+      "prompt_hash": "3811600db457",
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": true,
+        "string_parsed": false,
+        "timeout": 10.0,
+        "timeout_set": true,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "app/vision.py",
+      "function": "parcel_damaged",
+      "line": 10,
+      "provider": "google",
+      "library": "google-genai",
+      "method": "models.generate_content",
+      "model": {
+        "literal": "gemini-3.8-flash"
+      },
+      "answer": {
+        "shape": "label",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": true,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/classify.ts",
+      "function": "prioritise",
+      "line": 13,
+      "provider": "openai",
+      "library": "openai",
+      "method": "chat.completions.parse",
+      "model": {
+        "literal": "gpt-5.6-luna"
+      },
+      "answer": {
+        "shape": "label",
+        "fields": 1,
+        "labels": 3,
+        "schema": "Priority"
+      },
+      "stream": false,
+      "prompt_hash": "9719c1999e36",
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": true,
+        "string_parsed": false,
+        "timeout": 15000.0,
+        "timeout_set": true,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/more.ts",
+      "function": "tagRegion",
+      "line": 11,
+      "provider": "bedrock",
+      "library": "@aws-sdk/client-bedrock-runtime",
+      "method": "ConverseCommand",
+      "model": {
+        "setting": "TAG_MODEL"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/more.ts",
+      "function": "shortTitle",
+      "line": 20,
+      "provider": "ollama",
+      "library": "ollama",
+      "method": "chat",
+      "model": {
+        "literal": "qwen3.5-4b"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/more.ts",
+      "function": "rewrite",
+      "line": 30,
+      "provider": "ollama",
+      "library": "@langchain",
+      "method": "invoke",
+      "model": {
+        "literal": "qwen3.5-9b"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": "93a56de19c90",
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/more.ts",
+      "function": "headline",
+      "line": 39,
+      "provider": "google",
+      "library": "@google/genai",
+      "method": "models.generateContent",
+      "model": {
+        "literal": "gemini-3.8-flash"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": false,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    },
+    {
+      "path": "web/src/reply.ts",
+      "function": "draftEmail",
+      "line": 7,
+      "provider": "anthropic",
+      "library": "@anthropic-ai/sdk",
+      "method": "messages.stream",
+      "model": {
+        "literal": "claude-sonnet-5-5"
+      },
+      "answer": {
+        "shape": "free_text",
+        "fields": null,
+        "labels": null,
+        "schema": null
+      },
+      "stream": true,
+      "prompt_hash": null,
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": 800,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": false,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": true
+      }
+    },
+    {
+      "path": "web/src/summarize.ts",
+      "function": "summarizeThread",
+      "line": 12,
+      "provider": "openai",
+      "library": "ai",
+      "method": "generateObject",
+      "model": {
+        "literal": "gpt-5.6-luna"
+      },
+      "answer": {
+        "shape": "json",
+        "fields": 2,
+        "labels": null,
+        "schema": "Summary"
+      },
+      "stream": false,
+      "prompt_hash": "778363f6813b",
+      "facts": {
+        "temperature": null,
+        "max_output_tokens": null,
+        "tools": null,
+        "images": false,
+        "loop": false,
+        "calls_in_function": 1,
+        "validated": true,
+        "string_parsed": false,
+        "timeout": null,
+        "timeout_set": false,
+        "retries": null,
+        "retries_unbounded": false,
+        "user_text_in_system": false
+      }
+    }
+  ],
+  "processes": [
+    {
+      "key": "code:app/agent.py::run_agent",
+      "path": "app/agent.py",
+      "function": "run_agent",
+      "call_sites": [
+        0
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does act_with_tools.",
+        "task": "act_with_tools",
+        "inputs": [
+          "user_text",
+          "tool_results"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "medium",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "loop",
+            "facts": [
+              "loop: true"
+            ],
+            "lines": [
+              20
+            ]
+          },
+          {
+            "rule": "act_with_tools",
+            "facts": [
+              "task: act_with_tools"
+            ],
+            "lines": [
+              20
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "retries_unbounded",
+          "path": "app/agent.py",
+          "line": 20,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/agent.py",
+          "line": 20,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/assist.py::Assistant.tidy",
+      "path": "app/assist.py",
+      "function": "Assistant.tidy",
+      "call_sites": [
+        1
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does other.",
+        "task": "other",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "high",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "other_with_free_text",
+            "facts": [
+              "task: other",
+              "answer: free_text"
+            ],
+            "lines": [
+              12
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": []
+    },
+    {
+      "key": "code:app/assist.py::outline",
+      "path": "app/assist.py",
+      "function": "outline",
+      "call_sites": [
+        2
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does other.",
+        "task": "other",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "high",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "other_with_free_text",
+            "facts": [
+              "task: other",
+              "answer: free_text"
+            ],
+            "lines": [
+              21
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "app/assist.py",
+          "line": 21,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/calls.py::summarise_call",
+      "path": "app/calls.py",
+      "function": "summarise_call",
+      "call_sites": [
+        3
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does summarise.",
+        "task": "summarise",
+        "inputs": [
+          "document"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "task_summarise",
+            "facts": [
+              "task: summarise"
+            ],
+            "lines": [
+              9
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "app/calls.py",
+          "line": 9,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/chains.py::answer_policy",
+      "path": "app/chains.py",
+      "function": "answer_policy",
+      "call_sites": [
+        5
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does answer_from_documents.",
+        "task": "answer_from_documents",
+        "inputs": [
+          "user_text",
+          "retrieved_documents"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "medium",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "task_answer_from_documents",
+            "facts": [
+              "task: answer_from_documents"
+            ],
+            "lines": [
+              26
+            ]
+          },
+          {
+            "rule": "input_retrieved_documents",
+            "facts": [
+              "inputs: retrieved_documents",
+              "the candidate's context is not known"
+            ],
+            "lines": [
+              26
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "app/chains.py",
+          "line": 26,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/chains.py::caption",
+      "path": "app/chains.py",
+      "function": "caption",
+      "call_sites": [
+        6
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does write_for_person.",
+        "task": "write_for_person",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "written_for_a_person",
+            "facts": [
+              "task: write_for_person",
+              "feeds: person"
+            ],
+            "lines": [
+              34
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "app/chains.py",
+          "line": 34,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/chains.py::contact_from_email",
+      "path": "app/chains.py",
+      "function": "contact_from_email",
+      "call_sites": [
+        4
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does extract.",
+        "task": "extract",
+        "inputs": [
+          "document"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "can_move",
+        "reasons": [
+          {
+            "rule": "can_move",
+            "facts": [
+              "answer: json, fields: 3",
+              "feeds: stored_data",
+              "wrong_answer_cost: low",
+              "model: claude-sonnet-5-5"
+            ],
+            "lines": [
+              20
+            ]
+          }
+        ],
+        "candidate": "qwen3.5-0.8b"
+      },
+      "problems": [
+        {
+          "kind": "large_model_simple_task",
+          "path": "app/chains.py",
+          "line": 20,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/chains.py",
+          "line": 20,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/extract.py::extract_invoice",
+      "path": "app/extract.py",
+      "function": "extract_invoice",
+      "call_sites": [
+        7
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does extract.",
+        "task": "extract",
+        "inputs": [
+          "document"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "high",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "high_wrong_answer_cost",
+            "facts": [
+              "wrong_answer_cost: high"
+            ],
+            "lines": [
+              27
+            ]
+          }
+        ],
+        "candidate": "qwen3.5-0.8b"
+      },
+      "problems": [
+        {
+          "kind": "not_validated",
+          "path": "app/extract.py",
+          "line": 27,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/extract.py",
+          "line": 27,
+          "source": "code"
+        },
+        {
+          "kind": "user_text_in_system",
+          "path": "app/extract.py",
+          "line": 27,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/jobs.py::draft_reply",
+      "path": "app/jobs.py",
+      "function": "draft_reply",
+      "call_sites": [
+        8
+      ],
+      "via_wrapper": "code:app/llm.py::ask",
+      "caller_lines": [
+        16
+      ],
+      "approximate": true,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does write_for_person.",
+        "task": "write_for_person",
+        "inputs": [
+          "record_fields"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "medium",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "written_for_a_person",
+            "facts": [
+              "task: write_for_person",
+              "feeds: person"
+            ],
+            "lines": [
+              12
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "model_name_scattered",
+          "path": "app/llm.py",
+          "line": 12,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/jobs.py::summarise_ticket",
+      "path": "app/jobs.py",
+      "function": "summarise_ticket",
+      "call_sites": [
+        8
+      ],
+      "via_wrapper": "code:app/llm.py::ask",
+      "caller_lines": [
+        7
+      ],
+      "approximate": true,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does summarise.",
+        "task": "summarise",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "task_summarise",
+            "facts": [
+              "task: summarise"
+            ],
+            "lines": [
+              12
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "model_name_scattered",
+          "path": "app/llm.py",
+          "line": 12,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/jobs.py::translate_note",
+      "path": "app/jobs.py",
+      "function": "translate_note",
+      "call_sites": [
+        8
+      ],
+      "via_wrapper": "code:app/llm.py::ask",
+      "caller_lines": [
+        12
+      ],
+      "approximate": true,
+      "read_status": "answer_invalid",
+      "read_error": null,
+      "reading": null,
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "not_read_by_a_model",
+            "facts": [
+              "task, feeds and wrong_answer_cost are not known",
+              "answer: free_text"
+            ],
+            "lines": [
+              12
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "model_name_scattered",
+          "path": "app/llm.py",
+          "line": 12,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/local.py::double_check",
+      "path": "app/local.py",
+      "function": "double_check",
+      "call_sites": [
+        11,
+        12
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "code_branch"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "several_calls",
+            "facts": [
+              "calls_in_function: 2"
+            ],
+            "lines": [
+              32,
+              33
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "app/local.py",
+          "line": 32,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/local.py",
+          "line": 33,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/local.py::legacy_label",
+      "path": "app/local.py",
+      "function": "legacy_label",
+      "call_sites": [
+        10
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does other.",
+        "task": "other",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "other_with_free_text",
+            "facts": [
+              "task: other",
+              "answer: free_text"
+            ],
+            "lines": [
+              22
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "string_parsed_no_schema",
+          "path": "app/local.py",
+          "line": 22,
+          "source": "code"
+        },
+        {
+          "kind": "old_model",
+          "path": "app/local.py",
+          "line": 22,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/local.py::tag_language",
+      "path": "app/local.py",
+      "function": "tag_language",
+      "call_sites": [
+        9
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "little_to_gain",
+            "facts": [
+              "model: qwen3.5-0.8b",
+              "candidate: qwen3.5-4b",
+              "the current model is at or below the candidate's price"
+            ],
+            "lines": [
+              13
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "not_validated",
+          "path": "app/local.py",
+          "line": 13,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/local.py",
+          "line": 13,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/triage.py::route_ticket",
+      "path": "app/triage.py",
+      "function": "route_ticket",
+      "call_sites": [
+        13
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "code_branch"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "can_move",
+        "reasons": [
+          {
+            "rule": "can_move",
+            "facts": [
+              "answer: label",
+              "feeds: code_branch",
+              "wrong_answer_cost: low",
+              "model: gpt-5.6-luna"
+            ],
+            "lines": [
+              16
+            ]
+          }
+        ],
+        "candidate": "qwen3.5-4b"
+      },
+      "problems": [
+        {
+          "kind": "large_model_simple_task",
+          "path": "app/triage.py",
+          "line": 16,
+          "source": "code"
+        },
+        {
+          "kind": "model_name_scattered",
+          "path": "app/triage.py",
+          "line": 16,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:app/vision.py::parcel_damaged",
+      "path": "app/vision.py",
+      "function": "parcel_damaged",
+      "call_sites": [
+        14
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "document"
+        ],
+        "feeds": [
+          "code_branch"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [
+        "images"
+      ],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "disagrees",
+            "facts": [
+              "images: the code and the reading differ; a person has to look"
+            ],
+            "lines": [
+              10
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "large_model_simple_task",
+          "path": "app/vision.py",
+          "line": 10,
+          "source": "code"
+        },
+        {
+          "kind": "not_validated",
+          "path": "app/vision.py",
+          "line": 10,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "app/vision.py",
+          "line": 10,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/classify.ts::prioritise",
+      "path": "web/src/classify.ts",
+      "function": "prioritise",
+      "call_sites": [
+        15
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "code_branch"
+        ],
+        "wrong_answer_cost": "medium",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "can_move",
+        "reasons": [
+          {
+            "rule": "can_move",
+            "facts": [
+              "answer: label",
+              "feeds: code_branch",
+              "wrong_answer_cost: medium",
+              "model: gpt-5.6-luna"
+            ],
+            "lines": [
+              13
+            ]
+          }
+        ],
+        "candidate": "qwen3.5-4b"
+      },
+      "problems": [
+        {
+          "kind": "large_model_simple_task",
+          "path": "web/src/classify.ts",
+          "line": 13,
+          "source": "code"
+        },
+        {
+          "kind": "model_name_scattered",
+          "path": "web/src/classify.ts",
+          "line": 13,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/more.ts::headline",
+      "path": "web/src/more.ts",
+      "function": "headline",
+      "call_sites": [
+        19
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "call_failed",
+      "read_error": "auth",
+      "reading": null,
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "not_read_by_a_model",
+            "facts": [
+              "task, feeds and wrong_answer_cost are not known",
+              "answer: free_text"
+            ],
+            "lines": [
+              39
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "web/src/more.ts",
+          "line": 39,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/more.ts::rewrite",
+      "path": "web/src/more.ts",
+      "function": "rewrite",
+      "call_sites": [
+        18
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does transform.",
+        "task": "transform",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "task_transform",
+            "facts": [
+              "task: transform"
+            ],
+            "lines": [
+              30
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "web/src/more.ts",
+          "line": 30,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/more.ts::shortTitle",
+      "path": "web/src/more.ts",
+      "function": "shortTitle",
+      "call_sites": [
+        17
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does summarise.",
+        "task": "summarise",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "task_summarise",
+            "facts": [
+              "task: summarise"
+            ],
+            "lines": [
+              20
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "web/src/more.ts",
+          "line": 20,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/more.ts::tagRegion",
+      "path": "web/src/more.ts",
+      "function": "tagRegion",
+      "call_sites": [
+        16
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does classify.",
+        "task": "classify",
+        "inputs": [
+          "user_text"
+        ],
+        "feeds": [
+          "stored_data"
+        ],
+        "wrong_answer_cost": "low",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "can_move_not_met",
+            "facts": [
+              "answer: free_text"
+            ],
+            "lines": [
+              11
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "web/src/more.ts",
+          "line": 11,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/reply.ts::draftEmail",
+      "path": "web/src/reply.ts",
+      "function": "draftEmail",
+      "call_sites": [
+        20
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "read",
+      "read_error": null,
+      "reading": {
+        "purpose": "A planted process that does write_for_person.",
+        "task": "write_for_person",
+        "inputs": [
+          "user_text",
+          "record_fields"
+        ],
+        "feeds": [
+          "person"
+        ],
+        "wrong_answer_cost": "medium",
+        "wrong_answer_why": "What the code does next with the answer.",
+        "problems": [],
+        "confidence": "medium"
+      },
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "keep",
+        "reasons": [
+          {
+            "rule": "written_for_a_person",
+            "facts": [
+              "task: write_for_person",
+              "feeds: person"
+            ],
+            "lines": [
+              7
+            ]
+          }
+        ],
+        "candidate": null
+      },
+      "problems": [
+        {
+          "kind": "no_timeout",
+          "path": "web/src/reply.ts",
+          "line": 7,
+          "source": "code"
+        },
+        {
+          "kind": "user_text_in_system",
+          "path": "web/src/reply.ts",
+          "line": 7,
+          "source": "code"
+        }
+      ]
+    },
+    {
+      "key": "code:web/src/summarize.ts::summarizeThread",
+      "path": "web/src/summarize.ts",
+      "function": "summarizeThread",
+      "call_sites": [
+        21
+      ],
+      "via_wrapper": null,
+      "caller_lines": [],
+      "approximate": false,
+      "read_status": "over_the_cap",
+      "read_error": null,
+      "reading": null,
+      "slice_cut": [],
+      "disagrees": [],
+      "outcome": {
+        "decision": "test_first",
+        "reasons": [
+          {
+            "rule": "not_read_by_a_model",
+            "facts": [
+              "task, feeds and wrong_answer_cost are not known"
+            ],
+            "lines": [
+              12
+            ]
+          }
+        ],
+        "candidate": "qwen3.5-0.8b"
+      },
+      "problems": [
+        {
+          "kind": "large_model_simple_task",
+          "path": "web/src/summarize.ts",
+          "line": 12,
+          "source": "code"
+        },
+        {
+          "kind": "no_timeout",
+          "path": "web/src/summarize.ts",
+          "line": 12,
+          "source": "code"
+        },
+        {
+          "kind": "model_name_scattered",
+          "path": "web/src/summarize.ts",
+          "line": 12,
+          "source": "code"
+        }
+      ]
+    }
+  ],
+  "wrappers": [
+    {
+      "key": "code:app/llm.py::ask",
+      "path": "app/llm.py",
+      "function": "ask",
+      "level": 1,
+      "callers": 3,
+      "listed": 3
+    }
+  ],
+  "key_places": [],
+  "tracer": {
+    "python": {
+      "file": "app/main.py",
+      "candidates": [],
+      "line": "import cledion_trace; cledion_trace.start()"
+    },
+    "node": {
+      "file": "web/src/server.ts",
+      "candidates": [],
+      "line": "follows with the Node tracer"
+    }
+  },
+  "understanding": {
+    "provider": "open_ai_compatible",
+    "model": "claude-haiku-5-5",
+    "processes_read": 20,
+    "input_tokens": 5855,
+    "output_tokens": 1234,
+    "cost_usd": 0.0012025
+  }
+}

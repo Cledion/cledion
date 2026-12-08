@@ -1,0 +1,19 @@
+[package]
+name = "cledion-datasets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Dataset logic: example hygiene, seeded splits, JSONL export with a manifest, import"
+
+[dependencies]
+cledion-db = { path = "../cledion-db" }
+cledion-redact = { path = "../cledion-redact" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }

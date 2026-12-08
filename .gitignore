@@ -1,0 +1,12 @@
+# Run folders: what the examples and the quickstarts write.
+/runs/
+# Python and the tools.
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+/dist/
+/build/
+*.egg-info/

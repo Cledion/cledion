@@ -1,0 +1,84 @@
+{
+  "kind": "cledion.map_thresholds",
+  "schema_version": "1.1.0",
+  "written_on": "2026-12-06",
+  "notes": [
+    "The map's thresholds (6 Dec 2026). Claude's values unless a source is named; the company may edit this file and make the map again.",
+    "Every flag is per process, never per user or session. Its effect is a range a month: the cost it puts at stake times effect_share.low and effect_share.high.",
+    "repeated_requests: calls whose input repeats an earlier call's exactly, retries apart. At stake: the process's cost times their share of its calls. Low assumes half of them need a fresh answer; high that a cache answers all.",
+    "errors_and_retries: failed calls and the retries of failed calls. At stake: the process's cost times their share of its calls. Low assumes a quarter of it is billed and avoidable (a provider often bills no failed call); high all of it.",
+    "long_shared_prefix: a median input of min_input_tokens or more whose leading min_prefix_share or more, and at least min_prefix_tokens (the shortest prefix the providers cache), at least half the calls share. At stake: the input cost times the prefix's share of the median input; low is OpenAI's cached-input discount (half price), high Anthropic's cache read (a tenth of the price). Not estimated when the source does not tell the input cost apart.",
+    "top_tier_on_short_output: a JSON or label output of a median max_output_tokens or fewer on a vendor's largest model for min_call_share of the calls or more. At stake: the cost on those models; low assumes a smaller hosted model at half the price, high at a tenth. The models list is each vendor's largest family in the kit's price table (kit/config/models/prices.json, Nov 2026): edit it to your vendors' tiers.",
+    "source_deletes_soon: the oldest trace the source holds is deleted within max_days_left days of the read. LangSmith 14 days and Datadog 15 days; Langfuse Cloud by plan, from its pricing page (source and checked_on below). A Langfuse source whose plan the audit does not name is read as its default_plan, the shortest. No money effect: the cases are lost, not the cost.",
+    "measurable: JSON or label output, one call a request, 300 or more usable cases, every input within 16,000 tokens. Every other process is mapped only, with its reasons.",
+    "labels: a process's output is a label when every reply is one value of at most max_chars characters (spaces allowed: \"credit note\") and its replies hold at most max_values different values; replies of several kinds are free text.",
+    "shapes: JSON whose median output is at least normalisation_min_output_share of its median input rewrites its input (normalisation); else short JSON up to short_json_max_output_tokens, long JSON above. Read against the ten processes of our own run on synthetic tasks (4 Dec 2026): its address process came out a normalisation, its product-spec process long JSON, its other JSON short.",
+    "settle: a test set is cut by whole weeks, the fewest that hold test_set_min_cases (the kit's freeze default). People check audit_rate of the agreed cases (the ladder's default audit rate) and, when no rule can score the output, settle the cases that disagree, assumed_disagreement of them before anything is measured.",
+    "propose: the top at_least to at_most processes worth measuring, by the ranking's order, are proposed to measure.",
+    "bill.tolerance: the traces explain the bill for a model when their cost is within this share of the bill's."
+  ],
+  "flags": {
+    "repeated_requests": {
+      "min_share": 0.1,
+      "min_calls": 50,
+      "effect_share": { "low": 0.5, "high": 1.0 }
+    },
+    "errors_and_retries": {
+      "min_share": 0.05,
+      "min_calls": 20,
+      "effect_share": { "low": 0.25, "high": 1.0 }
+    },
+    "long_shared_prefix": {
+      "min_input_tokens": 4000.0,
+      "min_prefix_tokens": 1024,
+      "min_prefix_share": 0.5,
+      "effect_share": { "low": 0.5, "high": 0.9 }
+    },
+    "top_tier_on_short_output": {
+      "models": ["claude-fable", "claude-opus", "gpt-5.6-sol", "gpt-6.2-sol", "gemini-3.1-pro"],
+      "max_output_tokens": 64.0,
+      "min_call_share": 0.5,
+      "effect_share": { "low": 0.5, "high": 0.9 }
+    },
+    "source_deletes_soon": {
+      "max_days_left": 7.0,
+      "retention_days": { "langsmith": 14.0, "datadog": 15.0 },
+      "retention_days_by_plan": {
+        "langfuse": {
+          "default_plan": "hobby",
+          "plans": { "hobby": 30.0, "core": 90.0, "pro": 1095.0, "enterprise": 1095.0 }
+        }
+      },
+      "checked_on": "2026-12-06",
+      "sources": [
+        "the kit's defaults (LangSmith 14 days, Datadog 15 days)",
+        "https://langfuse.com/pricing (data access: Hobby 30 days, Core 90 days, Pro and Enterprise 3 years)"
+      ]
+    }
+  },
+  "measurable": {
+    "outputs": ["json", "label"],
+    "min_usable_cases": 300,
+    "max_input_tokens": 16000
+  },
+  "labels": {
+    "max_chars": 64,
+    "max_values": 20
+  },
+  "shapes": {
+    "normalisation_min_output_share": 0.5,
+    "short_json_max_output_tokens": 64.0
+  },
+  "settle": {
+    "test_set_min_cases": 300,
+    "audit_rate": 0.1,
+    "assumed_disagreement": 0.2
+  },
+  "propose": {
+    "at_least": 3,
+    "at_most": 5
+  },
+  "bill": {
+    "tolerance": 0.1
+  }
+}

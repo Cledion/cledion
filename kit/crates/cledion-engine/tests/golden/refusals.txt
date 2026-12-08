@@ -1,0 +1,10 @@
+import without consent: CONSENT_REQUIRED: confirm you may read these logs
+import an API kind: API_SOURCE: this source is read through its API
+freeze without a card: CARD_NOT_CONFIRMED: confirm the process card first
+confirm a draft without data rights: CARD_INCOMPLETE: data_rights
+predictions of another process: PREDICTIONS_OTHER_PROCESS: the predictions are for a different process
+export labels before any: LABELS_NO_ROLE: name the first person's role before exporting
+same role twice: ROLES_SAME: the two people need different roles
+an answer no system gave: LABEL_NOT_AN_OPTION: that answer is not one of the shown answers
+an unknown pass: LABEL_PASS: pass is first or second
+a verdict of another process: VERDICT_OTHER_PROCESS: the verdict is for a different process

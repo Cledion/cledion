@@ -1,0 +1,534 @@
+{
+  "id": "<verdict id>",
+  "test_set_id": "ts-0001",
+  "test_set_version": 1,
+  "decision": "close",
+  "imported_at": "<store time>",
+  "file_sha256": "2867b27a10812179b9c4ed4901ac3f4fc5fdb694932207d17a9a740f51276fac",
+  "file": {
+    "schema_version": "1.1.0",
+    "kind": "cledion.verdict",
+    "format": "cledion.verdict.v1",
+    "process_key": "prompt:invoice-extract",
+    "test_set": {
+      "version": 1,
+      "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814",
+      "cases": 22,
+      "manifest_sha256": "aeaf13a071d6acf288fbc552a8498c377dfb15c88adda8fed474beeadbcf4af7"
+    },
+    "run": {
+      "id": "verdict-run-0001",
+      "finished_at": "2026-12-03T10:00:00Z",
+      "scorer": "cledion.score.kit 0.4.0",
+      "measure": "field accuracy",
+      "margin": 0.03,
+      "intervals": {
+        "level": 0.95,
+        "resamples": 2000,
+        "seed": 7
+      }
+    },
+    "baseline": {
+      "model": "frontier-model-a",
+      "provider": "provider-a",
+      "score": {
+        "mean": 1.0,
+        "ci": [
+          0.980968,
+          1.0
+        ],
+        "method": "wilson"
+      },
+      "score_by_group": {
+        "mean": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ],
+        "method": "bootstrap_by_group"
+      },
+      "slices": [
+        {
+          "name": "lang: de",
+          "label": "lang",
+          "value": "de",
+          "cases": 11,
+          "score": {
+            "mean": 1.0,
+            "ci": [
+              0.962647,
+              1.0
+            ],
+            "method": "wilson"
+          }
+        },
+        {
+          "name": "lang: en",
+          "label": "lang",
+          "value": "en",
+          "cases": 11,
+          "score": {
+            "mean": 1.0,
+            "ci": [
+              0.962647,
+              1.0
+            ],
+            "method": "wilson"
+          }
+        }
+      ],
+      "absolute_accuracy": {
+        "mean": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ],
+        "method": "inverse_probability_weighted"
+      }
+    },
+    "candidates": [
+      {
+        "model": "open-model-4b",
+        "tuned": false,
+        "score": {
+          "mean": 0.969697,
+          "ci": [
+            0.935476,
+            0.986039
+          ],
+          "method": "wilson"
+        },
+        "difference": {
+          "mean": -0.030303,
+          "ci": [
+            -0.072464,
+            0.0
+          ],
+          "method": "paired_bootstrap_by_group"
+        },
+        "worst_slice": {
+          "name": "lang: de",
+          "label": "lang",
+          "value": "de",
+          "cases": 11,
+          "score": {
+            "mean": 0.969697,
+            "ci": [
+              0.914663,
+              0.989641
+            ],
+            "method": "wilson"
+          },
+          "difference": {
+            "mean": -0.030303,
+            "ci": [
+              -0.1,
+              0.0
+            ],
+            "method": "paired_bootstrap_by_group"
+          }
+        },
+        "latency_p50_ms": 677,
+        "latency_p95_ms": 747,
+        "system": "open-4b",
+        "score_by_group": {
+          "mean": 0.969697,
+          "ci": [
+            0.927536,
+            1.0
+          ],
+          "method": "bootstrap_by_group"
+        },
+        "slices": [
+          {
+            "name": "lang: de",
+            "label": "lang",
+            "value": "de",
+            "cases": 11,
+            "score": {
+              "mean": 0.969697,
+              "ci": [
+                0.914663,
+                0.989641
+              ],
+              "method": "wilson"
+            },
+            "difference": {
+              "mean": -0.030303,
+              "ci": [
+                -0.1,
+                0.0
+              ],
+              "method": "paired_bootstrap_by_group"
+            }
+          },
+          {
+            "name": "lang: en",
+            "label": "lang",
+            "value": "en",
+            "cases": 11,
+            "score": {
+              "mean": 0.969697,
+              "ci": [
+                0.914663,
+                0.989641
+              ],
+              "method": "wilson"
+            },
+            "difference": {
+              "mean": -0.030303,
+              "ci": [
+                -0.076923,
+                0.0
+              ],
+              "method": "paired_bootstrap_by_group"
+            }
+          }
+        ],
+        "repeat_check": {
+          "compared": 22,
+          "differed": 1
+        },
+        "absolute_accuracy": {
+          "mean": 0.969697,
+          "ci": [
+            0.927536,
+            1.0
+          ],
+          "method": "inverse_probability_weighted"
+        }
+      },
+      {
+        "model": "open-model-2b",
+        "tuned": false,
+        "score": {
+          "mean": 0.974747,
+          "ci": [
+            0.942258,
+            0.989166
+          ],
+          "method": "wilson"
+        },
+        "difference": {
+          "mean": -0.025253,
+          "ci": [
+            -0.076023,
+            0.0
+          ],
+          "method": "paired_bootstrap_by_group"
+        },
+        "worst_slice": {
+          "name": "lang: en",
+          "label": "lang",
+          "value": "en",
+          "cases": 11,
+          "score": {
+            "mean": 0.949495,
+            "ci": [
+              0.887173,
+              0.978237
+            ],
+            "method": "wilson"
+          },
+          "difference": {
+            "mean": -0.050505,
+            "ci": [
+              -0.133333,
+              0.0
+            ],
+            "method": "paired_bootstrap_by_group"
+          }
+        },
+        "latency_p50_ms": 465,
+        "latency_p95_ms": 515,
+        "system": "open-2b",
+        "score_by_group": {
+          "mean": 0.974747,
+          "ci": [
+            0.923977,
+            1.0
+          ],
+          "method": "bootstrap_by_group"
+        },
+        "slices": [
+          {
+            "name": "lang: de",
+            "label": "lang",
+            "value": "de",
+            "cases": 11,
+            "score": {
+              "mean": 1.0,
+              "ci": [
+                0.962647,
+                1.0
+              ],
+              "method": "wilson"
+            },
+            "difference": {
+              "mean": 0.0,
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "method": "paired_bootstrap_by_group"
+            }
+          },
+          {
+            "name": "lang: en",
+            "label": "lang",
+            "value": "en",
+            "cases": 11,
+            "score": {
+              "mean": 0.949495,
+              "ci": [
+                0.887173,
+                0.978237
+              ],
+              "method": "wilson"
+            },
+            "difference": {
+              "mean": -0.050505,
+              "ci": [
+                -0.133333,
+                0.0
+              ],
+              "method": "paired_bootstrap_by_group"
+            }
+          }
+        ],
+        "repeat_check": {
+          "compared": 22,
+          "differed": 2
+        },
+        "absolute_accuracy": {
+          "mean": 0.974747,
+          "ci": [
+            0.923977,
+            1.0
+          ],
+          "method": "inverse_probability_weighted"
+        }
+      }
+    ],
+    "verdict": "close",
+    "chosen": "open-model-4b",
+    "hosting": {
+      "gpu": "L4",
+      "gpus": 1,
+      "hourly_usd": 0.85,
+      "standby": false,
+      "processes_sharing": 9,
+      "operations_usd_month": 0.0,
+      "region": "eu-central"
+    },
+    "one_time_usd": 900.0,
+    "notes": [
+      "Invented rows; every number the rows give is computed from them with the score kit."
+    ],
+    "decided_by": {
+      "gate": 4,
+      "reason": "outside_margin"
+    },
+    "gates": [
+      {
+        "gate": 1,
+        "status": "passed",
+        "reason": "rights_allowed"
+      },
+      {
+        "gate": 2,
+        "status": "passed",
+        "reason": "live_meets_its_bar"
+      },
+      {
+        "gate": 3,
+        "status": "passed",
+        "reason": "people_agree"
+      },
+      {
+        "gate": 4,
+        "status": "failed",
+        "reason": "outside_margin"
+      },
+      {
+        "gate": 5,
+        "status": "not_run",
+        "reason": "not_run_in_an_audit"
+      }
+    ],
+    "settled": [
+      {
+        "how": "rule",
+        "cases": 17,
+        "share": 0.7727
+      },
+      {
+        "how": "person",
+        "cases": 5,
+        "share": 0.2273
+      },
+      {
+        "how": "unsettled",
+        "cases": 0,
+        "share": 0.0
+      }
+    ],
+    "predictions_sha256": "274215188af67b6380fbd32772c55ed267662916a8e2b82a37df9e6b0d2755ee",
+    "labels_sha256": "28bfb2309baa55d96ae79fdabbb1d4a5ed3a5a06f75554bc63eaedf9f30e8aa3",
+    "agreement": {
+      "cases": [
+        {
+          "case_id": "case-0003",
+          "agree": true
+        },
+        {
+          "case_id": "case-0005",
+          "agree": true
+        }
+      ],
+      "agreed": 2
+    },
+    "audit": {
+      "drawn": 2,
+      "rate": 0.1,
+      "seed": 7,
+      "agreed_wrong": 0
+    },
+    "power": {
+      "cases_needed": 870,
+      "margin": 0.03,
+      "planned_power": 0.8
+    },
+    "testing": {
+      "order": [
+        "open-4b",
+        "open-2b"
+      ],
+      "stopped_at": "open-4b"
+    },
+    "usage": [
+      {
+        "system": "live",
+        "requests": 22,
+        "tokens_in": 20053,
+        "tokens_out": 1760,
+        "latency_p50_ms": 1310,
+        "latency_p95_ms": 1410
+      },
+      {
+        "system": "open-4b",
+        "requests": 44,
+        "tokens_in": 39226,
+        "tokens_out": 2640,
+        "latency_p50_ms": 677,
+        "latency_p95_ms": 747
+      },
+      {
+        "system": "open-2b",
+        "requests": 44,
+        "tokens_in": 39226,
+        "tokens_out": 2552,
+        "latency_p50_ms": 465,
+        "latency_p95_ms": 515
+      }
+    ]
+  },
+  "view": {
+    "decision": "close",
+    "chosen": "open-model-4b",
+    "difference": {
+      "mean": -0.030303,
+      "ci": [
+        -0.072464,
+        0.0
+      ],
+      "method": "paired_bootstrap_by_group"
+    },
+    "margin": 0.03,
+    "economics": {
+      "requests_per_day": 24.852071005917157,
+      "api_usd_month": 1.515834319526627,
+      "api_usd_per_request": 0.002033142857142857,
+      "self_hosted_usd_month": 68.94444444444444,
+      "saving_usd_month": -67.42861012491781,
+      "break_even_requests_per_day": 1130.3426810734288,
+      "payback_months": null,
+      "one_time_usd": 900.0
+    },
+    "checks": [],
+    "facts": [
+      {
+        "label": "Verdict",
+        "value": "Close. An open model can take it over after post-training."
+      },
+      {
+        "label": "Current model",
+        "value": "frontier-model-a: 100% field accuracy (98% to 100%)"
+      },
+      {
+        "label": "Open model",
+        "value": "open-model-4b, untuned: 97% (94% to 99%)"
+      },
+      {
+        "label": "Difference",
+        "value": "-3.0 points (-7.2 to 0.0); the margin is 3.0 points"
+      },
+      {
+        "label": "Worst slice",
+        "value": "lang: de, 11 cases: -3.0 points (-10.0 to 0.0)"
+      },
+      {
+        "label": "Decided by",
+        "value": "gate 4, untuned open models against the margin: outside margin (gates 1 passed, 2 passed, 3 passed, 5 not run)"
+      },
+      {
+        "label": "Testing",
+        "value": "in the order open-model-4b, open-model-2b; stopped at open-model-4b, so 1 after it were not tested against the gates"
+      },
+      {
+        "label": "Audit",
+        "value": "2 of the cases where the models agreed were checked (rate 0.1); both were wrong together on 0"
+      },
+      {
+        "label": "Absolute accuracy",
+        "value": "current model 100% (100% to 100%)"
+      },
+      {
+        "label": "Expected answers",
+        "value": "17 by rule, 5 by person"
+      },
+      {
+        "label": "Two people",
+        "value": "agreed on 2 of 2 cases"
+      },
+      {
+        "label": "Cost today",
+        "value": "$1.52 a month at 24.9 calls a day (under $0.01 a call)"
+      },
+      {
+        "label": "Self-hosted",
+        "value": "$69 a month on 1 × L4 (eu-central), shared by 9 processes"
+      },
+      {
+        "label": "Saving",
+        "value": "none: self-hosting costs $67 a month more"
+      },
+      {
+        "label": "Break-even",
+        "value": "1,130 calls a day"
+      },
+      {
+        "label": "Payback",
+        "value": "$900 one-time, not earned back"
+      },
+      {
+        "label": "Scored",
+        "value": "3 Dec 2026 on test set version 1 (22 cases, sha256 b78df5c610a6); run verdict-run-0001; file sha256 2867b27a1081"
+      },
+      {
+        "label": "Note",
+        "value": "Invented rows; every number the rows give is computed from them with the score kit."
+      }
+    ]
+  }
+}

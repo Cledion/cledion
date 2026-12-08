@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MapFile",
+  "description": "`map/map.json`: the inventory, and the map's flags and ranking (`cledion_audit::map`'s `Flag`\nlist and `Ranking`); a map written before they were made holds them as null. Each estimate's\nmoney keeps only the candidate it is priced with, else its first.",
+  "type": "object",
+  "properties": {
+    "audit": {
+      "type": "string"
+    },
+    "calls_left_out": {
+      "description": "The calls left out of the flags' and the ranking's counts, by process\n(`cledion_audit::map`'s `CallsLeftOut`).",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CallsLeftOut"
+      }
+    },
+    "flags": true,
+    "generated_at": {
+      "type": "string"
+    },
+    "inventory": {
+      "$ref": "#/$defs/Inventory"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "last_read": {
+      "description": "The newest of them, by its id; null when the store recorded none.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "money_defaults_file": {
+      "description": "The money defaults the estimates were priced with: `money-defaults.json` when the folder\nheld one, else `bundled`; null in a map of version 1.0.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "money_defaults_sha256": {
+      "description": "That file's SHA-256; null in a map of version 1.0.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "ranking": true,
+    "reads": {
+      "description": "The reads the store recorded when the map was made; null in a map of version 1.0.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "window_end": {
+      "description": "The clock when the map was made, or `audit.toml`'s `window_end`.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "audit",
+    "generated_at",
+    "window_end",
+    "inventory"
+  ],
+  "$defs": {
+    "CallsLeftOut": {
+      "description": "The calls of one process left out of the facts, and why; no figure of the map counts them.",
+      "type": "object",
+      "properties": {
+        "calls": {
+          "description": "The calls left out.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "of_calls": {
+          "description": "The process's calls in the window, those left out among them.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Every reason one of them was left out for, in a fixed order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LeftOutWhy"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "calls",
+        "of_calls",
+        "reasons"
+      ]
+    },
+    "Inventory": {
+      "type": "object",
+      "properties": {
+        "covered_days": {
+          "description": "The days the traces actually cover inside the window, which rates are divided by.",
+          "type": "number",
+          "format": "double"
+        },
+        "monthly_cost_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProcessRow"
+          }
+        },
+        "requests_per_day": {
+          "type": "number",
+          "format": "double"
+        },
+        "traces": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "window_days": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "window_days",
+        "covered_days",
+        "traces",
+        "requests_per_day",
+        "processes"
+      ]
+    },
+    "LeftOutWhy": {
+      "description": "Why a call is left out of the facts: it holds a value no fact may hold, so counting it would\nrefuse its process or put a figure that is not true into it.",
+      "oneOf": [
+        {
+          "description": "The process's key is blank, longer than 200 characters or holds a control character.",
+          "type": "string",
+          "const": "process_key_not_plain"
+        },
+        {
+          "description": "The model's name is blank, longer than 200 characters or holds a control character.",
+          "type": "string",
+          "const": "model_name_not_plain"
+        },
+        {
+          "description": "A token count is below 0 or above 10,000,000.",
+          "type": "string",
+          "const": "tokens_out_of_range"
+        },
+        {
+          "description": "The cost is not a number, below 0 or above $1,000,000,000.",
+          "type": "string",
+          "const": "cost_out_of_range"
+        },
+        {
+          "description": "The latency is below 0 or above an hour.",
+          "type": "string",
+          "const": "latency_out_of_range"
+        },
+        {
+          "description": "The calls kept give counts that do not hold together, so none of them is counted.",
+          "type": "string",
+          "const": "counts_out_of_range"
+        }
+      ]
+    },
+    "ModelShare": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "model",
+        "share"
+      ]
+    },
+    "ProcessRow": {
+      "description": "One AI process in the inventory. Everything is about the process and its model calls,\nnever about the people who triggered them.",
+      "type": "object",
+      "properties": {
+        "card_status": {
+          "description": "draft · confirmed, when the process has a card.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost_coverage": {
+          "description": "Share of calls whose cost is known (from the source or the price table).",
+          "type": "number",
+          "format": "double"
+        },
+        "duplicate_rate": {
+          "description": "Share of calls whose input repeats another call's input exactly.",
+          "type": "number",
+          "format": "double"
+        },
+        "error_rate": {
+          "type": "number",
+          "format": "double"
+        },
+        "first_seen": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "last_seen": {
+          "type": "string"
+        },
+        "latency_p50_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "latency_p95_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelShare"
+          }
+        },
+        "monthly_cost_usd": {
+          "description": "Cost per 30 days at the observed rate; `None` when no call has a known cost.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "prompt_versions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requests": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "requests_per_day": {
+          "type": "number",
+          "format": "double"
+        },
+        "tokens_in_avg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "tokens_out_avg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "verdict": {
+          "description": "The newest imported verdict: now · close · not_yet.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "requests",
+        "requests_per_day",
+        "cost_coverage",
+        "models",
+        "error_rate",
+        "duplicate_rate",
+        "prompt_versions",
+        "first_seen",
+        "last_seen"
+      ]
+    }
+  }
+}

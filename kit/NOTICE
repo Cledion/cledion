@@ -1,0 +1,15 @@
+Cledion audit kit: notices for what it borrows.
+
+ai-bom
+  https://github.com/Trusera/ai-bom, at commit 012d53d389ca789f1d5b4a10135d42a6d0fa39f7
+  Copyright 2025 Trusera
+  Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+  ai-bom has no NOTICE file of its own at that commit; the copyright line above is its
+  LICENSE's.
+
+  What is taken: provider and library names and import paths from its detector file
+  src/ai_bom/detectors/llm_patterns.py that fit the scan's table, used in
+  kit/crates/cledion-scan/src/catalog.rs: the google.generativeai GenerativeModel class and
+  its generate_content method, OpenAI's legacy module-level ChatCompletion, Completion and
+  Embedding calls, Ollama's embeddings and embed functions, and the langchain_community and
+  langchain_google_genai import roots. No code is copied, and the tool is not run.

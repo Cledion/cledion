@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CaptureSummary",
+  "description": "One recorded session, as the Captures list shows it.",
+  "type": "object",
+  "properties": {
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duration_seconds": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "id": {
+      "type": "string"
+    },
+    "redaction_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "started_at": {
+      "description": "ISO-8601 UTC.",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/RedactionStatus"
+    },
+    "step_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "task_title": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "task_title",
+    "started_at",
+    "duration_seconds",
+    "step_count",
+    "apps",
+    "status",
+    "redaction_count"
+  ],
+  "$defs": {
+    "RedactionStatus": {
+      "type": "string",
+      "enum": [
+        "redacting",
+        "redacted",
+        "awaiting_review",
+        "approved",
+        "needs_attention"
+      ]
+    }
+  }
+}

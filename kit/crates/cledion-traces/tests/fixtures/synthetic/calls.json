@@ -1,0 +1,873 @@
+{
+ "nothing_here_is_real": true,
+ "generator": "example.traces, seed 11, anchor 2026-11-30, weeks 2; scale 0.03 for doc-type-classify, invoice-extract and reply-draft, 0.3 for order-change-agent",
+ "calls": [
+  {
+   "call": "invoice-extract-00000",
+   "process": "invoice-extract",
+   "provider": "anthropic",
+   "model": "claude-sonnet-5-5",
+   "prompt_version": "3",
+   "ids": {
+    "langfuse": {
+     "trace_id": "9f1dfe6f6bd88db47407d28e77a8c4d4",
+     "observation_id": "0e3b24e377ce9ba5"
+    },
+    "otel": {
+     "trace_id": "9f1dfe6f6bd88db47407d28e77a8c4d4",
+     "span_id": "0e3b24e377ce9ba5"
+    },
+    "langsmith": {
+     "trace_id": "347eb953-e209-4f65-9312-81caeee40db9",
+     "run_id": "80a24fb4-8af7-47a0-b738-12820fd68bf3"
+    },
+    "bedrock": {
+     "request_id": "210ae980-0b5c-4280-a6a6-ef44036ac520"
+    },
+    "vertex": {
+     "request_id": "1777223532140773393"
+    },
+    "openai_batch": {
+     "custom_id": "invoice-extract-00000"
+    },
+    "anthropic_batch": {
+     "custom_id": "invoice-extract-00000"
+    },
+    "chat_jsonl": {
+     "id": "invoice-extract-00000"
+    },
+    "csv": {
+     "id": "invoice-extract-00000"
+    }
+   },
+   "request": "9f1dfe6f6bd88db47407d28e77a8c4d4",
+   "started_at_ms": 1794810660333,
+   "ended_at_ms": 1794810662625,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 94,
+   "tokens_out": 23,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "invoice-extract-00005",
+   "process": "invoice-extract",
+   "provider": "anthropic",
+   "model": "claude-sonnet-5-5",
+   "prompt_version": "3",
+   "ids": {
+    "langfuse": {
+     "trace_id": "3e3482e167744e85cad41b0280c32504",
+     "observation_id": "f926aa1880d17b75"
+    },
+    "otel": {
+     "trace_id": "3e3482e167744e85cad41b0280c32504",
+     "span_id": "f926aa1880d17b75"
+    },
+    "langsmith": {
+     "trace_id": "a45fd2e8-0cc4-408d-98b9-47c9000d5366",
+     "run_id": "cf9e1a1d-0653-4fb2-8e14-31f251c79f3a"
+    },
+    "bedrock": {
+     "request_id": "ca449784-b347-48cb-8b77-21e4c60d13c3"
+    },
+    "vertex": {
+     "request_id": "1426609725130926504"
+    },
+    "openai_batch": {
+     "custom_id": "invoice-extract-00005"
+    },
+    "anthropic_batch": {
+     "custom_id": "invoice-extract-00005"
+    },
+    "chat_jsonl": {
+     "id": "invoice-extract-00005"
+    },
+    "csv": {
+     "id": "invoice-extract-00005"
+    }
+   },
+   "request": "3e3482e167744e85cad41b0280c32504",
+   "started_at_ms": 1795444268049,
+   "ended_at_ms": 1795444270260,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 104,
+   "tokens_out": 23,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "reply-draft-00002",
+   "process": "reply-draft",
+   "provider": "google",
+   "model": "gemini-3.8-flash",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "537ee99081ef0be09b08dca118bb5c85",
+     "observation_id": "df546675e95efab2"
+    },
+    "otel": {
+     "trace_id": "537ee99081ef0be09b08dca118bb5c85",
+     "span_id": "df546675e95efab2"
+    },
+    "langsmith": {
+     "trace_id": "b4e49643-38ba-4f6a-a58c-2b07baf2b128",
+     "run_id": "d15a069b-5a42-4b51-ac10-4d3f48a69e15"
+    },
+    "bedrock": {
+     "request_id": "3624496a-2b0c-4cd9-a815-46268ea366e1"
+    },
+    "vertex": {
+     "request_id": "1778749367111391269"
+    },
+    "openai_batch": {
+     "custom_id": "reply-draft-00002"
+    },
+    "anthropic_batch": {
+     "custom_id": "reply-draft-00002"
+    },
+    "chat_jsonl": {
+     "id": "reply-draft-00002"
+    },
+    "csv": {
+     "id": "reply-draft-00002"
+    }
+   },
+   "request": "537ee99081ef0be09b08dca118bb5c85",
+   "started_at_ms": 1794985623212,
+   "ended_at_ms": 1794985625650,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 92,
+   "tokens_out": 58,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "reply-draft-00005",
+   "process": "reply-draft",
+   "provider": "google",
+   "model": "gemini-3.8-flash",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "4f764487f7d7d3f18aee1e8bb81d3110",
+     "observation_id": "1bf22370f3114f94"
+    },
+    "otel": {
+     "trace_id": "4f764487f7d7d3f18aee1e8bb81d3110",
+     "span_id": "1bf22370f3114f94"
+    },
+    "langsmith": {
+     "trace_id": "082ce846-aa4b-4a37-8a2a-9804851299aa",
+     "run_id": "120229e2-cf51-48d2-a032-81b11d531aaa"
+    },
+    "bedrock": {
+     "request_id": "050fd37e-6206-47c4-920b-0f9d825402ba"
+    },
+    "vertex": {
+     "request_id": "1239971837470601796"
+    },
+    "openai_batch": {
+     "custom_id": "reply-draft-00005"
+    },
+    "anthropic_batch": {
+     "custom_id": "reply-draft-00005"
+    },
+    "chat_jsonl": {
+     "id": "reply-draft-00005"
+    },
+    "csv": {
+     "id": "reply-draft-00005"
+    }
+   },
+   "request": "4f764487f7d7d3f18aee1e8bb81d3110",
+   "started_at_ms": 1795432442106,
+   "ended_at_ms": 1795432444611,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 93,
+   "tokens_out": 64,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00000",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "a455bc9562017f7895fa34850d53da68",
+     "observation_id": "8866e2e2a05723fa"
+    },
+    "otel": {
+     "trace_id": "a455bc9562017f7895fa34850d53da68",
+     "span_id": "8866e2e2a05723fa"
+    },
+    "langsmith": {
+     "trace_id": "ef4ac510-2590-4d4a-b343-09a483e7cf30",
+     "run_id": "0be2c329-82e6-4236-8c85-9b1a6ed6109e"
+    },
+    "bedrock": {
+     "request_id": "091c0b87-a9b5-40e3-87f5-3734b313ed34"
+    },
+    "vertex": {
+     "request_id": "1544709290195287847"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00000"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00000"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00000"
+    },
+    "csv": {
+     "id": "doc-type-classify-00000"
+    }
+   },
+   "request": "a455bc9562017f7895fa34850d53da68",
+   "started_at_ms": 1794814624955,
+   "ended_at_ms": 1794814639252,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": false,
+   "has_output": true,
+   "tokens_in": 103,
+   "tokens_out": 2941,
+   "reasoning_tokens": 2936,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00002",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "21add463baf4e6abf62a5f1b2019c484",
+     "observation_id": "be8938f34f9d252d"
+    },
+    "otel": {
+     "trace_id": "21add463baf4e6abf62a5f1b2019c484",
+     "span_id": "be8938f34f9d252d"
+    },
+    "langsmith": {
+     "trace_id": "c706f460-fdd9-4245-84bd-cbae14ae923f",
+     "run_id": "ff1dc4f6-df81-42dc-8f04-c23d2353a57c"
+    },
+    "bedrock": {
+     "request_id": "b8fdf593-179e-4700-9898-6d3e07c92239"
+    },
+    "vertex": {
+     "request_id": "1182535594254509051"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00002"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00002"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00002"
+    },
+    "csv": {
+     "id": "doc-type-classify-00002"
+    }
+   },
+   "request": "21add463baf4e6abf62a5f1b2019c484",
+   "started_at_ms": 1794833281586,
+   "ended_at_ms": 1794833282871,
+   "status": "error",
+   "error": "rate_limited",
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": false,
+   "tokens_in": 116,
+   "tokens_out": 0,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00115",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "21add463baf4e6abf62a5f1b2019c484",
+     "observation_id": "e35a54cffb944e3f"
+    },
+    "otel": {
+     "trace_id": "21add463baf4e6abf62a5f1b2019c484",
+     "span_id": "e35a54cffb944e3f"
+    },
+    "langsmith": {
+     "trace_id": "c706f460-fdd9-4245-84bd-cbae14ae923f",
+     "run_id": "f062e141-3cf8-4a95-afb8-d1bcfbbb93e5"
+    },
+    "bedrock": {
+     "request_id": "d380b47f-0ebb-415b-9dcc-d1599173af27"
+    },
+    "vertex": {
+     "request_id": "1187784364220623796"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00115"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00115"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00115"
+    },
+    "csv": {
+     "id": "doc-type-classify-00115"
+    }
+   },
+   "request": "21add463baf4e6abf62a5f1b2019c484",
+   "started_at_ms": 1794833287323,
+   "ended_at_ms": 1794833300229,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 116,
+   "tokens_out": 2686,
+   "reasoning_tokens": 2684,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00004",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "aeb67bbce2d90249ceeca24294eaa2ed",
+     "observation_id": "794278d2138ba8f0"
+    },
+    "otel": {
+     "trace_id": "aeb67bbce2d90249ceeca24294eaa2ed",
+     "span_id": "794278d2138ba8f0"
+    },
+    "langsmith": {
+     "trace_id": "c84f46b8-c60b-4343-becd-1486e01d650d",
+     "run_id": "fa2c4164-dfbf-446f-84df-ea02e0704545"
+    },
+    "bedrock": {
+     "request_id": "c9bcd03b-9c5a-43fe-81a8-2155b05e7318"
+    },
+    "vertex": {
+     "request_id": "1012255706416645753"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00004"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00004"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00004"
+    },
+    "csv": {
+     "id": "doc-type-classify-00004"
+    }
+   },
+   "request": "aeb67bbce2d90249ceeca24294eaa2ed",
+   "started_at_ms": 1794838030026,
+   "ended_at_ms": 1794838046207,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 100,
+   "tokens_out": 3516,
+   "reasoning_tokens": 3513,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00046",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "85b9c2be0a4d94c7146170bd60a09569",
+     "observation_id": "4605907d52650274"
+    },
+    "otel": {
+     "trace_id": "85b9c2be0a4d94c7146170bd60a09569",
+     "span_id": "4605907d52650274"
+    },
+    "langsmith": {
+     "trace_id": "f7328553-5807-482a-9fb4-dcdc8b646651",
+     "run_id": "1cf6def8-58b8-458c-990d-5f25f408dde0"
+    },
+    "bedrock": {
+     "request_id": "f9c97961-a7c3-4425-9ca2-d963d6ccf2b2"
+    },
+    "vertex": {
+     "request_id": "1872159106261782554"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00046"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00046"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00046"
+    },
+    "csv": {
+     "id": "doc-type-classify-00046"
+    }
+   },
+   "request": "85b9c2be0a4d94c7146170bd60a09569",
+   "started_at_ms": 1795244220009,
+   "ended_at_ms": 1795244235216,
+   "status": "ok",
+   "error": null,
+   "input_logged": false,
+   "output_logged": false,
+   "has_output": true,
+   "tokens_in": 99,
+   "tokens_out": 3516,
+   "reasoning_tokens": 3512,
+   "tool_call": false
+  },
+  {
+   "call": "doc-type-classify-00050",
+   "process": "doc-type-classify",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "5",
+   "ids": {
+    "langfuse": {
+     "trace_id": "71130464ae341a6c29dc4ca8f98ed2b8",
+     "observation_id": "88f1dcac21dc42d8"
+    },
+    "otel": {
+     "trace_id": "71130464ae341a6c29dc4ca8f98ed2b8",
+     "span_id": "88f1dcac21dc42d8"
+    },
+    "langsmith": {
+     "trace_id": "a3b63671-a1f8-4949-a756-135f261e8a9e",
+     "run_id": "7958f66f-e07e-4387-8b64-c527272bee19"
+    },
+    "bedrock": {
+     "request_id": "62fcb475-c221-4efe-baf5-39167d759a31"
+    },
+    "vertex": {
+     "request_id": "1597589438828376536"
+    },
+    "openai_batch": {
+     "custom_id": "doc-type-classify-00050"
+    },
+    "anthropic_batch": {
+     "custom_id": "doc-type-classify-00050"
+    },
+    "chat_jsonl": {
+     "id": "doc-type-classify-00050"
+    },
+    "csv": {
+     "id": "doc-type-classify-00050"
+    }
+   },
+   "request": "71130464ae341a6c29dc4ca8f98ed2b8",
+   "started_at_ms": 1795331041277,
+   "ended_at_ms": 1795331056263,
+   "status": "ok",
+   "error": null,
+   "input_logged": false,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 100,
+   "tokens_out": 3486,
+   "reasoning_tokens": 3484,
+   "tool_call": false
+  },
+  {
+   "call": "order-change-agent-00000",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "observation_id": "9aa550c8e55e7b83"
+    },
+    "otel": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "span_id": "9aa550c8e55e7b83"
+    },
+    "langsmith": {
+     "trace_id": "dacb7662-0543-44b8-910e-a1bb95183a0d",
+     "run_id": "6011e575-1f18-4412-9d5c-95c069ed73bc"
+    },
+    "bedrock": {
+     "request_id": "9ad42aa8-f832-4482-83b6-b81128c22520"
+    },
+    "vertex": {
+     "request_id": "1746170048730071169"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00000"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00000"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00000"
+    },
+    "csv": {
+     "id": "order-change-agent-00000"
+    }
+   },
+   "request": "d39c3fc1f47d98e18040d7f4a0453e2f",
+   "started_at_ms": 1794837792502,
+   "ended_at_ms": 1794837793850,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 104,
+   "tokens_out": 16,
+   "reasoning_tokens": 0,
+   "tool_call": true
+  },
+  {
+   "call": "order-change-agent-00001",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "observation_id": "cab561b8e45fb946"
+    },
+    "otel": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "span_id": "cab561b8e45fb946"
+    },
+    "langsmith": {
+     "trace_id": "dacb7662-0543-44b8-910e-a1bb95183a0d",
+     "run_id": "4089aaa4-eb0e-4ecf-8613-675b55d6c3ed"
+    },
+    "bedrock": {
+     "request_id": "9149235b-4981-4c61-be8c-e045df2460ff"
+    },
+    "vertex": {
+     "request_id": "1862958564788635321"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00001"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00001"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00001"
+    },
+    "csv": {
+     "id": "order-change-agent-00001"
+    }
+   },
+   "request": "d39c3fc1f47d98e18040d7f4a0453e2f",
+   "started_at_ms": 1794837794637,
+   "ended_at_ms": 1794837796224,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 159,
+   "tokens_out": 14,
+   "reasoning_tokens": 0,
+   "tool_call": true
+  },
+  {
+   "call": "order-change-agent-00002",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "observation_id": "3ea7659203589b35"
+    },
+    "otel": {
+     "trace_id": "d39c3fc1f47d98e18040d7f4a0453e2f",
+     "span_id": "3ea7659203589b35"
+    },
+    "langsmith": {
+     "trace_id": "dacb7662-0543-44b8-910e-a1bb95183a0d",
+     "run_id": "da7b5a63-dd7c-4f01-9741-39d60ee3d1ca"
+    },
+    "bedrock": {
+     "request_id": "9651edd5-67d0-433d-aef0-255dcb294ba4"
+    },
+    "vertex": {
+     "request_id": "1554819615401102510"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00002"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00002"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00002"
+    },
+    "csv": {
+     "id": "order-change-agent-00002"
+    }
+   },
+   "request": "d39c3fc1f47d98e18040d7f4a0453e2f",
+   "started_at_ms": 1794837796742,
+   "ended_at_ms": 1794837797742,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 168,
+   "tokens_out": 17,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "order-change-agent-00038",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "e3f3fd9a37205a4f103418455eb2c9f7",
+     "observation_id": "a1e05620ec0d6f86"
+    },
+    "otel": {
+     "trace_id": "e3f3fd9a37205a4f103418455eb2c9f7",
+     "span_id": "a1e05620ec0d6f86"
+    },
+    "langsmith": {
+     "trace_id": "ecfdb9d8-04ea-401d-8cb3-5cc6acec65db",
+     "run_id": "c64559a8-891f-4bb0-8984-96d8ccf3c64e"
+    },
+    "bedrock": {
+     "request_id": "9640583c-86c5-4e4d-bd38-8ce524bd98f2"
+    },
+    "vertex": {
+     "request_id": "1191854817949089928"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00038"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00038"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00038"
+    },
+    "csv": {
+     "id": "order-change-agent-00038"
+    }
+   },
+   "request": "e3f3fd9a37205a4f103418455eb2c9f7",
+   "started_at_ms": 1795091522815,
+   "ended_at_ms": 1795091542815,
+   "status": "error",
+   "error": "timeout",
+   "input_logged": true,
+   "output_logged": true,
+   "has_output": false,
+   "tokens_in": 104,
+   "tokens_out": 0,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "order-change-agent-00048",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "bf7338954771fa3dd3873010204c8b05",
+     "observation_id": "a803d90c046ac2ad"
+    },
+    "otel": {
+     "trace_id": "bf7338954771fa3dd3873010204c8b05",
+     "span_id": "a803d90c046ac2ad"
+    },
+    "langsmith": {
+     "trace_id": "27a386c9-f8cf-43c6-a807-2cdf88fc16ef",
+     "run_id": "6fb0e8c3-c4fa-49e0-b1bf-c383635605fd"
+    },
+    "bedrock": {
+     "request_id": "a51eea80-e399-4143-84e8-212ed9b60ddb"
+    },
+    "vertex": {
+     "request_id": "1337428786466207712"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00048"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00048"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00048"
+    },
+    "csv": {
+     "id": "order-change-agent-00048"
+    }
+   },
+   "request": "bf7338954771fa3dd3873010204c8b05",
+   "started_at_ms": 1795099987254,
+   "ended_at_ms": 1795099989130,
+   "status": "ok",
+   "error": null,
+   "input_logged": false,
+   "output_logged": false,
+   "has_output": true,
+   "tokens_in": 138,
+   "tokens_out": 14,
+   "reasoning_tokens": 0,
+   "tool_call": true
+  },
+  {
+   "call": "order-change-agent-00054",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "2c8490779869cf60e0427859501fc1b8",
+     "observation_id": "040f8bdb5dc6849a"
+    },
+    "otel": {
+     "trace_id": "2c8490779869cf60e0427859501fc1b8",
+     "span_id": "040f8bdb5dc6849a"
+    },
+    "langsmith": {
+     "trace_id": "f4845020-8bc1-4659-9eff-99c427e63d81",
+     "run_id": "e55b35e0-6c04-4b13-b04f-2425fa55686a"
+    },
+    "bedrock": {
+     "request_id": "e9bc4b2c-e420-41a4-ad34-94357071dd83"
+    },
+    "vertex": {
+     "request_id": "1331633108752802420"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00054"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00054"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00054"
+    },
+    "csv": {
+     "id": "order-change-agent-00054"
+    }
+   },
+   "request": "2c8490779869cf60e0427859501fc1b8",
+   "started_at_ms": 1795109893149,
+   "ended_at_ms": 1795109894227,
+   "status": "ok",
+   "error": null,
+   "input_logged": true,
+   "output_logged": false,
+   "has_output": true,
+   "tokens_in": 193,
+   "tokens_out": 15,
+   "reasoning_tokens": 0,
+   "tool_call": false
+  },
+  {
+   "call": "order-change-agent-00067",
+   "process": "order-change-agent",
+   "provider": "openai",
+   "model": "gpt-5.6-terra",
+   "prompt_version": "2",
+   "ids": {
+    "langfuse": {
+     "trace_id": "7669734d1d0d67b06231ddc102f997b9",
+     "observation_id": "c5656b524304efac"
+    },
+    "otel": {
+     "trace_id": "7669734d1d0d67b06231ddc102f997b9",
+     "span_id": "c5656b524304efac"
+    },
+    "langsmith": {
+     "trace_id": "73f8d00b-5afb-4763-94a5-b0690fa94561",
+     "run_id": "5f31500d-6e5a-4264-b5f3-87e1b0249acd"
+    },
+    "bedrock": {
+     "request_id": "c3e83f45-9379-4b28-bd47-11829779b6ba"
+    },
+    "vertex": {
+     "request_id": "1775906760287765711"
+    },
+    "openai_batch": {
+     "custom_id": "order-change-agent-00067"
+    },
+    "anthropic_batch": {
+     "custom_id": "order-change-agent-00067"
+    },
+    "chat_jsonl": {
+     "id": "order-change-agent-00067"
+    },
+    "csv": {
+     "id": "order-change-agent-00067"
+    }
+   },
+   "request": "7669734d1d0d67b06231ddc102f997b9",
+   "started_at_ms": 1795250236233,
+   "ended_at_ms": 1795250238364,
+   "status": "ok",
+   "error": null,
+   "input_logged": false,
+   "output_logged": true,
+   "has_output": true,
+   "tokens_in": 134,
+   "tokens_out": 23,
+   "reasoning_tokens": 0,
+   "tool_call": true
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "<labelling id>",
+    "test_set_version": 1,
+    "imported_at": "<store time>",
+    "cases": 6,
+    "settled": 6
+  }
+]

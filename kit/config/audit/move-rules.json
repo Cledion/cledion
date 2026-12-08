@@ -1,0 +1,36 @@
+{
+  "kind": "cledion.audit_move_rules",
+  "schema_version": "1.0.0",
+  "written_on": "2026-12-07",
+  "notes": [
+    "The values the scan's logic decides with: which process can move to a small model, which must be tested first, and which to keep. They are yours to change; the logic that reads them is in kit/crates/cledion-scan/src/rules.rs.",
+    "Keep is checked first, then Test first, then Can move. A process with no model reading is decided on the code facts alone, and a rule that needs its task, what it feeds or the cost of a wrong answer gives Test first, with the reason not_read_by_a_model.",
+    "Prices are compared on one reference call: the current model's list price (kit/config/models/prices.json) against the candidate's GPU time on the money defaults' default GPU and estimated throughput. A model the price table does not hold counts as larger.",
+    "The candidate's context length is not in the estimates or the money defaults, so retrieved documents always give Test first."
+  ],
+  "can_move": {
+    "max_json_fields": 10,
+    "feeds": ["code_branch", "stored_data", "another_model_call"],
+    "max_calls_in_function": 1,
+    "wrong_answer_costs": ["low", "medium"]
+  },
+  "test_first": {
+    "tasks": ["summarise", "transform", "translate", "answer_from_documents"],
+    "max_labels": 50,
+    "calls_in_function_min": 2,
+    "calls_in_function_max": 3,
+    "inputs": ["retrieved_documents"]
+  },
+  "keep": {
+    "tasks": ["write_code"],
+    "tasks_for_a_person": ["write_for_person"],
+    "tasks_with_free_text": ["other"]
+  },
+  "problems": {
+    "model_name_places": 3
+  },
+  "price_reference": {
+    "input_tokens": 1000,
+    "output_tokens": 100
+  }
+}

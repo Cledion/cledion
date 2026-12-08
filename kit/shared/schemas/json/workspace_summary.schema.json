@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkspaceSummary",
+  "description": "What the Home screen shows about the workspace. Counts of things, never of people's work.",
+  "type": "object",
+  "properties": {
+    "captures_this_month": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "examples_needed": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "examples_ready": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "local_storage_bytes": {
+      "description": "Bytes used by encrypted captures on this computer.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "member_count": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "plan": {
+      "$ref": "#/$defs/Plan"
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "setup": {
+      "$ref": "#/$defs/SetupProgress"
+    },
+    "tasks_taught": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "workspace_name": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "workspace_name",
+    "plan",
+    "member_count",
+    "tasks_taught",
+    "captures_this_month",
+    "examples_ready",
+    "examples_needed",
+    "local_storage_bytes",
+    "setup"
+  ],
+  "$defs": {
+    "Plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "plus",
+        "group"
+      ]
+    },
+    "SetupProgress": {
+      "type": "object",
+      "properties": {
+        "first_task_recorded": {
+          "type": "boolean"
+        },
+        "model_available": {
+          "type": "boolean"
+        },
+        "permissions_granted": {
+          "type": "boolean"
+        },
+        "signed_in": {
+          "type": "boolean"
+        },
+        "team_invited": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "signed_in",
+        "permissions_granted",
+        "model_available",
+        "first_task_recorded",
+        "team_invited"
+      ]
+    }
+  }
+}

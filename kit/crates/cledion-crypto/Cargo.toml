@@ -1,0 +1,17 @@
+[package]
+name = "cledion-crypto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Master key given by the caller, HKDF subkeys, AES-256-GCM sealed files"
+
+[dependencies]
+aes-gcm = { workspace = true }
+hkdf = { workspace = true }
+sha2 = { workspace = true }
+rand = { workspace = true }
+zeroize = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }

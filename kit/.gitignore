@@ -1,0 +1,6 @@
+/target/
+# The golden exchange folders and the engine's golden outputs are invented fixtures the tests read:
+# let them back in past the repository's *.jsonl and *.pdf rules.
+!/fixtures/golden/**/*.jsonl
+!/crates/cledion-engine/tests/golden/*.jsonl
+!/crates/cledion-engine/tests/golden/*.pdf

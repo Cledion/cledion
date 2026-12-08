@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.test_set_manifest",
+  "format": "cledion.test_case.v1",
+  "format_note": "Trace test set 1.0, written by the Cledion app.",
+  "test_set_id": "<test set id>",
+  "process_key": "prompt:invoice-extract",
+  "process_label": "invoice-extract",
+  "version": 2,
+  "created_at": "<store time>",
+  "cutoff_at": "2026-11-17T00:00:00Z",
+  "newest_at": "2026-11-30T00:45:03Z",
+  "window_weeks": 2,
+  "min_cases": 300,
+  "grouping": "session, source trace, near-duplicate document",
+  "near_duplicate": "character 5-gram Jaccard >= 0.9, on the input's part after its last answer, without the process's instructions",
+  "card": {
+    "task": "Extract the supplier, the invoice number and the total from an invoice as JSON",
+    "output_kind": "json",
+    "error_cost": "high",
+    "labelers": "accounts payable",
+    "data_rights": "allowed",
+    "confirmed_at": "<store time>"
+  },
+  "counts": {
+    "traces": 700,
+    "unusable": 19,
+    "in_window": 333,
+    "near_duplicates": 0,
+    "cases": 333,
+    "groups": 171,
+    "older": 348,
+    "held_back": 0,
+    "free_for_training": 348
+  },
+  "canary": "<canary>",
+  "files": [
+    {
+      "name": "cases.jsonl",
+      "sha256": "<cases sha256>",
+      "lines": 333,
+      "bytes": 323744
+    }
+  ],
+  "cases_sha256": "<cases sha256>",
+  "contents": "Redacted trace text only. References are the outputs of the process's current model; groups are labels within this set, not ids of people.",
+  "output_fields": [
+    {
+      "name": "supplier",
+      "type": "text",
+      "many": false,
+      "choices": null,
+      "path": "/supplier",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": false
+    },
+    {
+      "name": "invoice_number",
+      "type": "text",
+      "many": false,
+      "choices": null,
+      "path": "/invoice_number",
+      "item_path": null,
+      "key": false,
+      "json_type": "string",
+      "nullable": false
+    },
+    {
+      "name": "total",
+      "type": "number",
+      "many": false,
+      "choices": null,
+      "path": "/total",
+      "item_path": null,
+      "key": false,
+      "json_type": "number",
+      "nullable": false
+    }
+  ],
+  "slices": []
+}

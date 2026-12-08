@@ -1,0 +1,11 @@
+[package]
+name = "capture-reader-check"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Runs the kit's OpenTelemetry reader over a collector output file and prints its counts"
+
+[dependencies]
+cledion-redact = { path = "../cledion-redact" }
+cledion-traces = { path = "../cledion-traces" }
+serde_json = { workspace = true }

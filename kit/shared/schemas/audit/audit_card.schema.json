@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CardFile",
+  "description": "A process card as a person fills it: what `card draft` writes and `card confirm` reads.",
+  "type": "object",
+  "properties": {
+    "data_rights": {
+      "description": "unknown · allowed · restricted",
+      "type": "string"
+    },
+    "data_rights_note": {
+      "type": "string"
+    },
+    "error_cost": {
+      "description": "low · medium · high",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error_cost_note": {
+      "type": "string"
+    },
+    "input_fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CardField"
+      }
+    },
+    "input_kind": {
+      "description": "text · json · label · other",
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "labelers": {
+      "description": "Who can tell a right answer (a role, never a name).",
+      "type": "string"
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "output_fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CardField"
+      }
+    },
+    "output_kind": {
+      "type": "string"
+    },
+    "process_key": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CardRule"
+      }
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "task": {
+      "type": "string"
+    },
+    "users_are_subjects": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "process_key",
+    "task",
+    "input_kind",
+    "output_kind",
+    "input_fields",
+    "output_fields",
+    "rules",
+    "error_cost_note",
+    "labelers",
+    "data_rights",
+    "data_rights_note",
+    "users_are_subjects",
+    "open_questions"
+  ],
+  "$defs": {
+    "CardField": {
+      "description": "One field of a process's input or output.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "item": {
+          "description": "For a field of a list's items: where it sits in each item (`/quote`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Whether this field of a list's items identifies an item (the score kit pairs items by it).",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "text · name · number · date · boolean · choice · quote · list · object",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Where the field sits in an answer, as a JSON Pointer (`/tool_calls/0/arguments/sku`), or\nfor a field of a list's items, the list. None: the member named `name` at the top.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "required",
+        "description"
+      ]
+    },
+    "CardRule": {
+      "description": "A rule the output follows, with the traces that show it.",
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "evidence"
+      ]
+    }
+  }
+}

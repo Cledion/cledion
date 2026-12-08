@@ -1,0 +1,2 @@
+# RFC 4180 ends each CSV record with CRLF: keep the synthetic call log byte for byte.
+*.csv -text

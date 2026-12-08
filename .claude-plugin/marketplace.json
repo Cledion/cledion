@@ -1,0 +1,17 @@
+{
+  "name": "cledion",
+  "description": "The cledion-audit agent skill for Claude Code",
+  "owner": {
+    "name": "Cledion"
+  },
+  "plugins": [
+    {
+      "name": "cledion-audit",
+      "displayName": "cledion-audit",
+      "source": "./plugins/cledion-audit",
+      "description": "Builds the cledion-audit tool from source and runs an audit of a company's AI processes on this computer.",
+      "category": "development",
+      "keywords": ["audit", "ai", "traces"]
+    }
+  ]
+}

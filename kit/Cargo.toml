@@ -1,0 +1,57 @@
+# The audit kit: the crates of the audit path, built as a workspace of
+# their own.
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.90"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+schemars = "1"
+semver = { version = "1", features = ["serde"] }
+ulid = { version = "1", features = ["serde"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+tracing = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+url = "2"
+# cledion-kit (the review page)
+http-body-util = "0.1"
+hyper = "1"
+hyper-util = "0.1"
+wiremock = "0.6"
+tempfile = "3"
+# cledion-crypto / cledion-db
+aes-gcm = "0.11"
+hkdf = "0.13"
+sha2 = "0.11"
+rand = "0.9"
+zeroize = { version = "1", features = ["derive"] }
+base64 = "0.22"
+hex = "0.4"
+rusqlite = { version = "0.43", features = ["bundled-sqlcipher"] }
+rusqlite_migration = "2"
+# cledion-redact
+regex = "1"
+# cledion-traces (gzipped trace exports)
+flate2 = "1"
+# cledion-llm
+async-trait = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+# A sum the checks miss panics, and so aborts, instead of wrapping into a wrong figure.
+overflow-checks = true
+panic = "abort"
+strip = true

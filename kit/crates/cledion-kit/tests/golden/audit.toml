@@ -1,0 +1,30 @@
+# The audit's settings (cledion-audit). Sources name the environment variables that hold
+# their keys, never the keys. Add one [[source]] per source, for example:
+#
+# [[source]]
+# kind = "langfuse"
+# host = "https://cloud.langfuse.com"
+# public_key_env = "LANGFUSE_PUBLIC_KEY"
+# secret_key_env = "LANGFUSE_SECRET_KEY"
+# consent = true
+#
+# [[source]]
+# kind = "otel"            # or bedrock, vertex: exported files
+# path = "/path/to/export"  # a folder or one file; relative to this folder
+# consent = true
+#
+# consent = true says, for an API source: I'm allowed to read these traces for this company. Cledion reads them with read-only keys, redacts secrets before anything is stored, keeps no user ids, and keeps everything encrypted on this computer.
+# For files: I'm allowed to read these logs for this company. Cledion reads the files on this computer, redacts secrets before anything is stored, keeps no user ids, and keeps everything encrypted on this computer.
+
+schema_version = "1.1.0"
+name = "Fixture audit"
+window_days = 30
+window_end = "2026-11-30T00:00:00Z"
+privacy = "strict"
+content = "redacted"
+region = "eu-central-1"
+
+[[source]]
+kind = "otel"
+path = "exports/otel"
+consent = true

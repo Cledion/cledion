@@ -1,0 +1,157 @@
+{
+  "kind": "cledion.money_defaults",
+  "schema_version": "1.0.0",
+  "written_on": "2026-12-05",
+  "currency": "USD",
+  "notes": [
+    "The money model's defaults (5 Dec 2026). Every report prints them; the company may edit this file and run the model again.",
+    "GPU prices are AWS on-demand list prices for Linux in the region, per GPU-hour, read 5 Dec 2026 from AWS's public price file for Frankfurt (the source URL beside each), from the smallest single-GPU instance of each family.",
+    "commitment_discount is 0: on-demand prices. A company with a Savings Plan enters its discount (0.3 is 30%), at most 0.8: a larger one is refused. It comes off the always-on GPUs only. Batch GPU-hours and upkeep's GPU-hours are started per run and pay the list price.",
+    "Upkeep items cost (gpu_hours x the GPU's list price + hours x usd_an_hour) x times_a_year / 12 a month. labelling counts for an untuned model and labelling_post_trained in its place for a post-trained one; retraining counts only for a post-trained model, per post-trained process. rescoring and new_base_model split by what scales: their gpu_hours are per process (each runs its own test set), their hours once per deployment, shared by its processes like operations. Operations are one deployment's, shared by the processes on it.",
+    "Outages: below the spare GPU's uptime (99.9%) there is no spare; while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it. The report says so.",
+    "Ranges are keyed to the saving: low is the pessimistic case (slower GPUs, more upkeep, more fallback), high the optimistic one. A candidate's fallback share is at least the share of replies cut at the token limit at the measured sweep point it is sized on: for online work the c* its deployment's copies are sized on (the lowest c* of the processes sharing them), for batch work the batch point. When the sweep has no point at the deployment's c*, no cut rate floors it, and the check cut_rate_not_measured_at_capacity says so.",
+    "Each throughput figure the measuring job did not report (time to first token, decode speed, c* when no sweep ran, batch throughput) comes from throughput_estimates and is printed as estimated; a measured figure always wins. reference.goal_p95_ms limits the online estimates only: they hold for a p95 goal of at least it, and at a tighter goal the candidate is not estimated and is to be measured. Batch work has no p95 goal: its sizing uses its run deadline.",
+    "A GPU is found by its id, its name, or the longer name nvidia-smi gives it (NVIDIA H100 80GB HBM3 is the H100). Every GPU is priced in the file's region.",
+    "The money output carries this file's SHA-256 and says when it differs from the file the kit ships."
+  ],
+  "region": "eu-central-1",
+  "hours_a_month": 730.0,
+  "default_gpu": "L4",
+  "gpus": [
+    {
+      "id": "L4",
+      "name": "NVIDIA L4",
+      "instance": "g6.xlarge",
+      "gpus_per_instance": 1,
+      "usd_per_gpu_hour": 1.0064,
+      "region": "eu-central-1",
+      "checked_on": "2026-12-05",
+      "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+      "verified": true
+    },
+    {
+      "id": "L40S",
+      "name": "NVIDIA L40S",
+      "instance": "g6e.xlarge",
+      "gpus_per_instance": 1,
+      "usd_per_gpu_hour": 2.327,
+      "region": "eu-central-1",
+      "checked_on": "2026-12-05",
+      "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+      "verified": true
+    },
+    {
+      "id": "H100",
+      "name": "NVIDIA H100",
+      "instance": "p5.4xlarge",
+      "gpus_per_instance": 1,
+      "usd_per_gpu_hour": 8.6,
+      "region": "eu-central-1",
+      "checked_on": "2026-12-05",
+      "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+      "verified": true
+    }
+  ],
+  "headroom": 1.3,
+  "uptime_goal": 0.995,
+  "spare_gpu_from_uptime": 0.999,
+  "running_share": 0.05,
+  "commitment_discount": 0.0,
+  "operations": {
+    "times_a_year": 12.0,
+    "gpu_hours": 0.0,
+    "hours": 8.0,
+    "usd_an_hour": 100.0
+  },
+  "upkeep": {
+    "labelling": {
+      "times_a_year": 12.0,
+      "gpu_hours": 0.0,
+      "hours": 2.0,
+      "usd_an_hour": 60.0
+    },
+    "labelling_post_trained": {
+      "times_a_year": 12.0,
+      "gpu_hours": 0.0,
+      "hours": 6.0,
+      "usd_an_hour": 60.0
+    },
+    "evaluation": {
+      "times_a_year": 12.0,
+      "gpu_hours": 1.0,
+      "hours": 0.0,
+      "usd_an_hour": 0.0
+    },
+    "rescoring": {
+      "times_a_year": 4.0,
+      "gpu_hours": 4.0,
+      "hours": 2.0,
+      "usd_an_hour": 100.0
+    },
+    "retraining": {
+      "times_a_year": 2.0,
+      "gpu_hours": 8.0,
+      "hours": 8.0,
+      "usd_an_hour": 100.0
+    },
+    "new_base_model": {
+      "times_a_year": 1.0,
+      "gpu_hours": 8.0,
+      "hours": 16.0,
+      "usd_an_hour": 100.0
+    },
+    "triage": {
+      "times_a_year": 12.0,
+      "gpu_hours": 0.0,
+      "hours": 1.0,
+      "usd_an_hour": 100.0
+    }
+  },
+  "one_time": {
+    "days": 10.0,
+    "usd_a_day": 800.0
+  },
+  "ranges": {
+    "low": {
+      "throughput": 0.75,
+      "upkeep": 2.0,
+      "fallback_share": 0.1
+    },
+    "expected": {
+      "throughput": 1.0,
+      "upkeep": 1.0,
+      "fallback_share": 0.05
+    },
+    "high": {
+      "throughput": 1.25,
+      "upkeep": 0.5,
+      "fallback_share": 0.02
+    }
+  },
+  "outcome": {
+    "move_min_usd_month": 250.0,
+    "move_min_share_of_today": 0.1
+  },
+  "throughput_estimates": {
+    "source": "Claude's estimates for vLLM serving (5 Dec 2026), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.",
+    "reference": {
+      "input_tokens": 1000,
+      "output_tokens": 100,
+      "goal_p95_ms": 4000.0
+    },
+    "entries": [
+      { "model": "qwen3.5-0.8b", "gpu": "L4", "ttft_ms": 60.0, "decode_tokens_per_s": 90.0, "max_concurrency": 64, "batch_tokens_per_s": 20000.0 },
+      { "model": "qwen3.5-2b", "gpu": "L4", "ttft_ms": 100.0, "decode_tokens_per_s": 60.0, "max_concurrency": 40, "batch_tokens_per_s": 12000.0 },
+      { "model": "qwen3.5-4b", "gpu": "L4", "ttft_ms": 180.0, "decode_tokens_per_s": 38.0, "max_concurrency": 24, "batch_tokens_per_s": 6000.0 },
+      { "model": "qwen3.5-9b", "gpu": "L4", "ttft_ms": 350.0, "decode_tokens_per_s": 30.0, "max_concurrency": 2, "batch_tokens_per_s": 2500.0 },
+      { "model": "qwen3.5-0.8b", "gpu": "L40S", "ttft_ms": 25.0, "decode_tokens_per_s": 150.0, "max_concurrency": 128, "batch_tokens_per_s": 50000.0 },
+      { "model": "qwen3.5-2b", "gpu": "L40S", "ttft_ms": 40.0, "decode_tokens_per_s": 110.0, "max_concurrency": 96, "batch_tokens_per_s": 30000.0 },
+      { "model": "qwen3.5-4b", "gpu": "L40S", "ttft_ms": 70.0, "decode_tokens_per_s": 80.0, "max_concurrency": 64, "batch_tokens_per_s": 15000.0 },
+      { "model": "qwen3.5-9b", "gpu": "L40S", "ttft_ms": 140.0, "decode_tokens_per_s": 50.0, "max_concurrency": 32, "batch_tokens_per_s": 7000.0 },
+      { "model": "qwen3.5-0.8b", "gpu": "H100", "ttft_ms": 12.0, "decode_tokens_per_s": 250.0, "max_concurrency": 256, "batch_tokens_per_s": 120000.0 },
+      { "model": "qwen3.5-2b", "gpu": "H100", "ttft_ms": 18.0, "decode_tokens_per_s": 200.0, "max_concurrency": 192, "batch_tokens_per_s": 70000.0 },
+      { "model": "qwen3.5-4b", "gpu": "H100", "ttft_ms": 30.0, "decode_tokens_per_s": 150.0, "max_concurrency": 128, "batch_tokens_per_s": 40000.0 },
+      { "model": "qwen3.5-9b", "gpu": "H100", "ttft_ms": 60.0, "decode_tokens_per_s": 100.0, "max_concurrency": 96, "batch_tokens_per_s": 18000.0 }
+    ]
+  }
+}

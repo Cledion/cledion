@@ -1,0 +1,86 @@
+/* The review page's styles: plain, readable, printable. Served from the binary. */
+:root {
+  --ink: #1d232a;
+  --muted: #5b6672;
+  --line: #d5dbe1;
+  /* A field's border: 4.6:1 against white, where --line is a divider's 1.4:1. */
+  --field: #6b7682;
+  --paper: #ffffff;
+  --wash: #f4f6f8;
+  --accent: #1f5f8b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--wash);
+}
+header, footer { padding: 0.75rem 1.5rem; color: var(--muted); }
+header a { color: var(--ink); font-weight: 600; text-decoration: none; }
+header span { margin-left: 0.5rem; }
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+a { color: var(--accent); }
+.meta { color: var(--muted); }
+code, pre, textarea.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9rem; }
+pre {
+  margin: 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+form.card, form.answer, form.role { display: grid; gap: 0.4rem; margin-top: 1rem; }
+form.card label, form.role label { font-weight: 600; margin-top: 0.5rem; }
+input, select, textarea {
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--field);
+  border-radius: 4px;
+}
+input[type="checkbox"], input[type="radio"] { width: auto; margin-right: 0.5rem; }
+label.check { font-weight: normal; }
+label.option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.actions { margin-top: 0.75rem; }
+button, a.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 4px;
+  text-decoration: none;
+  cursor: pointer;
+}
+button[formaction] { background: #2d6a3e; }
+ul.people { display: flex; gap: 1.5rem; list-style: none; padding: 0; font-size: 1.1rem; }
+ol.cases { columns: 3 12rem; }
+.state { color: var(--muted); }
+.nav { display: flex; justify-content: space-between; }

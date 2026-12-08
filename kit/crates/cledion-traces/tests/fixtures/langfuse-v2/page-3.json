@@ -1,0 +1,41 @@
+{
+  "data": [
+    {
+      "id": "obs-0001",
+      "traceId": "trace-0001",
+      "startTime": "2026-11-20T09:00:00.000Z",
+      "endTime": "2026-11-20T09:00:00.900Z",
+      "projectId": "project-synthetic",
+      "parentObservationId": null,
+      "type": "GENERATION",
+      "isRootObservation": true,
+      "name": "invoice-extract",
+      "level": "ERROR",
+      "statusMessage": "Rate limit reached, retry later.",
+      "version": null,
+      "environment": "default",
+      "bookmarked": false,
+      "public": false,
+      "userId": null,
+      "sessionId": null,
+      "input": null,
+      "output": null,
+      "model": "claude-sonnet-5-5",
+      "internalModelId": null,
+      "modelParameters": null,
+      "usageDetails": {},
+      "costDetails": {},
+      "totalCost": 0,
+      "usagePricingTierName": null,
+      "promptId": null,
+      "promptName": null,
+      "promptVersion": null,
+      "latency": 0.9,
+      "timeToFirstToken": null,
+      "traceName": "invoice-intake",
+      "tags": [],
+      "release": null
+    }
+  ],
+  "meta": {}
+}

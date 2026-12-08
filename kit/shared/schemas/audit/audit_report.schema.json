@@ -1,0 +1,1693 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditReport",
+  "description": "`report/report.json`.",
+  "type": "object",
+  "properties": {
+    "audit": {
+      "type": "string"
+    },
+    "data_flows": {
+      "$ref": "#/$defs/DataFlows"
+    },
+    "data_handling": {
+      "$ref": "#/$defs/DataHandling"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "const": "cledion.audit_report"
+    },
+    "map": {
+      "$ref": "#/$defs/MapSection"
+    },
+    "measured_when": {
+      "$ref": "#/$defs/MeasuredWhen"
+    },
+    "method": {
+      "$ref": "#/$defs/Method"
+    },
+    "money": {
+      "$ref": "#/$defs/MoneySection"
+    },
+    "not_measured": {
+      "$ref": "#/$defs/NotMeasured"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "window": {
+      "$ref": "#/$defs/Window"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "audit",
+    "generated_at",
+    "window",
+    "summary",
+    "map",
+    "money",
+    "data_flows",
+    "not_measured",
+    "method",
+    "measured_when",
+    "data_handling"
+  ],
+  "$defs": {
+    "Assumption": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/AssumptionValue"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "value",
+        "unit",
+        "source"
+      ]
+    },
+    "AssumptionValue": {
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Basis": {
+      "description": "Whether a measurement on the company's own cases stands behind a process.",
+      "oneOf": [
+        {
+          "description": "A verdict measured the candidate's quality and speed: move, close call or keep.",
+          "type": "string",
+          "const": "measured"
+        },
+        {
+          "description": "The map's estimate, nothing measured: only worth measuring or unlikely to pay, if quality\nholds.",
+          "type": "string",
+          "const": "estimated"
+        }
+      ]
+    },
+    "BillCheck": {
+      "type": "object",
+      "properties": {
+        "bill_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "explained_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "gap_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelBill"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/BillSource"
+        },
+        "tolerance": {
+          "type": "number",
+          "format": "double"
+        },
+        "traced_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "unattributed_usd": {
+          "description": "Billed lines with no model (a tool's fee, a credit), counted in the whole bill only.",
+          "type": "number",
+          "format": "double"
+        },
+        "window_end": {
+          "type": "string"
+        },
+        "window_start": {
+          "type": "string"
+        },
+        "within_tolerance": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "window_start",
+        "window_end",
+        "tolerance",
+        "models",
+        "unattributed_usd",
+        "bill_usd",
+        "traced_usd",
+        "gap_usd",
+        "within_tolerance"
+      ]
+    },
+    "BillSource": {
+      "type": "string",
+      "enum": [
+        "openai_costs",
+        "anthropic_cost_report",
+        "csv_export"
+      ]
+    },
+    "ContentSetting": {
+      "description": "`audit.toml`'s `content`, as a read used it.",
+      "type": "string",
+      "enum": [
+        "redacted",
+        "none"
+      ]
+    },
+    "DataFlows": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProviderCalls"
+          }
+        },
+        "region": {
+          "description": "The region `audit.toml` configures for the measuring job.",
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRead"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "providers",
+        "sources",
+        "region",
+        "lines"
+      ]
+    },
+    "DataHandling": {
+      "type": "object",
+      "properties": {
+        "calls_read": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "calls_with_content": {
+          "description": "The calls stored with any prompt or answer content (redacted, in the encrypted store).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "close_record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeletionPrinted"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items_redacted": {
+          "description": "Every item redacted before anything was stored: secrets, and personal data at the strict\nlevel.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "job_record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeletionPrinted"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "left": {
+          "description": "The outbox's files, for the measuring job once the outbox review is done.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SetLeft"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not_printed": {
+          "description": "Records found but not printed, because they break their writer's rules.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecordNotPrinted"
+          }
+        },
+        "predictions_imported": {
+          "description": "The imports `answers import` stored whose list holds a case to settle, each with the\ncandidates' answers and the input of each listed case (in the encrypted store). Absent in a\nreport read from 1.0.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "settled_answers": {
+          "description": "The answers people gave in `settle import` (in the encrypted store). Absent in a report\nread from 1.0.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "calls_read",
+        "items_redacted",
+        "calls_with_content",
+        "left",
+        "not_printed",
+        "lines"
+      ]
+    },
+    "Decision": {
+      "description": "now · close · not_yet",
+      "oneOf": [
+        {
+          "description": "An untuned open model is within the margin, on the whole set and the worst slice, and\ncheaper.",
+          "type": "string",
+          "const": "now"
+        },
+        {
+          "description": "Outside the margin, but the trainability checks say post-training should close it.",
+          "type": "string",
+          "const": "close"
+        },
+        {
+          "description": "Neither; rescored on each new open release.",
+          "type": "string",
+          "const": "not_yet"
+        }
+      ]
+    },
+    "DefaultsUsed": {
+      "description": "The defaults file the money was read with.",
+      "type": "object",
+      "properties": {
+        "edited": {
+          "description": "The settings differ from the file the kit ships.",
+          "type": "boolean"
+        },
+        "file": {
+          "description": "`bundled`, or its path in the audit folder.",
+          "type": "string"
+        },
+        "gpus": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GpuPrice"
+          }
+        },
+        "hours_a_month": {
+          "type": "number",
+          "format": "double"
+        },
+        "region": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "throughput_estimates_source": {
+          "type": "string"
+        },
+        "written_on": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "written_on",
+        "sha256",
+        "edited",
+        "region",
+        "hours_a_month",
+        "gpus",
+        "throughput_estimates_source"
+      ]
+    },
+    "DeletedItem": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "evidence": {
+          "description": "The check's answer, as a code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "how": {
+          "description": "How it was deleted, as the record words it.",
+          "type": "string"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "what": {
+          "description": "A path in the audit folder, or the job's kind of thing and its id.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "how",
+        "verified"
+      ]
+    },
+    "DeletionPrinted": {
+      "description": "A deletion record as the report prints it.",
+      "type": "object",
+      "properties": {
+        "all_verified": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeletedItem"
+          }
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "job_id": {
+          "description": "The job's id, for the measuring job's record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kept": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeptItem"
+          }
+        },
+        "key_source": {
+          "description": "For close's record: `file` or `environment`, where the store key came from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "left_in_place": {
+          "description": "For close's record: the files it did not write, so left in place.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LeftItem"
+          }
+        },
+        "mode": {
+          "description": "`aws` or `local`, for the measuring job's record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Where it is in the audit folder.",
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/$defs/RecordOf"
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "path",
+        "started_at",
+        "deleted",
+        "kept",
+        "all_verified",
+        "left_in_place"
+      ]
+    },
+    "EstimatedRow": {
+      "description": "A process's estimated verdict, marked as the map gives it.",
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "marked": {
+          "type": "string",
+          "const": "estimated, not measured"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/TaskShape"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "marked",
+        "shape",
+        "candidates",
+        "reason"
+      ]
+    },
+    "EstimatedVerdict": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "worth_measuring",
+            "unlikely_to_pay",
+            "out_of_scope"
+          ]
+        },
+        {
+          "description": "The money gives no estimate at this process's goal: only a measurement tells.",
+          "type": "string",
+          "const": "measure_to_know"
+        }
+      ]
+    },
+    "Figure": {
+      "description": "A named number: a count, a share, a length or a number of days.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "Flag": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "description": "How the effect is reckoned, or what is lost and by when.",
+          "type": "string"
+        },
+        "effect_usd_month": {
+          "description": "Dollars a month (the money model's) a fix could save, low and high; `None` when it cannot\nbe reckoned.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UsdRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Figure"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/FlagKind"
+        },
+        "models": {
+          "description": "The models a top-tier flag is about.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlagSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Figure"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "kind",
+        "evidence",
+        "thresholds",
+        "effect",
+        "models"
+      ]
+    },
+    "FlagKind": {
+      "type": "string",
+      "enum": [
+        "repeated_requests",
+        "errors_and_retries",
+        "long_shared_prefix",
+        "top_tier_on_short_output",
+        "source_deletes_soon"
+      ]
+    },
+    "FlagSource": {
+      "description": "The source a retention flag is about.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plan_assumed": {
+          "description": "The audit named no plan, or one the thresholds do not list: the default plan was read.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "plan_assumed"
+      ]
+    },
+    "GpuPrice": {
+      "type": "object",
+      "properties": {
+        "checked_on": {
+          "type": "string"
+        },
+        "gpus_per_instance": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "id": {
+          "description": "For example `L4`.",
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "name": {
+          "description": "For example `NVIDIA L4`; `nvidia-smi`'s longer names start with it.",
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "usd_per_gpu_hour": {
+          "type": "number",
+          "format": "double"
+        },
+        "verified": {
+          "description": "False when the price could not be checked against its source.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "instance",
+        "gpus_per_instance",
+        "usd_per_gpu_hour",
+        "region",
+        "checked_on",
+        "source",
+        "verified"
+      ]
+    },
+    "KeptItem": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "LeftItem": {
+      "description": "A file close left where it was: one it did not write.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes"
+      ]
+    },
+    "MapRow": {
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cost_coverage": {
+          "description": "The share of calls whose cost is known; below 1 the cost is partial.",
+          "type": "number",
+          "format": "double"
+        },
+        "error_rate": {
+          "type": "number",
+          "format": "double"
+        },
+        "estimate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EstimatedRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extrapolated_cost_usd": {
+          "description": "For a partial cost: the calls without a price taken at the average of those with one. An\nextrapolation, not a known cost.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "latency_p50_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "latency_p95_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "mapped_only": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MappedOnlyRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelSeen"
+          }
+        },
+        "monthly_cost_usd": {
+          "description": "Per 30 days at the window's rate, the calls with a known price only.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "requests_per_day": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "label",
+        "calls",
+        "requests_per_day",
+        "cost_coverage",
+        "models",
+        "error_rate",
+        "flags"
+      ]
+    },
+    "MapSection": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MapRow"
+          }
+        },
+        "proposed": {
+          "description": "The processes the ranking proposes to measure, in its order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "processes",
+        "proposed",
+        "lines"
+      ]
+    },
+    "MappedOnlyRow": {
+      "description": "A process the map does not measure, so nothing was estimated for it.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OutOfScope"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "reasons",
+        "reason"
+      ]
+    },
+    "MeasuredWhen": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WhenItem"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "items",
+        "lines"
+      ]
+    },
+    "Method": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "lines"
+      ]
+    },
+    "ModelBill": {
+      "type": "object",
+      "properties": {
+        "bill_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "explained_share": {
+          "description": "Traced ÷ billed; `None` when the bill holds nothing for the model.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "gap_usd": {
+          "description": "Billed − traced.",
+          "type": "number",
+          "format": "double"
+        },
+        "model": {
+          "type": "string"
+        },
+        "traced_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "within_tolerance": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "bill_usd",
+        "traced_usd",
+        "gap_usd",
+        "within_tolerance"
+      ]
+    },
+    "ModelSeen": {
+      "description": "One model of a process, with its share of the process's calls.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "share"
+      ]
+    },
+    "MoneySection": {
+      "type": "object",
+      "properties": {
+        "defaults": {
+          "$ref": "#/$defs/DefaultsUsed"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PricedProcess"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "defaults",
+        "processes",
+        "lines"
+      ]
+    },
+    "NotMeasured": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quality_measured": {
+          "description": "Whether any verdict measured quality on the company's own cases.",
+          "type": "boolean"
+        },
+        "quality_sources": {
+          "description": "The sources the quality side of the estimates rests on.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "speed_source": {
+          "description": "The source the speed side of the estimates rests on.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "quality_measured",
+        "quality_sources",
+        "speed_source",
+        "lines"
+      ]
+    },
+    "OutOfScope": {
+      "description": "Why a process is mapped only.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "free_text_output",
+            "tool_call_output",
+            "output_not_recorded",
+            "several_calls_a_request",
+            "image_or_audio_input",
+            "too_few_cases",
+            "input_over_limit"
+          ]
+        },
+        {
+          "description": "A JSON or label output the thresholds file no longer counts as measurable.",
+          "type": "string",
+          "const": "output_kind_not_measured"
+        }
+      ]
+    },
+    "PricedProcess": {
+      "description": "One process the money model priced.",
+      "type": "object",
+      "properties": {
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assumption"
+          }
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The candidate it is priced with.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "description": "The same outcome the summary gives the process.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "premise": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "saving_usd_month": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "throughput_estimated": {
+          "description": "Whether that candidate's throughput is the defaults' estimate; `None` when none is priced.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "today_usd_month": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "label",
+        "basis",
+        "reason",
+        "checks",
+        "assumptions"
+      ]
+    },
+    "PrivacySetting": {
+      "description": "`audit.toml`'s `privacy`, as a read used it.",
+      "type": "string",
+      "enum": [
+        "strict",
+        "standard"
+      ]
+    },
+    "ProcessOutcome": {
+      "type": "object",
+      "properties": {
+        "basis": {
+          "description": "Measured when a verdict measured the process, else as the money model marks it; `None`\nwhen neither gives one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Basis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "outcome": {
+          "description": "`None` when nothing judged the process.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "saving_usd_month": {
+          "description": "The saving a month, when the money model priced the process.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "description": "The decision of the verdict measured on the company's own cases, if one was.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "label",
+        "reason"
+      ]
+    },
+    "ProviderCalls": {
+      "description": "The calls one provider served, by the traces.",
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "provider": {
+          "description": "`None` for calls whose provider the traces do not record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "calls",
+        "models"
+      ]
+    },
+    "Range": {
+      "description": "Low, expected and high, dollars a month.",
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "number",
+          "format": "double"
+        },
+        "high": {
+          "type": "number",
+          "format": "double"
+        },
+        "low": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "expected",
+        "high"
+      ]
+    },
+    "ReadSettings": {
+      "description": "Reads in a row of one source with the same settings, as `audit.toml` named them then.",
+      "type": "object",
+      "properties": {
+        "cleared": {
+          "description": "Calls whose stored content these reads cleared, under `none`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "content": {
+          "$ref": "#/$defs/ContentSetting"
+        },
+        "privacy": {
+          "$ref": "#/$defs/PrivacySetting"
+        },
+        "reads": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "privacy",
+        "content",
+        "reads",
+        "cleared"
+      ]
+    },
+    "RecordNotPrinted": {
+      "description": "A deletion record the report does not print, because it breaks its writer's rules.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/$defs/RecordOf"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "path",
+        "code"
+      ]
+    },
+    "RecordOf": {
+      "description": "Which deletion record is printed.",
+      "oneOf": [
+        {
+          "description": "`close`'s, `<dir>/deletion-record.json`.",
+          "type": "string",
+          "const": "close"
+        },
+        {
+          "description": "The measuring job's, `<dir>/measuring-job/deletion-record.json`.",
+          "type": "string",
+          "const": "measuring_job"
+        }
+      ]
+    },
+    "ReportOutcome": {
+      "description": "A process's outcome: measured (move, close call, keep, or measured but not priced yet) or the\nmap's estimate.",
+      "type": "string",
+      "enum": [
+        "move",
+        "close_call",
+        "keep",
+        "measured_not_priced",
+        "worth_measuring",
+        "unlikely_to_pay",
+        "measure_to_know",
+        "out_of_scope"
+      ]
+    },
+    "SetLeft": {
+      "description": "A file of the outbox, for the measuring job once the outbox review is done.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cases": {
+          "description": "For a cases file, its cases.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "Source": {
+      "description": "Where an assumption's value came from.",
+      "oneOf": [
+        {
+          "description": "The measuring job (the verdict's throughput).",
+          "type": "string",
+          "const": "measurement"
+        },
+        {
+          "description": "The company's traces.",
+          "type": "string",
+          "const": "traces"
+        },
+        {
+          "description": "The money defaults file; a throughput from it is an estimate.",
+          "type": "string",
+          "const": "defaults"
+        },
+        {
+          "description": "Set in the audit's inputs: a goal the company named, its own quote.",
+          "type": "string",
+          "const": "given"
+        }
+      ]
+    },
+    "SourceRead": {
+      "description": "One source the kit read.",
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "host": {
+          "description": "The host an API source was read from; `None` for files.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "As `audit.toml` names its kind: `langfuse`, `otel`, `bedrock`, …",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "read_with": {
+          "description": "The settings its reads used, by the store's record of each read, oldest first; reads in a\nrow with the same settings are one entry. Empty when the store records no read of it;\nabsent in a report read from 1.0.0.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ReadSettings"
+          }
+        },
+        "redacted": {
+          "description": "Items redacted from its calls before they were stored.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "with_content": {
+          "description": "Of them, the calls stored with any prompt or answer content.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "calls",
+        "with_content",
+        "redacted"
+      ]
+    },
+    "Summary": {
+      "type": "object",
+      "properties": {
+        "bill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BillCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "monthly_cost_extrapolated_usd": {
+          "description": "For a partial cost: each process's calls without a price taken at the average of its\ncalls with one. An extrapolation, not a known cost.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "monthly_cost_partial": {
+          "description": "Some calls have no known price, so the cost is partial.",
+          "type": "boolean"
+        },
+        "monthly_cost_usd": {
+          "description": "The cost a month of the calls with a known price.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProcessOutcome"
+          }
+        },
+        "processes_found": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "processes_found",
+        "monthly_cost_partial",
+        "processes",
+        "lines"
+      ]
+    },
+    "TaskShape": {
+      "description": "A measurable process's task, from its output and token lengths.",
+      "type": "string",
+      "enum": [
+        "label",
+        "short_json",
+        "long_json",
+        "normalisation"
+      ]
+    },
+    "UsdRange": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "type": "number",
+          "format": "double"
+        },
+        "low": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "high"
+      ]
+    },
+    "WhenItem": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "description": "The candidate gate 4's gap names in `would_change`, for a verdict gate 4 decided.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "figure": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "would_change": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "figure",
+        "when",
+        "would_change"
+      ]
+    },
+    "Window": {
+      "description": "The audit's window.",
+      "type": "object",
+      "properties": {
+        "covered_days": {
+          "description": "The days the traces cover inside the window.",
+          "type": "number",
+          "format": "double"
+        },
+        "days": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "end": {
+          "description": "RFC 3339.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "end",
+        "days",
+        "covered_days"
+      ]
+    }
+  }
+}

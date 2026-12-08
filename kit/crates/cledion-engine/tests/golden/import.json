@@ -1,0 +1,23 @@
+{
+  "source": {
+    "id": "<source id>",
+    "kind": "otel",
+    "name": "Synthetic export",
+    "base_url": null,
+    "keychain_ref": null,
+    "consent_at": "<store time>",
+    "status": "ok",
+    "error_code": null,
+    "pulled_until": "2026-11-30T00:45:03Z",
+    "trace_count": 820,
+    "created_at": "<store time>",
+    "updated_at": "<store time>"
+  },
+  "files": 1,
+  "skipped_files": 0,
+  "bad_lines": 0,
+  "calls": 820,
+  "inserted": 820,
+  "cache_exceeds_input": 0,
+  "cleared": 0
+}

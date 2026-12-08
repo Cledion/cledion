@@ -1,0 +1,28 @@
+[package]
+name = "cledion-scan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Reads a repository's Python, JavaScript and TypeScript, finds every AI call, and decides by rules which process can move"
+
+[dependencies]
+cledion-audit = { path = "../cledion-audit" }
+cledion-engine = { path = "../cledion-engine" }
+cledion-llm = { path = "../cledion-llm" }
+cledion-redact = { path = "../cledion-redact" }
+cledion-traces = { path = "../cledion-traces" }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tree-sitter = "0.27.2"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-python = "0.25.0"
+tree-sitter-typescript = "0.23.2"
+
+[dev-dependencies]
+async-trait = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true }

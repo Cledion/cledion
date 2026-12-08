@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI process audit · Golden audit</title><style>
+:root{--paper:#f5f3f2;--card:#fff;--ink:#172033;--sub:#5b6472;--quiet:#6f7785;--line:#e4e1dd}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,'Helvetica Neue',Arial,sans-serif}
+main{max-width:1040px;margin:32px auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:48px 56px}
+h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}h2{font-size:18px;font-weight:600;margin:40px 0 12px}
+h3{font-size:14px;font-weight:600;margin:20px 0 8px}.meta{color:var(--quiet);font-size:13px;margin:0 0 24px}
+p{margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 16px}
+th{text-align:left;font-weight:500;color:var(--sub);border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin-top:40px;color:var(--quiet);font-size:12px}
+@media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}}
+
+:root{--violet:#6b3fe4;--green:#2f8f5b;--gold:#b8891f;--rust:#b4443c}
+.lead{font:400 20px/1.4 Newsreader,Georgia,serif;margin:0 0 24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px}
+.stat{background:var(--paper);border-radius:12px;padding:14px 16px}.stat b{display:block;font:400 28px/1.1 Newsreader,Georgia,serif}.stat span{color:var(--sub);font-size:12px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}.q{color:var(--quiet)}
+.v{font-weight:600}.v-now{color:var(--green)}.v-close{color:var(--gold)}.v-not_yet{color:var(--sub)}
+.proc{border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin:0 0 16px;break-inside:avoid}
+.proc header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.proc h3{font-size:15px;margin:0}
+dl{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;margin:0;font-size:13px}dt{color:var(--sub)}dd{margin:0}
+.check{color:var(--rust)}.method p{color:var(--sub);font-size:13px;margin:0 0 10px}
+</style></head><body><main>
+<h1>AI process audit</h1>
+<p class="meta">Golden audit · 1 Dec 2026 · 820 model calls from Synthetic export</p>
+<p class="lead">2 AI processes cost $1.54 a month at the rate of the last 28 days. 1 has a verdict: 0 now, 1 close, 0 not yet.</p>
+<div class="stats"><div class="stat"><b>2</b><span>AI processes</span></div><div class="stat"><b>$1.54</b><span>a month today</span></div><div class="stat"><b>0 · 1 · 0</b><span>now · close · not yet</span></div><div class="stat"><b>$0.00</b><span>a month saved by moving now</span></div></div>
+<h2>Processes</h2>
+<table><thead><tr><th>Process</th><th class="n">Calls a day</th><th>Model</th><th class="n">A month</th><th>Verdict</th><th class="n">Saving a month</th></tr></thead><tbody>
+<tr><td>invoice-extract</td><td class="n">24.9</td><td class="mono">claude-sonnet-5-5</td><td class="n">$1.52</td><td><span class="v v-close">Close</span></td><td class="n">-$67</td></tr>
+<tr><td>ticket-triage</td><td class="n">4.3</td><td class="mono">gpt-5.4-mini</td><td class="n">$0.02</td><td><span class="q">Not scored</span></td><td class="n">–</td></tr>
+</tbody></table>
+<h2>Verdicts</h2>
+<section class="proc"><header><h3>invoice-extract</h3><span class="v v-close">Close</span></header><dl>
+<dt>Verdict</dt><dd>Close. An open model can take it over after post-training.</dd>
+<dt>Current model</dt><dd>frontier-model-a: 100% field accuracy (98% to 100%)</dd>
+<dt>Open model</dt><dd>open-model-4b, untuned: 97% (94% to 99%)</dd>
+<dt>Difference</dt><dd>-3.0 points (-7.2 to 0.0); the margin is 3.0 points</dd>
+<dt>Worst slice</dt><dd>lang: de, 11 cases: -3.0 points (-10.0 to 0.0)</dd>
+<dt>Decided by</dt><dd>gate 4, untuned open models against the margin: outside margin (gates 1 passed, 2 passed, 3 passed, 5 not run)</dd>
+<dt>Testing</dt><dd>in the order open-model-4b, open-model-2b; stopped at open-model-4b, so 1 after it were not tested against the gates</dd>
+<dt>Audit</dt><dd>2 of the cases where the models agreed were checked (rate 0.1); both were wrong together on 0</dd>
+<dt>Absolute accuracy</dt><dd>current model 100% (100% to 100%)</dd>
+<dt>Expected answers</dt><dd>17 by rule, 5 by person</dd>
+<dt>Two people</dt><dd>agreed on 2 of 2 cases</dd>
+<dt>Cost today</dt><dd>$1.52 a month at 24.9 calls a day (under $0.01 a call)</dd>
+<dt>Self-hosted</dt><dd>$69 a month on 1 × L4 (eu-central), shared by 9 processes</dd>
+<dt>Saving</dt><dd>none: self-hosting costs $67 a month more</dd>
+<dt>Break-even</dt><dd>1,130 calls a day</dd>
+<dt>Payback</dt><dd>$900 one-time, not earned back</dd>
+<dt>Scored</dt><dd>3 Dec 2026 on test set version 1 (22 cases, sha256 b78df5c610a6); run verdict-run-0001; file sha256 2867b27a1081</dd>
+<dt>Note</dt><dd>Invented rows; every number the rows give is computed from them with the score kit.</dd>
+</dl></section>
+<h2>How to read this</h2>
+<div class="method"><p>Each process is the set of model calls that share a prompt, a trace name or a system-prompt template. Volume and cost come from the traces of the period; where a call recorded no cost it is priced at the model&#39;s list price.</p><p>A test set holds the newest weeks of a process&#39;s real cases, at least 300, frozen with a sha256. Cases sharing a user, session or document stay together, near-duplicates are removed, and nothing in the set is used for training.</p><p>The platform scores the current model and open models on every case with the same strict scorer, and compares them with a paired bootstrap. Now: the open model&#39;s lower bound stays above minus the margin on the whole set and on the worst slice, and it costs less. Close: the gap is outside the margin but post-training should close it. Not yet: neither. The margin is set before the run from the cost of an error.</p><p>Cost today = calls a day x 30 x cost per call. Self-hosted = GPUs x hourly price x 730, doubled with a standby copy, shared between the processes on the GPU, plus operations. Saving = cost today - self-hosted. Break-even = self-hosted / (30 x cost per call). Payback = one-time cost / saving.</p></div>
+<footer>Made with Cledion on 1 Dec 2026 from traces read on this computer. It holds counts, costs and scores only: no case, prompt or person.</footer>
+</main></body></html>

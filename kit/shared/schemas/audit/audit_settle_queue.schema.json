@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SettleQueue",
+  "description": "The blind queue for one person: no system, no reason a case is in it.",
+  "type": "object",
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/QueueCase"
+      }
+    },
+    "kind": {
+      "type": "string"
+    },
+    "labelling_id": {
+      "type": "string"
+    },
+    "pass": {
+      "$ref": "#/$defs/PassArg"
+    },
+    "process_key": {
+      "type": "string"
+    },
+    "role": {
+      "description": "The person's role (a job title, never a name): filled in by them.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "labelling_id",
+    "process_key",
+    "pass",
+    "cases"
+  ],
+  "$defs": {
+    "PassArg": {
+      "type": "string",
+      "enum": [
+        "first",
+        "second"
+      ]
+    },
+    "QueueCase": {
+      "description": "One case of a settle queue: the person sets `choice` or `own_answer`, never both.",
+      "type": "object",
+      "properties": {
+        "case_id": {
+          "type": "string"
+        },
+        "choice": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "input": true,
+        "options": {
+          "type": "array",
+          "items": true
+        },
+        "own_answer": true
+      },
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "input",
+        "options"
+      ]
+    }
+  }
+}

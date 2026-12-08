@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.1.0",
+  "kind": "cledion.labels_manifest",
+  "format": "cledion.label.v1",
+  "process_key": "prompt:invoice-extract",
+  "test_set": {
+    "version": 1,
+    "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814",
+    "cases": 22,
+    "manifest_sha256": "91cc96aac4df7c60fb8c5b8fbf5404258f4fe9c16482be32f15c8a718ce10226"
+  },
+  "created_at": "2026-12-02T16:00:00Z",
+  "two_person_check": {
+    "first_role": "accounts payable",
+    "second_role": "controlling",
+    "cases": [
+      {
+        "case_id": "case-0003",
+        "first": {
+          "vendor": "Sample Trading B",
+          "total": "1040.00 EUR",
+          "due_date": "2026-12-10",
+          "kind": "invoice",
+          "lines": [
+            {
+              "position": 1,
+              "description": "Consulting",
+              "amount": 800.0
+            },
+            {
+              "position": 2,
+              "description": "Travel",
+              "amount": 240.0
+            }
+          ]
+        },
+        "second": {
+          "vendor": "Sample Trading B",
+          "total": "1040.00 EUR",
+          "due_date": "2026-12-10",
+          "kind": "invoice",
+          "lines": [
+            {
+              "position": 1,
+              "description": "Consulting",
+              "amount": 800.0
+            },
+            {
+              "position": 2,
+              "description": "Travel",
+              "amount": 240.0
+            }
+          ]
+        }
+      },
+      {
+        "case_id": "case-0005",
+        "first": {
+          "vendor": "Demo Services C",
+          "total": "310.20 EUR",
+          "due_date": "2026-12-15",
+          "kind": "invoice",
+          "lines": [
+            {
+              "position": 1,
+              "description": "Reinigung",
+              "amount": 250.2
+            },
+            {
+              "position": 2,
+              "description": "Material",
+              "amount": 60.0
+            }
+          ]
+        },
+        "second": {
+          "vendor": "Demo Services C",
+          "total": "310.20 EUR",
+          "due_date": "2026-12-15",
+          "kind": "invoice",
+          "lines": [
+            {
+              "position": 1,
+              "description": "Reinigung",
+              "amount": 250.2
+            },
+            {
+              "position": 2,
+              "description": "Material",
+              "amount": 60.0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "name": "labels.jsonl",
+      "sha256": "91c864a778f5184c0b6824b5fa4d3ff1b2825b2c30b5fa63d127ed7ac6707fd6",
+      "lines": 22,
+      "bytes": 5617
+    }
+  ],
+  "shown_blind": true
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.audit_deletion_record",
+  "audit": "Fixture audit",
+  "key_source": "file",
+  "started_at": "2026-12-05T12:00:00Z",
+  "finished_at": "2026-12-05T12:00:01Z",
+  "deleted": [
+    {
+      "path": "store.db",
+      "bytes": 413696,
+      "method": "overwritten_then_removed",
+      "verified": true
+    }
+  ],
+  "planned": [],
+  "kept": [
+    {
+      "path": "cards/doc-type-classify-1a2b3c4d5e6f708192a3b4c5d6e7f809.json",
+      "bytes": 1024,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "left_in_place": [
+    {
+      "path": "notes.txt",
+      "bytes": 12
+    }
+  ],
+  "all_verified": true
+}

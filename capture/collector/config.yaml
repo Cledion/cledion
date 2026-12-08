@@ -1,0 +1,313 @@
+# The capture recipe's OpenTelemetry Collector: OTLP in, secrets out, OTLP JSON lines on disk.
+#
+# Distribution: the official contrib build, otel/opentelemetry-collector-contrib 0.166.0, image
+# index sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f (the file
+# exporter and the redaction processor are in contrib only). Every setting a run depends on is
+# written out, defaults included.
+#
+# The redaction runs before anything is written. Header attributes that carry credentials are
+# deleted, and the span status message is cleared (the kit reads only the status code). A field
+# named as a credential (password, api_key, access_token, ...) loses its whole value, whatever its
+# type, as the kit's redaction does with a JSON key of that name. Then one
+# redaction processor per kind of secret masks what its patterns match with the kit's placeholder
+# for that kind ([PRIVATE_KEY], [TOKEN], [CONNECTION], [PASSWORD], [API_KEY], [IBAN], [CARD]): in
+# resource, scope, span, span event, log and log body values, and, with redact_all_types, in
+# arrays and maps, which come out as a JSON string when they held a match.
+# Patterns are RE2: no look-around, so a card is any 13 to 19 digits in a row (no Luhn check) and
+# an IBAN any upper-case country code and check digits followed by its letters and digits, compact
+# or in groups of four; both mask a few look-alikes. A pattern stops at an unescaped quote, so a
+# JSON string it masks inside (gen_ai.input.messages) stays valid JSON. The kit's reader redacts
+# again, with checksums, when it reads the file.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+
+  # Each group names its context: a group without one runs in the most specific context its paths
+  # name (spanevent), once per event, so a span with no events would keep its headers.
+  # The redaction processor does not read span names, so the name is masked as an attribute and
+  # put back by transform/after-redaction.
+  # A field named pass loses only a string: its boolean or number is a grader's verdict or score
+  # ({"pass": true}). The redaction processor masks a named field whatever its type, so pass is
+  # masked here, where the type can be tested: on every attribute map and at the top of a log
+  # body. OTTL has no loop over nested maps, so a pass deeper in a log body is not masked by key.
+  transform/before-redaction:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - 'delete_matching_keys(resource.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(resource.attributes["pass"], "[PASSWORD]") where IsString(resource.attributes["pass"])'
+      - context: scope
+        statements:
+          - 'delete_matching_keys(scope.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(scope.attributes["pass"], "[PASSWORD]") where IsString(scope.attributes["pass"])'
+      - context: span
+        statements:
+          - 'delete_matching_keys(span.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(span.attributes["pass"], "[PASSWORD]") where IsString(span.attributes["pass"])'
+          - 'set(span.status.message, "")'
+          - 'set(span.attributes["capture.span_name"], span.name)'
+      - context: spanevent
+        statements:
+          - 'delete_matching_keys(spanevent.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(spanevent.attributes["pass"], "[PASSWORD]") where IsString(spanevent.attributes["pass"])'
+    log_statements:
+      - context: resource
+        statements:
+          - 'delete_matching_keys(resource.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(resource.attributes["pass"], "[PASSWORD]") where IsString(resource.attributes["pass"])'
+      - context: scope
+        statements:
+          - 'delete_matching_keys(scope.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(scope.attributes["pass"], "[PASSWORD]") where IsString(scope.attributes["pass"])'
+      - context: log
+        statements:
+          - 'delete_matching_keys(log.attributes, "(?i)^(http\\.(request|response)\\.header\\.)?(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie|x-goog-api-key|ocp-apim-subscription-key|x-amz-security-token)$")'
+          - 'set(log.attributes["pass"], "[PASSWORD]") where IsString(log.attributes["pass"])'
+          - 'set(log.body["pass"], "[PASSWORD]") where IsMap(log.body) and IsString(log.body["pass"])'
+
+  # A field whose name ends in a credential's name, as the kit's list has them (so db_password and
+  # x-api-key count): its whole value is masked, whatever its type, in attributes and at every
+  # level of a log body. One processor per placeholder; they run before the value patterns.
+  redaction/password-field:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[PASSWORD]"
+    blocked_key_patterns:
+      - '(?i)(?:password|passwd|passphrase|pwd)$'
+
+  redaction/api-key-field:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[API_KEY]"
+    blocked_key_patterns:
+      - '(?i)(?:(?:api|application)[_-]?key|client[_-]?secret|secret[_-]?key|private[_-]?key)$'
+
+  redaction/token-field:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[TOKEN]"
+    blocked_key_patterns:
+      - '(?i)(?:(?:access|refresh|auth|id|session)[_-]?token|authorization)$'
+
+  redaction/private-key:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[PRIVATE_KEY]"
+    blocked_values:
+      - '-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[^"\\]|\\.)*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)'
+      # A key cut off inside a JSON string: masked up to the string's closing quote.
+      - '-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[^"\\]|\\.)*'
+
+  redaction/token:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[TOKEN]"
+    blocked_values:
+      - '\beyJ[\w-]{5,}\.eyJ[\w-]{5,}\.[\w-]{10,}'
+      - '\bya29\.[0-9A-Za-z_-]{20,}'
+      - 'https://hooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}'
+      # A token holds a digit or is long: "bearer" and "basic" before a word stay.
+      - '(?i)\bbearer\s+(?:[A-Za-z._~+/-]*[0-9][A-Za-z0-9._~+/-]*|[A-Za-z._~+/-]{16,})=*'
+      - '(?i)\bauthorization(?:\\?")?\s*:\s*(?:\\")?basic\s+[A-Za-z0-9+/]+=*'
+      - '(?i)\bbasic\s+(?:[A-Za-z]*[0-9][A-Za-z0-9+/]*={0,2}|[A-Za-z0-9+/]{8,}={1,2})'
+
+  redaction/connection:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[CONNECTION]"
+    blocked_values:
+      - '(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|oracle|jdbc:[a-z]+|ftp|sftp|smtp|ldaps?)://[^\s:/@''"<>\\]+:[^\s@''"<>\\]+@[^\s''"<>\\]+'
+      - '(?i)(?:\b(?:Server|Data Source|Host|AccountName)\s*=[^;\n"\\]*;[^\n"\\]*?)?\b(?:Password|Pwd|AccountKey|SharedAccessKey)\s*=\s*[^;\s''"\\]+;?'
+
+  # A quoted key keeps its place in JSON: the whole pair becomes the masking string, which writes
+  # the key back (as "password") so the object stays valid. One processor per level of escaping.
+  redaction/password-json:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '"password":"[PASSWORD]"'
+    blocked_values:
+      - '(?i)"(?:password|passwd|passphrase|pass)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|-?[0-9][0-9.eE+-]*)'
+
+  redaction/password-json-escaped:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '\"password\":\"[PASSWORD]\"'
+    blocked_values:
+      - '(?i)\\"(?:password|passwd|passphrase|pass)\\"\s*:\s*(?:\\"(?:[^"\\]|\\[^"\\]|\\\\(?:[^"\\]|\\.))*\\"|-?[0-9][0-9.eE+-]*)'
+
+  # An unquoted key. A quoted value never starts at a JSON string's own closing quote: such a
+  # quote is followed by , : } or ].
+  redaction/password:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[PASSWORD]"
+    blocked_values:
+      - '(?i)\b(?:password|passwd|passphrase|pass)''?\s*:\s*(?:\\"(?:[^"\\]|\\[^"\\]|\\\\(?:[^"\\]|\\.))+\\"|"[^"\\\n,:{}\[\]]+"|''[^''"\\\n]+''|[^\s\[''"\\][^\s''"\\]*)'
+
+  redaction/api-key-json:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '"api_key":"[API_KEY]"'
+    blocked_values:
+      - '(?i)"(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|client[_-]?secret|(?:access|auth|refresh)[_-]?token)"\s*:\s*"(?:[^"\\]|\\.)*"'
+
+  redaction/api-key-json-escaped:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '\"api_key\":\"[API_KEY]\"'
+    blocked_values:
+      - '(?i)\\"(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|client[_-]?secret|(?:access|auth|refresh)[_-]?token)\\"\s*:\s*\\"(?:[^"\\]|\\[^"\\]|\\\\(?:[^"\\]|\\.))*\\"'
+
+  redaction/api-key:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[API_KEY]"
+    blocked_values:
+      - '\b(?:AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z0-9]{16}\b'
+      - '\bAIza[0-9A-Za-z_-]{35}'
+      - '\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{60,255})\b'
+      - '\bxox[abposr]-[A-Za-z0-9-]{10,}'
+      - '\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}'
+      - '(?i)\b(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|client[_-]?secret|(?:access|auth|refresh)[_-]?token)''?\s*[:=]\s*(?:\\"(?:[^"\\]|\\[^"\\]|\\\\(?:[^"\\]|\\.))+\\"|"[^"\\\n,:{}\[\]]+"|''[^''"\\\n]+''|[^\s\[''"\\&][^\s''"\\&,;]*)'
+      - '(?i)[?&](?:key|sig|signature|token|x-amz-signature|x-amz-security-token)=[^&\s"''\\#<>]+'
+
+  redaction/iban:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[IBAN]"
+    blocked_values:
+      - '\b[A-Z]{2}[0-9]{2}(?:[A-Z0-9]{11,30}|(?:[ \x{00a0}\x{202f}][A-Z0-9]{4}){2,7}(?:[ \x{00a0}\x{202f}][A-Z0-9]{1,4})?)\b'
+
+  # A card written as a JSON number inside a JSON string ({"pan":4111...}) would become an unquoted
+  # [CARD], which is not JSON: these two passes mask it from the key's closing quote, and write
+  # the quote and the colon back with the placeholder as a JSON string. The escaped form runs
+  # first, so the plain pattern never starts at an escaped quote. A card number as a bare element
+  # of a JSON array inside a string is still masked unquoted: a comma or a bracket before it
+  # cannot be told from text.
+  redaction/card-json-escaped:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '\":\"[CARD]\"'
+    blocked_values:
+      - '\\"\s*:\s*-?(?:[2-9][0-9]{12,18}|1[0-9]{14})(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\b'
+
+  redaction/card-json:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: '":"[CARD]"'
+    blocked_values:
+      - '"\s*:\s*-?(?:[2-9][0-9]{12,18}|1[0-9]{14})(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\b'
+
+  # Two passes, so that a number is never masked: strings (a value made only of digits included),
+  # then arrays and maps, whose JSON form is never a bare number. A 13-digit run starting with 1
+  # is a millisecond time, not a card; the only cards starting with 1 have 15 digits.
+  redaction/card:
+    allow_all_keys: true
+    redact_all_types: false
+    summary: silent
+    masking_string: "[CARD]"
+    blocked_values: &card
+      - '\b(?:[2-9](?:[ .\x{00a0}\x{202f}-]?[0-9]){12,18}|1(?:[ .\x{00a0}\x{202f}-]?[0-9]){14})\b'
+
+  redaction/card-in-arrays-and-maps:
+    allow_all_keys: true
+    redact_all_types: true
+    summary: silent
+    masking_string: "[CARD]"
+    allowed_values:
+      - '^-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$'
+    blocked_values: *card
+
+  transform/after-redaction:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - 'set(span.name, span.attributes["capture.span_name"]) where span.attributes["capture.span_name"] != nil'
+          - 'delete_key(span.attributes, "capture.span_name")'
+
+exporters:
+  file/traces:
+    path: /data/traces.jsonl
+    format: json
+    create_directory: false
+    rotation:
+      max_megabytes: 100
+      max_backups: 100
+      localtime: false
+  file/logs:
+    path: /data/logs.jsonl
+    format: json
+    create_directory: false
+    rotation:
+      max_megabytes: 100
+      max_backups: 100
+      localtime: false
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: &redaction
+        - memory_limiter
+        - transform/before-redaction
+        - redaction/password-field
+        - redaction/api-key-field
+        - redaction/token-field
+        - redaction/private-key
+        - redaction/token
+        - redaction/connection
+        - redaction/password-json
+        - redaction/password-json-escaped
+        - redaction/password
+        - redaction/api-key-json
+        - redaction/api-key-json-escaped
+        - redaction/api-key
+        - redaction/iban
+        - redaction/card-json-escaped
+        - redaction/card-json
+        - redaction/card
+        - redaction/card-in-arrays-and-maps
+        - transform/after-redaction
+      exporters: [file/traces]
+    logs:
+      receivers: [otlp]
+      processors: *redaction
+      exporters: [file/logs]

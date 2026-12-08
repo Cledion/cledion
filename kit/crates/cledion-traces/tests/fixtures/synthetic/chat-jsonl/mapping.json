@@ -1,0 +1,17 @@
+{
+  "id": "the call's own id (the known answers' key)",
+  "trace_id": "the request the call belongs to (an agent's calls share it; so do a retry and its failed call)",
+  "started_at": "when the call started, RFC 3339 in UTC",
+  "ended_at": "when it ended",
+  "process": "the managed prompt's name: the process key",
+  "prompt_version": "the prompt's version",
+  "model": "the live model, as its vendor names it",
+  "provider": "its vendor",
+  "user_id": "a pseudonymous user (u-0001), never a person's name",
+  "session_id": "the user's session",
+  "status": "ok or error",
+  "error": "the error's code, when it failed",
+  "messages": "chat JSONL: system, input and, last, the assistant's answer when logged",
+  "tools": "the tools the model could call, in OpenAI's shape",
+  "usage": "chat JSONL: input_tokens and output_tokens"
+}

@@ -1,0 +1,186 @@
+//! Where the tracer's one line goes: the file the scan believes starts the app.
+
+use std::path::Path;
+
+use crate::model::TracerEntry;
+use crate::walk::read_text;
+
+pub const PYTHON_LINE: &str = "import cledion_trace; cledion_trace.start()";
+pub const NODE_LINE: &str = "follows with the Node tracer";
+const MAX_CANDIDATES: usize = 3;
+
+/// What the analysis saw in one Python file, for the choice.
+pub struct PythonFile<'a> {
+    pub rel: &'a str,
+    pub main_guard: bool,
+    pub web_app: bool,
+}
+
+/// Python: a file with `if __name__ == "__main__"`, then `main.py`, `app.py`, `manage.py`,
+/// `wsgi.py`, `asgi.py`, then a FastAPI or Flask app. The first kind that has files decides; one
+/// file is sure, more are candidates (the shallowest first).
+pub fn python(files: &[PythonFile<'_>]) -> Option<TracerEntry> {
+    if files.is_empty() {
+        return None;
+    }
+    let named = |n: &'static str| move |f: &&PythonFile<'_>| f.rel.rsplit('/').next() == Some(n);
+    let kinds: Vec<Vec<&str>> = vec![
+        files
+            .iter()
+            .filter(|f| f.main_guard)
+            .map(|f| f.rel)
+            .collect(),
+        files
+            .iter()
+            .filter(named("main.py"))
+            .map(|f| f.rel)
+            .collect(),
+        files
+            .iter()
+            .filter(named("app.py"))
+            .map(|f| f.rel)
+            .collect(),
+        files
+            .iter()
+            .filter(named("manage.py"))
+            .map(|f| f.rel)
+            .collect(),
+        files
+            .iter()
+            .filter(named("wsgi.py"))
+            .map(|f| f.rel)
+            .collect(),
+        files
+            .iter()
+            .filter(named("asgi.py"))
+            .map(|f| f.rel)
+            .collect(),
+        files.iter().filter(|f| f.web_app).map(|f| f.rel).collect(),
+    ];
+    let found = kinds
+        .into_iter()
+        .find(|k| !k.is_empty())
+        .unwrap_or_default();
+    Some(entry(found, PYTHON_LINE))
+}
+
+/// Node: each `package.json`'s `main`, or the file its `start` script runs.
+pub fn node(root: &Path, package_jsons: &[String], has_js: bool) -> Option<TracerEntry> {
+    if package_jsons.is_empty() && !has_js {
+        return None;
+    }
+    let mut found: Vec<String> = Vec::new();
+    for rel in package_jsons {
+        let Ok(text) = read_text(&root.join(rel)) else {
+            continue;
+        };
+        let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        let dir = rel.rsplit_once('/').map_or("", |(d, _)| d);
+        let main = json
+            .get("main")
+            .and_then(|m| m.as_str())
+            .map(str::to_string);
+        let start = json
+            .get("scripts")
+            .and_then(|s| s.get("start"))
+            .and_then(|s| s.as_str())
+            .and_then(|s| {
+                s.split_whitespace()
+                    .find(|t| {
+                        [".js", ".mjs", ".cjs", ".ts", ".mts", ".jsx", ".tsx"]
+                            .iter()
+                            .any(|e| t.ends_with(e))
+                    })
+                    .map(str::to_string)
+            });
+        if let Some(file) = main.or(start) {
+            let file = file.trim_start_matches("./");
+            let joined = if dir.is_empty() {
+                file.to_string()
+            } else {
+                format!("{dir}/{file}")
+            };
+            if !found.contains(&joined) {
+                found.push(joined);
+            }
+        }
+    }
+    let refs: Vec<&str> = found.iter().map(String::as_str).collect();
+    Some(entry(refs, NODE_LINE))
+}
+
+fn entry(mut found: Vec<&str>, line: &str) -> TracerEntry {
+    found.sort_by_key(|p| (p.matches('/').count(), p.to_string()));
+    found.dedup();
+    match found.as_slice() {
+        [one] => TracerEntry {
+            file: Some(one.to_string()),
+            candidates: Vec::new(),
+            line: line.to_string(),
+        },
+        _ => TracerEntry {
+            file: None,
+            candidates: found
+                .iter()
+                .take(MAX_CANDIDATES)
+                .map(|s| s.to_string())
+                .collect(),
+            line: line.to_string(),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_main_guard_wins_over_a_file_name() {
+        let files = [
+            PythonFile {
+                rel: "app.py",
+                main_guard: false,
+                web_app: true,
+            },
+            PythonFile {
+                rel: "tools/run.py",
+                main_guard: true,
+                web_app: false,
+            },
+        ];
+        let e = python(&files).unwrap();
+        assert_eq!(e.file.as_deref(), Some("tools/run.py"));
+        assert_eq!(e.line, PYTHON_LINE);
+    }
+
+    #[test]
+    fn several_of_a_kind_are_candidates_shallowest_first() {
+        let files: Vec<PythonFile<'_>> = ["a/b/c.py", "x.py", "a/y.py", "z.py"]
+            .iter()
+            .map(|r| PythonFile {
+                rel: r,
+                main_guard: true,
+                web_app: false,
+            })
+            .collect();
+        let e = python(&files).unwrap();
+        assert_eq!(e.file, None);
+        assert_eq!(e.candidates, ["x.py", "z.py", "a/y.py"]);
+    }
+
+    #[test]
+    fn node_reads_main_then_the_start_script() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("web")).unwrap();
+        std::fs::write(
+            dir.path().join("web/package.json"),
+            r#"{"scripts": {"start": "node --enable-x server/index.js"}}"#,
+        )
+        .unwrap();
+        let e = node(dir.path(), &["web/package.json".to_string()], true).unwrap();
+        assert_eq!(e.file.as_deref(), Some("web/server/index.js"));
+        assert_eq!(e.line, NODE_LINE);
+    }
+}

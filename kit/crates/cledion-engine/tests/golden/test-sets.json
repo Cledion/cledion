@@ -1,0 +1,48 @@
+[
+  {
+    "id": "<test set id>",
+    "version": 2,
+    "cutoff_at": "2026-11-17T00:00:00Z",
+    "newest_at": "2026-11-30T00:45:03Z",
+    "window_weeks": 2,
+    "case_count": 333,
+    "cases_sha256": "<cases sha256>",
+    "canary": "<canary>",
+    "counts": {
+      "traces": 700,
+      "unusable": 19,
+      "in_window": 333,
+      "near_duplicates": 0,
+      "cases": 333,
+      "groups": 171,
+      "older": 348,
+      "held_back": 0,
+      "free_for_training": 348
+    },
+    "export_path": "<tmp>/out/invoice-extract-test-set-v2",
+    "created_at": "<store time>"
+  },
+  {
+    "id": "ts-0001",
+    "version": 1,
+    "cutoff_at": "2026-11-17T00:00:00Z",
+    "newest_at": "2026-11-29T16:20:00Z",
+    "window_weeks": 2,
+    "case_count": 22,
+    "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814",
+    "canary": "CLEDION-CANARY-invented-0001",
+    "counts": {
+      "traces": 26,
+      "unusable": 1,
+      "in_window": 23,
+      "near_duplicates": 1,
+      "cases": 22,
+      "groups": 12,
+      "older": 2,
+      "held_back": 1,
+      "free_for_training": 1
+    },
+    "export_path": "<tmp>/out/invoice-extract-test-set-v1",
+    "created_at": "2026-11-30T12:00:00Z"
+  }
+]

@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditConfig",
+  "type": "object",
+  "properties": {
+    "content": {
+      "description": "Absent in a 1.0 file, which reads as `redacted`.",
+      "$ref": "#/$defs/Content",
+      "default": "redacted"
+    },
+    "name": {
+      "type": "string"
+    },
+    "privacy": {
+      "$ref": "#/$defs/Privacy"
+    },
+    "region": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SourceEntry"
+      }
+    },
+    "window_days": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "window_end": {
+      "description": "The window's end (RFC 3339) when it is not the clock: an audit of a past period.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "window_days",
+    "privacy",
+    "region"
+  ],
+  "$defs": {
+    "Content": {
+      "description": "Whether the store keeps the calls' prompt and answer content, as the company chooses.",
+      "oneOf": [
+        {
+          "description": "No prompt or answer content: counts, models, costs, times, status and input fingerprints.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "Redacted prompt and answer content is stored, encrypted, at the privacy level.",
+          "type": "string",
+          "const": "redacted"
+        }
+      ]
+    },
+    "Privacy": {
+      "oneOf": [
+        {
+          "description": "Secrets, email addresses and phone numbers are redacted before anything is stored.",
+          "type": "string",
+          "const": "strict"
+        },
+        {
+          "description": "Secrets are redacted; email addresses and phone numbers stay, encrypted, in the store.",
+          "type": "string",
+          "const": "standard"
+        }
+      ]
+    },
+    "SourceEntry": {
+      "description": "One `[[source]]` as written; keys are named by their environment variables, never given.",
+      "type": "object",
+      "properties": {
+        "api_key_env": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "app_key_env": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "consent": {
+          "description": "The company's confirmation that the kit may read this source (the text `init` writes).",
+          "type": "boolean",
+          "default": false
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "public_key_env": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "secret_key_env": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tenant_id_env": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ]
+    }
+  }
+}

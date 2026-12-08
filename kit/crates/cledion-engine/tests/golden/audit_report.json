@@ -1,0 +1,2173 @@
+{
+  "kind": "cledion.audit_report",
+  "schema_version": "1.1.0",
+  "audit": "Synthetic audit",
+  "generated_at": "2026-12-06T12:00:00Z",
+  "window": {
+    "end": "2026-11-30T00:00:00Z",
+    "days": 30,
+    "covered_days": 30.0
+  },
+  "summary": {
+    "title": "1. Summary",
+    "processes_found": 5,
+    "monthly_cost_usd": 9750.0,
+    "monthly_cost_partial": false,
+    "monthly_cost_extrapolated_usd": null,
+    "bill": {
+      "source": "anthropic_cost_report",
+      "window_start": "2026-10-31T00:00:00Z",
+      "window_end": "2026-11-30T00:00:00Z",
+      "tolerance": 0.1,
+      "models": [
+        {
+          "model": "claude-haiku-5",
+          "bill_usd": 160.0,
+          "traced_usd": 150.0,
+          "explained_share": 0.9375,
+          "gap_usd": 10.0,
+          "within_tolerance": true
+        },
+        {
+          "model": "claude-opus-5",
+          "bill_usd": 5100.0,
+          "traced_usd": 4800.0,
+          "explained_share": 0.9411764705882353,
+          "gap_usd": 300.0,
+          "within_tolerance": true
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "bill_usd": 3900.0,
+          "traced_usd": 3600.0,
+          "explained_share": 0.9230769230769231,
+          "gap_usd": 300.0,
+          "within_tolerance": true
+        }
+      ],
+      "unattributed_usd": 0.0,
+      "bill_usd": 9160.0,
+      "traced_usd": 8550.0,
+      "explained_share": 0.9334061135371179,
+      "gap_usd": 610.0,
+      "within_tolerance": true
+    },
+    "processes": [
+      {
+        "process_key": "prompt:invoice-extract",
+        "label": "invoice-extract",
+        "outcome": "worth_measuring",
+        "basis": "estimated",
+        "verdict": null,
+        "saving_usd_month": {
+          "low": 46.30600000000004,
+          "expected": 606.2002000000002,
+          "high": 899.8348000000001
+        },
+        "reason": "If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring."
+      },
+      {
+        "process_key": "name:doc-type-classify",
+        "label": "doc-type-classify",
+        "outcome": "worth_measuring",
+        "basis": "estimated",
+        "verdict": null,
+        "saving_usd_month": {
+          "low": 1962.5559999999996,
+          "expected": 2628.908533333333,
+          "high": 2986.4181333333327
+        },
+        "reason": "If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring."
+      },
+      {
+        "process_key": "prompt:ticket-fields",
+        "label": "ticket-fields",
+        "outcome": "unlikely_to_pay",
+        "basis": "estimated",
+        "verdict": null,
+        "saving_usd_month": {
+          "low": -2280.569,
+          "expected": -1849.9456333333335,
+          "high": -1633.8735333333334
+        },
+        "reason": "If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay."
+      },
+      {
+        "process_key": "name:order-change-agent",
+        "label": "order-change-agent",
+        "outcome": "out_of_scope",
+        "basis": null,
+        "verdict": null,
+        "saving_usd_month": null,
+        "reason": "Mapped only, nothing estimated: its output is tool calls; it makes several model calls a request."
+      },
+      {
+        "process_key": "prompt:supplier-date-extract",
+        "label": "supplier-date-extract",
+        "outcome": "measure_to_know",
+        "basis": "estimated",
+        "verdict": null,
+        "saving_usd_month": null,
+        "reason": "No candidate is priced at this process's goal, and one is not estimated at it: measure it."
+      }
+    ],
+    "lines": [
+      "5 AI processes were found in the 30 days to 30 Nov 2026: $9,750 a month at the window's rate.",
+      "The traces explain 93.3% of anthropic's bill from 31 Oct 2026 to 30 Nov 2026 ($8,550 of $9,160), within its tolerance of 10%.",
+      "The calls to openai were not checked against a bill.",
+      "Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the company's own cases, 4 are the map's estimates.",
+      "Only 2 processes are worth measuring, fewer than the 3 to 5 a measured audit takes on; measure them. Proposed: doc-type-classify, invoice-extract.",
+      "An estimated saving holds only if the candidate model's quality holds on the company's own cases."
+    ]
+  },
+  "map": {
+    "title": "2. The map",
+    "processes": [
+      {
+        "process_key": "prompt:invoice-extract",
+        "label": "invoice-extract",
+        "calls": 60000,
+        "requests_per_day": 2000.0,
+        "monthly_cost_usd": 2700.0,
+        "cost_coverage": 1.0,
+        "extrapolated_cost_usd": null,
+        "models": [
+          {
+            "model": "claude-sonnet-5-5",
+            "provider": "anthropic",
+            "share": 1.0
+          }
+        ],
+        "latency_p50_ms": 1890,
+        "latency_p95_ms": 4200,
+        "error_rate": 0.0,
+        "flags": [
+          {
+            "process_key": "prompt:invoice-extract",
+            "kind": "source_deletes_soon",
+            "evidence": [
+              {
+                "name": "retention_days",
+                "value": 30.0
+              },
+              {
+                "name": "oldest_trace_age_days",
+                "value": 29.0
+              },
+              {
+                "name": "days_left",
+                "value": 1.0
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "max_days_left",
+                "value": 7.0
+              }
+            ],
+            "effect_usd_month": null,
+            "effect": "No money: the source starts deleting the oldest cases on 2026-12-01, day 1 after the read; export them before then.",
+            "models": [],
+            "source": {
+              "kind": "langfuse",
+              "plan": "hobby",
+              "plan_assumed": true
+            }
+          }
+        ],
+        "estimate": {
+          "marked": "estimated, not measured",
+          "verdict": "worth_measuring",
+          "shape": "short_json",
+          "candidates": [
+            "qwen3.5-0.8b",
+            "qwen3.5-2b",
+            "qwen3.5-9b"
+          ],
+          "reason": "If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.",
+          "reason_code": null
+        },
+        "mapped_only": null
+      },
+      {
+        "process_key": "name:doc-type-classify",
+        "label": "doc-type-classify",
+        "calls": 30000,
+        "requests_per_day": 1000.0,
+        "monthly_cost_usd": 4800.0,
+        "cost_coverage": 1.0,
+        "extrapolated_cost_usd": null,
+        "models": [
+          {
+            "model": "claude-opus-5",
+            "provider": "anthropic",
+            "share": 1.0
+          }
+        ],
+        "latency_p50_ms": 2250,
+        "latency_p95_ms": 5000,
+        "error_rate": 0.0,
+        "flags": [
+          {
+            "process_key": "name:doc-type-classify",
+            "kind": "repeated_requests",
+            "evidence": [
+              {
+                "name": "repeated_input_calls",
+                "value": 4500.0
+              },
+              {
+                "name": "calls",
+                "value": 30000.0
+              },
+              {
+                "name": "share",
+                "value": 0.15
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "min_share",
+                "value": 0.1
+              },
+              {
+                "name": "min_calls",
+                "value": 50.0
+              }
+            ],
+            "effect_usd_month": {
+              "low": 364.99999999999994,
+              "high": 729.9999999999999
+            },
+            "effect": "The process's cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1.",
+            "models": [],
+            "source": null
+          },
+          {
+            "process_key": "name:doc-type-classify",
+            "kind": "top_tier_on_short_output",
+            "evidence": [
+              {
+                "name": "top_tier_calls",
+                "value": 30000.0
+              },
+              {
+                "name": "calls",
+                "value": 30000.0
+              },
+              {
+                "name": "share",
+                "value": 1.0
+              },
+              {
+                "name": "output_tokens_p50",
+                "value": 3.0
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "max_output_tokens",
+                "value": 64.0
+              },
+              {
+                "name": "min_call_share",
+                "value": 0.5
+              }
+            ],
+            "effect_usd_month": {
+              "low": 2433.333333333333,
+              "high": 4380.0
+            },
+            "effect": "The cost a month on the top-tier models times 0.5 to 0.9.",
+            "models": [
+              "claude-opus-5"
+            ],
+            "source": null
+          },
+          {
+            "process_key": "name:doc-type-classify",
+            "kind": "source_deletes_soon",
+            "evidence": [
+              {
+                "name": "retention_days",
+                "value": 30.0
+              },
+              {
+                "name": "oldest_trace_age_days",
+                "value": 29.0
+              },
+              {
+                "name": "days_left",
+                "value": 1.0
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "max_days_left",
+                "value": 7.0
+              }
+            ],
+            "effect_usd_month": null,
+            "effect": "No money: the source starts deleting the oldest cases on 2026-12-01, day 1 after the read; export them before then.",
+            "models": [],
+            "source": {
+              "kind": "langfuse",
+              "plan": "hobby",
+              "plan_assumed": true
+            }
+          }
+        ],
+        "estimate": {
+          "marked": "estimated, not measured",
+          "verdict": "worth_measuring",
+          "shape": "label",
+          "candidates": [
+            "qwen3.5-4b",
+            "qwen3.5-9b"
+          ],
+          "reason": "If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.",
+          "reason_code": null
+        },
+        "mapped_only": null
+      },
+      {
+        "process_key": "prompt:ticket-fields",
+        "label": "ticket-fields",
+        "calls": 4320,
+        "requests_per_day": 133.33333333333334,
+        "monthly_cost_usd": 150.0,
+        "cost_coverage": 1.0,
+        "extrapolated_cost_usd": null,
+        "models": [
+          {
+            "model": "claude-haiku-5",
+            "provider": "anthropic",
+            "share": 1.0
+          }
+        ],
+        "latency_p50_ms": 2025,
+        "latency_p95_ms": 4500,
+        "error_rate": 0.07407407407407407,
+        "flags": [
+          {
+            "process_key": "prompt:ticket-fields",
+            "kind": "errors_and_retries",
+            "evidence": [
+              {
+                "name": "error_and_retried_calls",
+                "value": 620.0
+              },
+              {
+                "name": "calls",
+                "value": 4320.0
+              },
+              {
+                "name": "share",
+                "value": 0.14351851851851852
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "min_share",
+                "value": 0.05
+              },
+              {
+                "name": "min_calls",
+                "value": 20.0
+              }
+            ],
+            "effect_usd_month": {
+              "low": 5.4566936728395055,
+              "high": 21.826774691358022
+            },
+            "effect": "The process's cost a month times the share of its calls that failed or retried a failed call, times 0.25 to 1.",
+            "models": [],
+            "source": null
+          },
+          {
+            "process_key": "prompt:ticket-fields",
+            "kind": "source_deletes_soon",
+            "evidence": [
+              {
+                "name": "retention_days",
+                "value": 30.0
+              },
+              {
+                "name": "oldest_trace_age_days",
+                "value": 29.0
+              },
+              {
+                "name": "days_left",
+                "value": 1.0
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "max_days_left",
+                "value": 7.0
+              }
+            ],
+            "effect_usd_month": null,
+            "effect": "No money: the source starts deleting the oldest cases on 2026-12-01, day 1 after the read; export them before then.",
+            "models": [],
+            "source": {
+              "kind": "langfuse",
+              "plan": "hobby",
+              "plan_assumed": true
+            }
+          }
+        ],
+        "estimate": {
+          "marked": "estimated, not measured",
+          "verdict": "unlikely_to_pay",
+          "shape": "short_json",
+          "candidates": [
+            "qwen3.5-0.8b",
+            "qwen3.5-2b",
+            "qwen3.5-9b"
+          ],
+          "reason": "If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.",
+          "reason_code": null
+        },
+        "mapped_only": null
+      },
+      {
+        "process_key": "name:order-change-agent",
+        "label": "order-change-agent",
+        "calls": 4000,
+        "requests_per_day": 33.333333333333336,
+        "monthly_cost_usd": 900.0,
+        "cost_coverage": 1.0,
+        "extrapolated_cost_usd": null,
+        "models": [
+          {
+            "model": "claude-sonnet-5-5",
+            "provider": "anthropic",
+            "share": 1.0
+          }
+        ],
+        "latency_p50_ms": 4050,
+        "latency_p95_ms": 9000,
+        "error_rate": 0.0,
+        "flags": [
+          {
+            "process_key": "name:order-change-agent",
+            "kind": "source_deletes_soon",
+            "evidence": [
+              {
+                "name": "retention_days",
+                "value": 30.0
+              },
+              {
+                "name": "oldest_trace_age_days",
+                "value": 29.0
+              },
+              {
+                "name": "days_left",
+                "value": 1.0
+              }
+            ],
+            "thresholds": [
+              {
+                "name": "max_days_left",
+                "value": 7.0
+              }
+            ],
+            "effect_usd_month": null,
+            "effect": "No money: the source starts deleting the oldest cases on 2026-12-01, day 1 after the read; export them before then.",
+            "models": [],
+            "source": {
+              "kind": "langfuse",
+              "plan": "hobby",
+              "plan_assumed": true
+            }
+          }
+        ],
+        "estimate": null,
+        "mapped_only": {
+          "reasons": [
+            "tool_call_output",
+            "several_calls_a_request"
+          ],
+          "reason": "Mapped only, nothing estimated: its output is tool calls; it makes several model calls a request."
+        }
+      },
+      {
+        "process_key": "prompt:supplier-date-extract",
+        "label": "supplier-date-extract",
+        "calls": 12000,
+        "requests_per_day": 400.0,
+        "monthly_cost_usd": 1200.0,
+        "cost_coverage": 1.0,
+        "extrapolated_cost_usd": null,
+        "models": [
+          {
+            "model": "gpt-5.6-luna",
+            "provider": "openai",
+            "share": 1.0
+          }
+        ],
+        "latency_p50_ms": 810,
+        "latency_p95_ms": 1800,
+        "error_rate": 0.0,
+        "flags": [],
+        "estimate": {
+          "marked": "estimated, not measured",
+          "verdict": "measure_to_know",
+          "shape": "short_json",
+          "candidates": [
+            "qwen3.5-0.8b",
+            "qwen3.5-2b",
+            "qwen3.5-9b"
+          ],
+          "reason": "No candidate is priced at this process's goal, and one is not estimated at it: measure it.",
+          "reason_code": "money_not_estimated_at_goal"
+        },
+        "mapped_only": null
+      }
+    ],
+    "proposed": [
+      "name:doc-type-classify",
+      "prompt:invoice-extract"
+    ],
+    "lines": [
+      "Every verdict in this section is estimated, not measured: it rests on the candidate models' sources and the money model's speed table, never on the company's own cases, and its saving holds only if the candidate's quality holds. A process mapped only has no estimate.",
+      "invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.",
+      "doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.",
+      "ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.",
+      "order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.",
+      "supplier-date-extract: No candidate is priced at this process's goal, and one is not estimated at it: measure it.",
+      "A flag's effect a month is on the money model's month of 730 hours, not the 30 days of the costs in the table above.",
+      "Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.",
+      "Flag on doc-type-classify: repeated identical requests. The process's cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.",
+      "Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9. Effect: $2,433 to $4,380 a month.",
+      "Flag on doc-type-classify: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.",
+      "Flag on ticket-fields: errors and retries. The process's cost a month times the share of its calls that failed or retried a failed call, times 0.25 to 1. Effect: $5.46 to $22 a month.",
+      "Flag on ticket-fields: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.",
+      "Flag on order-change-agent: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now."
+    ]
+  },
+  "money": {
+    "title": "3. The money",
+    "defaults": {
+      "file": "bundled",
+      "written_on": "2026-12-05",
+      "sha256": "c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426",
+      "edited": false,
+      "region": "eu-central-1",
+      "hours_a_month": 730.0,
+      "gpus": [
+        {
+          "id": "L4",
+          "name": "NVIDIA L4",
+          "instance": "g6.xlarge",
+          "gpus_per_instance": 1,
+          "usd_per_gpu_hour": 1.0064,
+          "region": "eu-central-1",
+          "checked_on": "2026-12-05",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+          "verified": true
+        },
+        {
+          "id": "L40S",
+          "name": "NVIDIA L40S",
+          "instance": "g6e.xlarge",
+          "gpus_per_instance": 1,
+          "usd_per_gpu_hour": 2.327,
+          "region": "eu-central-1",
+          "checked_on": "2026-12-05",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+          "verified": true
+        },
+        {
+          "id": "H100",
+          "name": "NVIDIA H100",
+          "instance": "p5.4xlarge",
+          "gpus_per_instance": 1,
+          "usd_per_gpu_hour": 8.6,
+          "region": "eu-central-1",
+          "checked_on": "2026-12-05",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json",
+          "verified": true
+        }
+      ],
+      "throughput_estimates_source": "Claude's estimates for vLLM serving (5 Dec 2026), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured."
+    },
+    "processes": [
+      {
+        "process_key": "name:doc-type-classify",
+        "label": "doc-type-classify",
+        "basis": "estimated",
+        "premise": "if quality holds",
+        "model": "qwen3.5-4b",
+        "throughput_estimated": true,
+        "today_usd_month": 4866.666666666666,
+        "saving_usd_month": {
+          "low": 1962.5559999999996,
+          "expected": 2628.908533333333,
+          "high": 2986.4181333333327
+        },
+        "outcome": "worth_measuring",
+        "reason": "If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.",
+        "reason_code": null,
+        "checks": [],
+        "assumptions": [
+          {
+            "key": "today_usd_month",
+            "label": "Today's cost",
+            "value": 4866.666666666666,
+            "unit": "USD a month",
+            "source": "traces"
+          },
+          {
+            "key": "requests_month",
+            "label": "Requests",
+            "value": 30416.666666666664,
+            "unit": "a month",
+            "source": "traces"
+          },
+          {
+            "key": "input_tokens",
+            "label": "Input tokens a request (median)",
+            "value": 812.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "output_tokens",
+            "label": "Output tokens a request (median)",
+            "value": 3.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "peak_rps",
+            "label": "Peak requests a second",
+            "value": 0.23,
+            "unit": "requests a second",
+            "source": "traces"
+          },
+          {
+            "key": "goal_p95_ms",
+            "label": "Speed goal, p95 end to end",
+            "value": 5000.0,
+            "unit": "ms",
+            "source": "traces"
+          },
+          {
+            "key": "uptime_goal",
+            "label": "Uptime goal",
+            "value": 0.995,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "outages",
+            "label": "Outages",
+            "value": "Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "model",
+            "label": "Model",
+            "value": "qwen3.5-4b",
+            "unit": "",
+            "source": "given"
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "value": "eu-central-1",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "gpu",
+            "label": "GPU",
+            "value": "NVIDIA L4 (g6.xlarge)",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "usd_per_gpu_hour",
+            "label": "GPU price, on-demand list, checked 2026-12-05",
+            "value": 1.0064,
+            "unit": "USD a GPU-hour",
+            "source": "defaults"
+          },
+          {
+            "key": "commitment_discount",
+            "label": "Commitment discount off the always-on GPUs' price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)",
+            "value": 0.0,
+            "unit": "share of the price",
+            "source": "defaults"
+          },
+          {
+            "key": "gpus_per_copy",
+            "label": "GPUs a model copy",
+            "value": 1.0,
+            "unit": "GPUs",
+            "source": "defaults"
+          },
+          {
+            "key": "ttft_ms",
+            "label": "Time to first token (median) (estimated)",
+            "value": 180.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "decode_tokens_per_s",
+            "label": "Decode speed a request (estimated)",
+            "value": 38.0,
+            "unit": "tokens a second",
+            "source": "defaults"
+          },
+          {
+            "key": "max_concurrency",
+            "label": "c*, requests in flight one copy holds within the goal (estimated)",
+            "value": 24.0,
+            "unit": "requests",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_goal_p95_ms",
+            "label": "Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)",
+            "value": 4000.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_input_tokens",
+            "label": "Input tokens a request the estimates assume",
+            "value": 1000.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_output_tokens",
+            "label": "Output tokens a request the estimates assume",
+            "value": 100.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "hours_a_month",
+            "label": "Hours a month",
+            "value": 730.0,
+            "unit": "hours",
+            "source": "defaults"
+          },
+          {
+            "key": "headroom",
+            "label": "Headroom over the peak",
+            "value": 1.3,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "spare_gpu_from_uptime",
+            "label": "One spare copy from an uptime goal of",
+            "value": 0.999,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "running_share",
+            "label": "Running (storage, network, monitoring)",
+            "value": 0.05,
+            "unit": "share of the GPU cost",
+            "source": "defaults"
+          },
+          {
+            "key": "operations_usd_month",
+            "label": "Operations, one deployment",
+            "value": 800.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "processes_sharing",
+            "label": "Processes priced on this deployment",
+            "value": 1.0,
+            "unit": "processes",
+            "source": "given"
+          },
+          {
+            "key": "upkeep_labelling_usd_month",
+            "label": "Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year",
+            "value": 120.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_labelling_post_trained_usd_month",
+            "label": "Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)",
+            "value": 360.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_evaluation_usd_month",
+            "label": "Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year",
+            "value": 1.0064,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_rescoring_usd_month",
+            "label": "Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process's share)",
+            "value": 68.00853333333332,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_retraining_usd_month",
+            "label": "Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)",
+            "value": 134.6752,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_new_base_model_usd_month",
+            "label": "Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process's share)",
+            "value": 134.00426666666664,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_triage_usd_month",
+            "label": "Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year",
+            "value": 100.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "low_throughput_factor",
+            "label": "Throughput factor, low case",
+            "value": 0.75,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_upkeep_factor",
+            "label": "Upkeep factor, low case",
+            "value": 2.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_fallback_share",
+            "label": "Fallback to the hosted model, low case",
+            "value": 0.1,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_throughput_factor",
+            "label": "Throughput factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_upkeep_factor",
+            "label": "Upkeep factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_fallback_share",
+            "label": "Fallback to the hosted model, expected case",
+            "value": 0.05,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "high_throughput_factor",
+            "label": "Throughput factor, high case",
+            "value": 1.25,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_upkeep_factor",
+            "label": "Upkeep factor, high case",
+            "value": 0.5,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_fallback_share",
+            "label": "Fallback to the hosted model, high case",
+            "value": 0.02,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "one_time_usd",
+            "label": "One-time migration",
+            "value": 8000.0,
+            "unit": "USD",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_usd_month",
+            "label": "Worth measuring needs an expected saving of at least",
+            "value": 250.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_share_of_today",
+            "label": "and at least this share of today's cost",
+            "value": 0.1,
+            "unit": "share",
+            "source": "defaults"
+          },
+          {
+            "key": "defaults_file",
+            "label": "The money defaults file, by SHA-256",
+            "value": "c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped",
+            "unit": "",
+            "source": "defaults"
+          }
+        ]
+      },
+      {
+        "process_key": "prompt:invoice-extract",
+        "label": "invoice-extract",
+        "basis": "estimated",
+        "premise": "if quality holds",
+        "model": "qwen3.5-0.8b",
+        "throughput_estimated": true,
+        "today_usd_month": 2737.5,
+        "saving_usd_month": {
+          "low": 46.30600000000004,
+          "expected": 606.2002000000002,
+          "high": 899.8348000000001
+        },
+        "outcome": "worth_measuring",
+        "reason": "If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.",
+        "reason_code": null,
+        "checks": [],
+        "assumptions": [
+          {
+            "key": "today_usd_month",
+            "label": "Today's cost",
+            "value": 2737.5,
+            "unit": "USD a month",
+            "source": "traces"
+          },
+          {
+            "key": "requests_month",
+            "label": "Requests",
+            "value": 60833.33333333333,
+            "unit": "a month",
+            "source": "traces"
+          },
+          {
+            "key": "input_tokens",
+            "label": "Input tokens a request (median)",
+            "value": 812.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "output_tokens",
+            "label": "Output tokens a request (median)",
+            "value": 23.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "peak_rps",
+            "label": "Peak requests a second",
+            "value": 0.46,
+            "unit": "requests a second",
+            "source": "traces"
+          },
+          {
+            "key": "goal_p95_ms",
+            "label": "Speed goal, p95 end to end",
+            "value": 4200.0,
+            "unit": "ms",
+            "source": "traces"
+          },
+          {
+            "key": "uptime_goal",
+            "label": "Uptime goal",
+            "value": 0.995,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "outages",
+            "label": "Outages",
+            "value": "Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "model",
+            "label": "Model",
+            "value": "qwen3.5-0.8b",
+            "unit": "",
+            "source": "given"
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "value": "eu-central-1",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "gpu",
+            "label": "GPU",
+            "value": "NVIDIA L4 (g6.xlarge)",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "usd_per_gpu_hour",
+            "label": "GPU price, on-demand list, checked 2026-12-05",
+            "value": 1.0064,
+            "unit": "USD a GPU-hour",
+            "source": "defaults"
+          },
+          {
+            "key": "commitment_discount",
+            "label": "Commitment discount off the always-on GPUs' price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)",
+            "value": 0.0,
+            "unit": "share of the price",
+            "source": "defaults"
+          },
+          {
+            "key": "gpus_per_copy",
+            "label": "GPUs a model copy",
+            "value": 1.0,
+            "unit": "GPUs",
+            "source": "defaults"
+          },
+          {
+            "key": "ttft_ms",
+            "label": "Time to first token (median) (estimated)",
+            "value": 60.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "decode_tokens_per_s",
+            "label": "Decode speed a request (estimated)",
+            "value": 90.0,
+            "unit": "tokens a second",
+            "source": "defaults"
+          },
+          {
+            "key": "max_concurrency",
+            "label": "c*, requests in flight one copy holds within the goal (estimated)",
+            "value": 64.0,
+            "unit": "requests",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_goal_p95_ms",
+            "label": "Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)",
+            "value": 4000.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_input_tokens",
+            "label": "Input tokens a request the estimates assume",
+            "value": 1000.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_output_tokens",
+            "label": "Output tokens a request the estimates assume",
+            "value": 100.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "hours_a_month",
+            "label": "Hours a month",
+            "value": 730.0,
+            "unit": "hours",
+            "source": "defaults"
+          },
+          {
+            "key": "headroom",
+            "label": "Headroom over the peak",
+            "value": 1.3,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "spare_gpu_from_uptime",
+            "label": "One spare copy from an uptime goal of",
+            "value": 0.999,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "running_share",
+            "label": "Running (storage, network, monitoring)",
+            "value": 0.05,
+            "unit": "share of the GPU cost",
+            "source": "defaults"
+          },
+          {
+            "key": "operations_usd_month",
+            "label": "Operations, one deployment",
+            "value": 800.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "processes_sharing",
+            "label": "Processes priced on this deployment",
+            "value": 1.0,
+            "unit": "processes",
+            "source": "given"
+          },
+          {
+            "key": "upkeep_labelling_usd_month",
+            "label": "Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year",
+            "value": 120.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_labelling_post_trained_usd_month",
+            "label": "Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)",
+            "value": 360.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_evaluation_usd_month",
+            "label": "Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year",
+            "value": 1.0064,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_rescoring_usd_month",
+            "label": "Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process's share)",
+            "value": 68.00853333333332,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_retraining_usd_month",
+            "label": "Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)",
+            "value": 134.6752,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_new_base_model_usd_month",
+            "label": "Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process's share)",
+            "value": 134.00426666666664,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_triage_usd_month",
+            "label": "Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year",
+            "value": 100.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "low_throughput_factor",
+            "label": "Throughput factor, low case",
+            "value": 0.75,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_upkeep_factor",
+            "label": "Upkeep factor, low case",
+            "value": 2.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_fallback_share",
+            "label": "Fallback to the hosted model, low case",
+            "value": 0.1,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_throughput_factor",
+            "label": "Throughput factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_upkeep_factor",
+            "label": "Upkeep factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_fallback_share",
+            "label": "Fallback to the hosted model, expected case",
+            "value": 0.05,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "high_throughput_factor",
+            "label": "Throughput factor, high case",
+            "value": 1.25,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_upkeep_factor",
+            "label": "Upkeep factor, high case",
+            "value": 0.5,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_fallback_share",
+            "label": "Fallback to the hosted model, high case",
+            "value": 0.02,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "one_time_usd",
+            "label": "One-time migration",
+            "value": 8000.0,
+            "unit": "USD",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_usd_month",
+            "label": "Worth measuring needs an expected saving of at least",
+            "value": 250.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_share_of_today",
+            "label": "and at least this share of today's cost",
+            "value": 0.1,
+            "unit": "share",
+            "source": "defaults"
+          },
+          {
+            "key": "defaults_file",
+            "label": "The money defaults file, by SHA-256",
+            "value": "c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped",
+            "unit": "",
+            "source": "defaults"
+          }
+        ]
+      },
+      {
+        "process_key": "prompt:supplier-date-extract",
+        "label": "supplier-date-extract",
+        "basis": "estimated",
+        "premise": "if quality holds",
+        "model": "qwen3.5-0.8b",
+        "throughput_estimated": null,
+        "today_usd_month": 1216.6666666666665,
+        "saving_usd_month": null,
+        "outcome": "measure_to_know",
+        "reason": "No candidate is priced at this process's goal, and one is not estimated at it: measure it.",
+        "reason_code": "money_not_estimated_at_goal",
+        "checks": [],
+        "assumptions": [
+          {
+            "key": "today_usd_month",
+            "label": "Today's cost",
+            "value": 1216.6666666666665,
+            "unit": "USD a month",
+            "source": "traces"
+          },
+          {
+            "key": "requests_month",
+            "label": "Requests",
+            "value": 12166.666666666666,
+            "unit": "a month",
+            "source": "traces"
+          },
+          {
+            "key": "input_tokens",
+            "label": "Input tokens a request (median)",
+            "value": 812.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "output_tokens",
+            "label": "Output tokens a request (median)",
+            "value": 23.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "peak_rps",
+            "label": "Peak requests a second",
+            "value": 0.09,
+            "unit": "requests a second",
+            "source": "traces"
+          },
+          {
+            "key": "goal_p95_ms",
+            "label": "Speed goal, p95 end to end",
+            "value": 1800.0,
+            "unit": "ms",
+            "source": "traces"
+          },
+          {
+            "key": "uptime_goal",
+            "label": "Uptime goal",
+            "value": 0.995,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "outages",
+            "label": "Outages",
+            "value": "Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "model",
+            "label": "Model",
+            "value": "qwen3.5-0.8b",
+            "unit": "",
+            "source": "given"
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "value": "eu-central-1",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "gpu",
+            "label": "GPU",
+            "value": "NVIDIA L4 (g6.xlarge)",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "usd_per_gpu_hour",
+            "label": "GPU price, on-demand list, checked 2026-12-05",
+            "value": 1.0064,
+            "unit": "USD a GPU-hour",
+            "source": "defaults"
+          },
+          {
+            "key": "commitment_discount",
+            "label": "Commitment discount off the always-on GPUs' price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)",
+            "value": 0.0,
+            "unit": "share of the price",
+            "source": "defaults"
+          },
+          {
+            "key": "gpus_per_copy",
+            "label": "GPUs a model copy",
+            "value": 1.0,
+            "unit": "GPUs",
+            "source": "defaults"
+          },
+          {
+            "key": "ttft_ms",
+            "label": "Time to first token (median) (estimated)",
+            "value": 60.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "decode_tokens_per_s",
+            "label": "Decode speed a request (estimated)",
+            "value": 90.0,
+            "unit": "tokens a second",
+            "source": "defaults"
+          },
+          {
+            "key": "max_concurrency",
+            "label": "c*, requests in flight one copy holds within the goal (estimated)",
+            "value": 64.0,
+            "unit": "requests",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_goal_p95_ms",
+            "label": "Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)",
+            "value": 4000.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_input_tokens",
+            "label": "Input tokens a request the estimates assume",
+            "value": 1000.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_output_tokens",
+            "label": "Output tokens a request the estimates assume",
+            "value": 100.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "hours_a_month",
+            "label": "Hours a month",
+            "value": 730.0,
+            "unit": "hours",
+            "source": "defaults"
+          },
+          {
+            "key": "headroom",
+            "label": "Headroom over the peak",
+            "value": 1.3,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "spare_gpu_from_uptime",
+            "label": "One spare copy from an uptime goal of",
+            "value": 0.999,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "running_share",
+            "label": "Running (storage, network, monitoring)",
+            "value": 0.05,
+            "unit": "share of the GPU cost",
+            "source": "defaults"
+          },
+          {
+            "key": "operations_usd_month",
+            "label": "Operations, one deployment",
+            "value": 800.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "processes_sharing",
+            "label": "Processes priced on this deployment",
+            "value": 0.0,
+            "unit": "processes",
+            "source": "given"
+          },
+          {
+            "key": "upkeep_labelling_usd_month",
+            "label": "Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year",
+            "value": 120.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_labelling_post_trained_usd_month",
+            "label": "Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)",
+            "value": 360.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_evaluation_usd_month",
+            "label": "Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year",
+            "value": 1.0064,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_retraining_usd_month",
+            "label": "Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)",
+            "value": 134.6752,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_triage_usd_month",
+            "label": "Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year",
+            "value": 100.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "low_throughput_factor",
+            "label": "Throughput factor, low case",
+            "value": 0.75,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_upkeep_factor",
+            "label": "Upkeep factor, low case",
+            "value": 2.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_fallback_share",
+            "label": "Fallback to the hosted model, low case",
+            "value": 0.1,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_throughput_factor",
+            "label": "Throughput factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_upkeep_factor",
+            "label": "Upkeep factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_fallback_share",
+            "label": "Fallback to the hosted model, expected case",
+            "value": 0.05,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "high_throughput_factor",
+            "label": "Throughput factor, high case",
+            "value": 1.25,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_upkeep_factor",
+            "label": "Upkeep factor, high case",
+            "value": 0.5,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_fallback_share",
+            "label": "Fallback to the hosted model, high case",
+            "value": 0.02,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "one_time_usd",
+            "label": "One-time migration",
+            "value": 8000.0,
+            "unit": "USD",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_usd_month",
+            "label": "Worth measuring needs an expected saving of at least",
+            "value": 250.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_share_of_today",
+            "label": "and at least this share of today's cost",
+            "value": 0.1,
+            "unit": "share",
+            "source": "defaults"
+          },
+          {
+            "key": "defaults_file",
+            "label": "The money defaults file, by SHA-256",
+            "value": "c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped",
+            "unit": "",
+            "source": "defaults"
+          }
+        ]
+      },
+      {
+        "process_key": "prompt:ticket-fields",
+        "label": "ticket-fields",
+        "basis": "estimated",
+        "premise": "if quality holds",
+        "model": "qwen3.5-0.8b",
+        "throughput_estimated": true,
+        "today_usd_month": 152.08333333333331,
+        "saving_usd_month": {
+          "low": -2280.569,
+          "expected": -1849.9456333333335,
+          "high": -1633.8735333333334
+        },
+        "outcome": "unlikely_to_pay",
+        "reason": "If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.",
+        "reason_code": null,
+        "checks": [],
+        "assumptions": [
+          {
+            "key": "today_usd_month",
+            "label": "Today's cost",
+            "value": 152.08333333333331,
+            "unit": "USD a month",
+            "source": "traces"
+          },
+          {
+            "key": "requests_month",
+            "label": "Requests",
+            "value": 4055.555555555555,
+            "unit": "a month",
+            "source": "traces"
+          },
+          {
+            "key": "input_tokens",
+            "label": "Input tokens a request (median)",
+            "value": 812.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "output_tokens",
+            "label": "Output tokens a request (median)",
+            "value": 23.0,
+            "unit": "tokens",
+            "source": "traces"
+          },
+          {
+            "key": "peak_rps",
+            "label": "Peak requests a second",
+            "value": 0.03,
+            "unit": "requests a second",
+            "source": "traces"
+          },
+          {
+            "key": "goal_p95_ms",
+            "label": "Speed goal, p95 end to end",
+            "value": 4500.0,
+            "unit": "ms",
+            "source": "traces"
+          },
+          {
+            "key": "uptime_goal",
+            "label": "Uptime goal",
+            "value": 0.995,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "outages",
+            "label": "Outages",
+            "value": "Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the fallback line pays for it.",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "model",
+            "label": "Model",
+            "value": "qwen3.5-0.8b",
+            "unit": "",
+            "source": "given"
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "value": "eu-central-1",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "gpu",
+            "label": "GPU",
+            "value": "NVIDIA L4 (g6.xlarge)",
+            "unit": "",
+            "source": "defaults"
+          },
+          {
+            "key": "usd_per_gpu_hour",
+            "label": "GPU price, on-demand list, checked 2026-12-05",
+            "value": 1.0064,
+            "unit": "USD a GPU-hour",
+            "source": "defaults"
+          },
+          {
+            "key": "commitment_discount",
+            "label": "Commitment discount off the always-on GPUs' price (a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours)",
+            "value": 0.0,
+            "unit": "share of the price",
+            "source": "defaults"
+          },
+          {
+            "key": "gpus_per_copy",
+            "label": "GPUs a model copy",
+            "value": 1.0,
+            "unit": "GPUs",
+            "source": "defaults"
+          },
+          {
+            "key": "ttft_ms",
+            "label": "Time to first token (median) (estimated)",
+            "value": 60.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "decode_tokens_per_s",
+            "label": "Decode speed a request (estimated)",
+            "value": 90.0,
+            "unit": "tokens a second",
+            "source": "defaults"
+          },
+          {
+            "key": "max_concurrency",
+            "label": "c*, requests in flight one copy holds within the goal (estimated)",
+            "value": 64.0,
+            "unit": "requests",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_goal_p95_ms",
+            "label": "Speed goal the estimates hold for, p95 end to end (a tighter goal is not estimated)",
+            "value": 4000.0,
+            "unit": "ms",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_input_tokens",
+            "label": "Input tokens a request the estimates assume",
+            "value": 1000.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "estimate_reference_output_tokens",
+            "label": "Output tokens a request the estimates assume",
+            "value": 100.0,
+            "unit": "tokens",
+            "source": "defaults"
+          },
+          {
+            "key": "hours_a_month",
+            "label": "Hours a month",
+            "value": 730.0,
+            "unit": "hours",
+            "source": "defaults"
+          },
+          {
+            "key": "headroom",
+            "label": "Headroom over the peak",
+            "value": 1.3,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "spare_gpu_from_uptime",
+            "label": "One spare copy from an uptime goal of",
+            "value": 0.999,
+            "unit": "share of the month",
+            "source": "defaults"
+          },
+          {
+            "key": "running_share",
+            "label": "Running (storage, network, monitoring)",
+            "value": 0.05,
+            "unit": "share of the GPU cost",
+            "source": "defaults"
+          },
+          {
+            "key": "operations_usd_month",
+            "label": "Operations, one deployment",
+            "value": 800.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "processes_sharing",
+            "label": "Processes priced on this deployment",
+            "value": 1.0,
+            "unit": "processes",
+            "source": "given"
+          },
+          {
+            "key": "upkeep_labelling_usd_month",
+            "label": "Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year",
+            "value": 120.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_labelling_post_trained_usd_month",
+            "label": "Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year (not counted: the model is untuned)",
+            "value": 360.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_evaluation_usd_month",
+            "label": "Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year",
+            "value": 1.0064,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_rescoring_usd_month",
+            "label": "Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year (this process's share)",
+            "value": 68.00853333333332,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_retraining_usd_month",
+            "label": "Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year (not counted: the model is untuned)",
+            "value": 134.6752,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_new_base_model_usd_month",
+            "label": "Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year (this process's share)",
+            "value": 134.00426666666664,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "upkeep_triage_usd_month",
+            "label": "Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year",
+            "value": 100.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "low_throughput_factor",
+            "label": "Throughput factor, low case",
+            "value": 0.75,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_upkeep_factor",
+            "label": "Upkeep factor, low case",
+            "value": 2.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "low_fallback_share",
+            "label": "Fallback to the hosted model, low case",
+            "value": 0.1,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_throughput_factor",
+            "label": "Throughput factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_upkeep_factor",
+            "label": "Upkeep factor, expected case",
+            "value": 1.0,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "expected_fallback_share",
+            "label": "Fallback to the hosted model, expected case",
+            "value": 0.05,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "high_throughput_factor",
+            "label": "Throughput factor, high case",
+            "value": 1.25,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_upkeep_factor",
+            "label": "Upkeep factor, high case",
+            "value": 0.5,
+            "unit": "×",
+            "source": "defaults"
+          },
+          {
+            "key": "high_fallback_share",
+            "label": "Fallback to the hosted model, high case",
+            "value": 0.02,
+            "unit": "share of today's cost",
+            "source": "defaults"
+          },
+          {
+            "key": "one_time_usd",
+            "label": "One-time migration",
+            "value": 8000.0,
+            "unit": "USD",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_usd_month",
+            "label": "Worth measuring needs an expected saving of at least",
+            "value": 250.0,
+            "unit": "USD a month",
+            "source": "defaults"
+          },
+          {
+            "key": "move_min_share_of_today",
+            "label": "and at least this share of today's cost",
+            "value": 0.1,
+            "unit": "share",
+            "source": "defaults"
+          },
+          {
+            "key": "defaults_file",
+            "label": "The money defaults file, by SHA-256",
+            "value": "c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as shipped",
+            "unit": "",
+            "source": "defaults"
+          }
+        ]
+      }
+    ],
+    "lines": [
+      "Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on demand in eu-central-1. The company may edit this file and run the money model again.",
+      "A month in this section is 730 hours (30.4 days); the summary and the map count a month as 30 days at the window's rate, so the same cost reads 1.4% higher here.",
+      "GPU prices and their sources:",
+      "L4 (NVIDIA L4, g6.xlarge): $1.0064 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.",
+      "L40S (NVIDIA L40S, g6e.xlarge): $2.327 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.",
+      "H100 (NVIDIA H100, p5.4xlarge): $8.60 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.",
+      "Speed figures the measuring job did not report come from the file's table, marked estimated: Claude's estimates for vLLM serving (5 Dec 2026), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.",
+      "doc-type-classify: worth measuring, estimated, if quality holds. Priced with qwen3.5-4b. Today $4,867 a month. Saving a month: low $1,963, expected $2,629, high $2,986. If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.",
+      "invoice-extract: worth measuring, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $2,738 a month. Saving a month: low $46, expected $606, high $900. If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.",
+      "supplier-date-extract: measure to know, estimated, if quality holds. Not priced; its first candidate is qwen3.5-0.8b. Today $1,217 a month. No candidate is priced at this process's goal, and one is not estimated at it: measure it.",
+      "ticket-fields: unlikely to pay, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $152 a month. Saving a month: low -$2,281, expected -$1,850, high -$1,634. If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay. Its throughput is estimated, from the defaults file's table: not measured."
+    ]
+  },
+  "data_flows": {
+    "title": "4. Where the data goes today",
+    "providers": [
+      {
+        "provider": "anthropic",
+        "calls": 98320,
+        "models": [
+          "claude-haiku-5",
+          "claude-opus-5",
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "provider": "openai",
+        "calls": 12000,
+        "models": [
+          "gpt-5.6-luna"
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "kind": "langfuse",
+        "name": "Langfuse (cloud)",
+        "host": "https://cloud.langfuse.com",
+        "calls": 98320,
+        "with_content": 0,
+        "redacted": 37,
+        "read_with": [
+          {
+            "privacy": "strict",
+            "content": "none",
+            "reads": 1,
+            "cleared": 0
+          }
+        ]
+      },
+      {
+        "kind": "otel",
+        "name": "otel export",
+        "host": null,
+        "calls": 12000,
+        "with_content": 0,
+        "redacted": 5,
+        "read_with": [
+          {
+            "privacy": "strict",
+            "content": "none",
+            "reads": 1,
+            "cleared": 0
+          }
+        ]
+      }
+    ],
+    "region": "eu-central-1",
+    "lines": [
+      "The calls went to anthropic (98,320 calls: claude-haiku-5, claude-opus-5, claude-sonnet-5-5); openai (12,000 calls: gpt-5.6-luna).",
+      "The traces do not record the region a provider served each call from: the company's agreement with each provider says where it runs.",
+      "The measuring job runs only on the company's own machine: its own GPU, or a cloud account the company owns. The region configured for this audit, for a job in the company's own AWS account, is eu-central-1.",
+      "The measuring job's record says it ran in the company's own AWS account, in eu-central-1."
+    ]
+  },
+  "not_measured": {
+    "title": "5. What was not measured, and why",
+    "quality_measured": false,
+    "quality_sources": [
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for product-spec-fields, JSON of 5 to 9 product specs with units",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for address-normalize, JSON of 7 address parts",
+      "our own run on synthetic tasks of the same kind (4 Dec 2026): the largest system our own runs tried, for when the 4B does not fit"
+    ],
+    "speed_source": "money defaults (written 5 Dec 2026), Claude's estimates for vLLM serving (5 Dec 2026), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.",
+    "lines": [
+      "In this audit the quality of a cheaper model on the company's own cases was not measured, because the store holds no prompt or answer.",
+      "So no process here has a measured verdict (move, close call or keep).",
+      "The map estimated a verdict for invoice-extract, doc-type-classify, ticket-fields and supplier-date-extract; an estimated saving holds only if the candidate model's quality holds on the company's own cases.",
+      "The quality side of each estimated verdict rests on our own runs on synthetic tasks of the same kinds, listed in the estimates written 6 Dec 2026, not on the company's cases; the task names below are those synthetic tasks, not this audit's processes:",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for doc-type-classify, a label out of 5.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for email-triage, a label out of 8.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for supplier-date-extract, JSON of 3 fields.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for invoice-extract, JSON of 4 fields, and for po-matching.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for ticket-fields, JSON of 4 fields, and for refund-decision.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for product-spec-fields, JSON of 5 to 9 product specs with units.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the system the ladder chose for address-normalize, JSON of 7 address parts.",
+      "Source: our own run on synthetic tasks of the same kind (4 Dec 2026): the largest system our own runs tried, for when the 4B does not fit.",
+      "The speed side rests on the money defaults (written 5 Dec 2026), Claude's estimates for vLLM serving (5 Dec 2026), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.",
+      "Not measurable, so mapped only: order-change-agent: its output is tool calls; it makes several model calls a request."
+    ]
+  },
+  "method": {
+    "title": "6. The method",
+    "lines": [
+      "The ladder: the measuring job runs the open Qwen3.5 models (0.8B, 2B, 4B and 9B) on vLLM on one GPU, under the capped JSON grammar, each case answered twice. Its throughput stage raises the requests in flight until a point fails the speed goal; c* is the most requests one GPU held within the goal.",
+      "vLLM's batch-invariant mode was off: vLLM refuses it for Qwen3.5 on the L4, so two answers to one case can differ slightly between runs.",
+      "The money model: a request holds a slot for W = time to first token + output tokens ÷ decode tokens a second; requests in flight N = peak rate × W; GPUs = N × 1.3 (headroom) ÷ c*, rounded up, at least 1, plus a spare GPU when the uptime goal is 99.9% or more.",
+      "Net saving a month = today's cost − (GPUs + running at 5% of the GPU cost + operations + upkeep + fallback to the hosted model), a month being 730 hours.",
+      "Three cases: the expected one, a low (pessimistic) one with throughput ×0.75, upkeep ×2 and 10% fallback, and a high one with throughput ×1.25, upkeep ×0.5 and 2% fallback; the expected case takes ×1, ×1 and 5%.",
+      "Measured outcome: move when even the low case saves and the expected saving is at least the larger of $250 and 10% of today's cost; keep when the expected case saves nothing or costs more; close call otherwise.",
+      "Estimated outcome: worth measuring when the expected saving, if quality holds, meets the same bar; unlikely to pay when it does not; measure to know when the speed table holds no estimate at the process's speed goal. An estimate never says move.",
+      "Today's cost prices only the uncached input and the output until the price table has cache rates: a floor, the safe side for a saving.",
+      "No quality verdict was measured in this audit, so the gates, the bootstrap, settled cases and two-person agreement did not apply."
+    ]
+  },
+  "measured_when": {
+    "title": "7. When each figure was measured, and what would change it",
+    "items": [
+      {
+        "figure": "Costs, volumes, speeds and errors from the traces",
+        "when": "the 30 days to 30 Nov 2026 (30 days covered)",
+        "would_change": "a prompt change, a new model, or a doubling or halving of volume changes the costs and rates"
+      },
+      {
+        "figure": "GPU prices",
+        "when": "checked 5 Dec 2026",
+        "would_change": "a price change, or the company's own discount, entered in the defaults file"
+      },
+      {
+        "figure": "Estimated throughput",
+        "when": "the defaults file's table, written 5 Dec 2026",
+        "would_change": "a measurement of the candidate on a GPU, which always wins over the table"
+      },
+      {
+        "figure": "Candidate models for each task shape",
+        "when": "the estimates file, written 6 Dec 2026",
+        "would_change": "a new open model family"
+      },
+      {
+        "figure": "Anthropic's bill",
+        "when": "31 Oct 2026 to 30 Nov 2026",
+        "would_change": "a new bill period"
+      }
+    ],
+    "lines": [
+      "This report was made on 6 Dec 2026."
+    ]
+  },
+  "data_handling": {
+    "title": "8. The data-handling record",
+    "calls_read": 110320,
+    "items_redacted": 42,
+    "calls_with_content": 0,
+    "predictions_imported": 0,
+    "settled_answers": 0,
+    "left": [],
+    "close_record": null,
+    "job_record": {
+      "record": "measuring_job",
+      "path": "measuring-job/deletion-record.json",
+      "job_id": "job-01JSYNTHETIC0000000000000",
+      "mode": "aws",
+      "region": "eu-central-1",
+      "started_at": "2026-11-30T09:00:00Z",
+      "finished_at": "2026-11-30T09:04:10Z",
+      "deleted": [
+        {
+          "what": "instance i-0abc123def4567890",
+          "bytes": null,
+          "how": "terminated",
+          "verified": true,
+          "evidence": "instance_state_terminated"
+        },
+        {
+          "what": "bucket objects cledion-job-synthetic",
+          "bytes": null,
+          "how": "deleted",
+          "verified": true,
+          "evidence": "head_bucket_http_404"
+        },
+        {
+          "what": "stack cledion-job-synthetic",
+          "bytes": null,
+          "how": "deleted",
+          "verified": true,
+          "evidence": "describe_stacks_not_found"
+        }
+      ],
+      "kept": [
+        {
+          "path": "result.json",
+          "bytes": 2048,
+          "sha256": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "all_verified": true,
+      "key_source": null,
+      "left_in_place": []
+    },
+    "not_printed": [],
+    "lines": [
+      "Read: Langfuse (cloud), of kind langfuse, 98,320 calls; otel export, of kind otel, 12,000 calls; 110,320 calls in all.",
+      "Redacted before anything was stored: 42 items (secrets at every level; email addresses and phone numbers too where a read ran at the strict level).",
+      "Every read the store records, finished or not, used audit.toml's privacy = \"strict\" and content = \"none\": 2 reads.",
+      "The store holds no prompt or answer content.",
+      "The outbox is empty.",
+      "Two deletion records belong to an audit: the measuring job's (measuring-job/deletion-record.json) covers what the job made for its run, in the company's own AWS account or on its own GPU; close's (deletion-record.json) covers the store and the files on this machine.",
+      "The measuring job's deletion record is in measuring-job/deletion-record.json: it says the job started 30 Nov 2026, finished 30 Nov 2026, and ran in the company's own AWS account, in eu-central-1; every deletion reported verified: yes.",
+      "This report cannot check who wrote this record, where, or what it says was deleted: its deletions and their checks are printed as the record's own claim.",
+      "The record names job job-01JSYNTHETIC0000000000000, which nothing else in this folder records.",
+      "The files the record says the job kept have 1 distinct SHA-256 digest, and answers import stored no predictions for this audit to compare with, so nothing this report can check ties the record to this audit.",
+      "The record lists as deleted: instance i-0abc123def4567890, terminated, reported verified gone (check: instance state terminated).",
+      "The record lists as deleted: bucket objects cledion-job-synthetic, deleted, reported verified gone (check: head bucket http 404).",
+      "The record lists as deleted: stack cledion-job-synthetic, deleted, reported verified gone (check: describe stacks not found).",
+      "Kept: the record says the job brought 1 file (2,048 bytes) back to the audit folder, named with its SHA-256 in report.json.",
+      "No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the record shows only what it says the job made and deleted.",
+      "Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report."
+    ]
+  }
+}

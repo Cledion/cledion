@@ -1,0 +1,962 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScanFile",
+  "description": "The scan of one repository.\n\nThe contract with the tracer and the join:\n\n- A process's key is `code:<path>::<function>`. `path` is relative to the repository root,\n  with `/` separators. `function` is the qualified name inside the file: `Class.method`,\n  `function`, `outer.<locals>.inner` for a nested Python function, or `<module>` for code at\n  the top level.\n- The tracer writes OpenTelemetry's stable `code.file.path` (absolute, at run time),\n  `code.function.name` (`<module>.<qualname>`) and `code.line.number`, and\n  `cledion.code.callers`: up to three further frames of the app, each `path:qualname:line`.\n- The join: a trace's absolute path matches a scanned `path` by the longest common path\n  suffix of at least one whole component, case kept on Unix and folded on Windows; its\n  function name matches when it equals the scanned `function` or ends with `.` and it; two\n  equally good matches make no join, and the case is counted.",
+  "type": "object",
+  "properties": {
+    "call_sites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CallSite"
+      }
+    },
+    "commit": {
+      "description": "The commit `.git/HEAD` names, when the folder has one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "key_places": {
+      "description": "Hard-coded keys: their place and kind only, never their value.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/KeyPlace"
+      }
+    },
+    "kind": {
+      "type": "string"
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Process"
+      }
+    },
+    "repository": {
+      "description": "The repository folder's name.",
+      "type": "string"
+    },
+    "scanned_at": {
+      "description": "When the scan ran (RFC 3339, UTC).",
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "tracer": {
+      "$ref": "#/$defs/TracerStep"
+    },
+    "understanding": {
+      "description": "Present when `--understand` ran: the provider, the model and what it spent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnderstandingRun"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "wrappers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Wrapper"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "repository",
+    "scanned_at",
+    "counts",
+    "call_sites",
+    "processes",
+    "wrappers",
+    "key_places",
+    "tracer"
+  ],
+  "$defs": {
+    "Answer": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "description": "For `json`: the top-level fields, when the schema is a Pydantic model, a zod object or a\ndict literal defined in the repository.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "labels": {
+          "description": "For `label`: how many labels the `Literal`, `Enum` or zod enum allows.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "schema": {
+          "description": "The schema's name, when it is a class or a constant.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/AnswerShape"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "shape"
+      ]
+    },
+    "AnswerShape": {
+      "description": "The shape of a call's answer.",
+      "type": "string",
+      "enum": [
+        "json",
+        "label",
+        "tools",
+        "free_text",
+        "embedding",
+        "unknown"
+      ]
+    },
+    "CallSite": {
+      "description": "One AI call in the code.",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/Answer"
+        },
+        "facts": {
+          "$ref": "#/$defs/CodeFacts"
+        },
+        "function": {
+          "description": "The qualified name inside the file, or `<module>`.",
+          "type": "string"
+        },
+        "library": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "method": {
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelRef"
+        },
+        "path": {
+          "description": "Relative to the repository root, with `/`.",
+          "type": "string"
+        },
+        "prompt_hash": {
+          "description": "The template hash of a plain literal system prompt, as `cledion-traces` makes it from a\ntrace (numbers blanked, spaces collapsed, SHA-256, first 12 hex). Never the text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "function",
+        "line",
+        "provider",
+        "library",
+        "method",
+        "model",
+        "answer",
+        "stream",
+        "facts"
+      ]
+    },
+    "CodeFacts": {
+      "description": "What the code says about a call, for the rules.",
+      "type": "object",
+      "properties": {
+        "calls_in_function": {
+          "description": "How many AI calls its function makes.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "images": {
+          "description": "An image part is built (`image_url`, `input_image`, a base64 image block).",
+          "type": "boolean"
+        },
+        "loop": {
+          "description": "The call sits in a loop that feeds tool results or answers back in.",
+          "type": "boolean"
+        },
+        "max_output_tokens": {
+          "description": "A literal maximum output length.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "retries": {
+          "description": "A literal retry count.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "retries_unbounded": {
+          "description": "Retried with no limit: a `while True` around a `try`, or `@retry` with no `stop`.",
+          "type": "boolean"
+        },
+        "string_parsed": {
+          "description": "The answer text is cut by string methods or regular expressions.",
+          "type": "boolean"
+        },
+        "temperature": {
+          "description": "A literal temperature.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "timeout": {
+          "description": "A literal timeout, as written (seconds in Python, often milliseconds in JavaScript).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "timeout_set": {
+          "description": "Whether any timeout is given, literal or not.",
+          "type": "boolean"
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tools"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_text_in_system": {
+          "description": "A function parameter or a request field is put into the system prompt.",
+          "type": "boolean"
+        },
+        "validated": {
+          "description": "The answer goes through a schema (`.parse`, `model_validate`, `zod.parse`,\n`with_structured_output`).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "images",
+        "loop",
+        "calls_in_function",
+        "validated",
+        "string_parsed",
+        "timeout_set",
+        "retries_unbounded",
+        "user_text_in_system"
+      ]
+    },
+    "Counts": {
+      "description": "What the scan read, and what it left out, by reason.",
+      "type": "object",
+      "properties": {
+        "files_by_language": {
+          "description": "Files scanned, by language: `python`, `javascript`, `typescript`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "left_out_files": {
+          "description": "Files left out, by reason: `test`, `env_file`, `key_file`, `too_large`, `binary`,\n`link`, `unreadable`, `parse_timeout`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "left_out_folders": {
+          "description": "Folders left out whole, by name (`node_modules`, `tests`, `.git`): never walked.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "not_scanned": {
+          "description": "Source files of other languages, by extension (`.go`, `.java`): counted, not scanned.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "scanned": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "files_by_language",
+        "scanned",
+        "not_scanned",
+        "left_out_files",
+        "left_out_folders"
+      ]
+    },
+    "Decision": {
+      "type": "string",
+      "enum": [
+        "can_move",
+        "test_first",
+        "keep"
+      ]
+    },
+    "Feed": {
+      "type": "string",
+      "enum": [
+        "code_branch",
+        "stored_data",
+        "person",
+        "another_model_call",
+        "api_caller"
+      ]
+    },
+    "Input": {
+      "type": "string",
+      "enum": [
+        "user_text",
+        "document",
+        "record_fields",
+        "retrieved_documents",
+        "images",
+        "conversation",
+        "tool_results"
+      ]
+    },
+    "KeyPlace": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "The detector's kind: `api_key`, `token`, `private_key`, `connection`, `password`...",
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line",
+        "kind"
+      ]
+    },
+    "Level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "ModelRef": {
+      "description": "Where a call's model comes from.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unknown"
+          ]
+        },
+        {
+          "description": "The code names it: a model id (letters, digits, `.`, `-`, `_`, `:`, `/`, at most 100).",
+          "type": "object",
+          "properties": {
+            "literal": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "literal"
+          ]
+        },
+        {
+          "description": "A setting: `os.environ[\"X\"]`, `os.getenv(\"X\")`, `process.env.X`.",
+          "type": "object",
+          "properties": {
+            "setting": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "setting"
+          ]
+        },
+        {
+          "description": "A constant of the file; `literal` when it is a string assigned once in the same file.",
+          "type": "object",
+          "properties": {
+            "constant": {
+              "type": "object",
+              "properties": {
+                "literal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "constant"
+          ]
+        }
+      ]
+    },
+    "Outcome": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "description": "The first candidate of `estimates.json` for the answer's shape, when it has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reasons"
+      ]
+    },
+    "Problem": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ProblemSource"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "path",
+        "line",
+        "source"
+      ]
+    },
+    "ProblemKind": {
+      "description": "The kinds of problem the logic lists.",
+      "type": "string",
+      "enum": [
+        "large_model_simple_task",
+        "string_parsed_no_schema",
+        "not_validated",
+        "unbounded_input",
+        "no_cache_identical_calls",
+        "retries_unbounded",
+        "no_timeout",
+        "user_text_in_system",
+        "hard_coded_key",
+        "model_name_scattered",
+        "old_model"
+      ]
+    },
+    "ProblemSource": {
+      "oneOf": [
+        {
+          "description": "From the code.",
+          "type": "string",
+          "const": "code"
+        },
+        {
+          "description": "From the model's reading only.",
+          "type": "string",
+          "const": "model"
+        }
+      ]
+    },
+    "Process": {
+      "description": "One AI process: a call site's function, or a caller of a wrapper.",
+      "type": "object",
+      "properties": {
+        "approximate": {
+          "description": "True when the process was found through a wrapper, by name and import.",
+          "type": "boolean"
+        },
+        "call_sites": {
+          "description": "The calls it makes: indices into `call_sites`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "caller_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "disagrees": {
+          "description": "The fields where the model's reading and the code disagree, and `problem:<kind>` for a\nproblem the code checked and did not find; the code wins.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "function": {
+          "type": "string"
+        },
+        "key": {
+          "description": "`code:<path>::<function>`, the key the join makes from traces.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          }
+        },
+        "read_error": {
+          "description": "The provider's error code, when the call failed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "read_status": {
+          "$ref": "#/$defs/ReadStatus"
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slice_cut": {
+          "description": "What was cut from the code the model read, when the slice was over its cap, and each\nfile it names that was refused, with the reason (`link` for a link on the way).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "via_wrapper": {
+          "description": "For a caller of a wrapper: the wrapper's key, and the lines it calls it on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "path",
+        "function",
+        "call_sites",
+        "caller_lines",
+        "approximate",
+        "read_status",
+        "slice_cut",
+        "disagrees",
+        "outcome",
+        "problems"
+      ]
+    },
+    "ReadStatus": {
+      "oneOf": [
+        {
+          "description": "A model read it.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "No `--understand`, or no key: the code facts alone.",
+          "type": "string",
+          "const": "not_read_by_a_model"
+        },
+        {
+          "description": "The model's answer failed the schema twice.",
+          "type": "string",
+          "const": "answer_invalid"
+        },
+        {
+          "description": "The call failed (its code is kept in `read_error`).",
+          "type": "string",
+          "const": "call_failed"
+        },
+        {
+          "description": "Past `--max-processes`.",
+          "type": "string",
+          "const": "over_the_cap"
+        }
+      ]
+    },
+    "Reading": {
+      "description": "The model's answers about one process, as it gave them.",
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/Level"
+        },
+        "feeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feed"
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SeenProblem"
+          }
+        },
+        "purpose": {
+          "description": "One sentence, at most 200 characters.",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "wrong_answer_cost": {
+          "$ref": "#/$defs/Level"
+        },
+        "wrong_answer_why": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "task",
+        "inputs",
+        "feeds",
+        "wrong_answer_cost",
+        "wrong_answer_why",
+        "problems",
+        "confidence"
+      ]
+    },
+    "Reason": {
+      "description": "A rule that fired, with the facts and lines that made it fire.",
+      "type": "object",
+      "properties": {
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "facts",
+        "lines"
+      ]
+    },
+    "SeenProblem": {
+      "description": "A problem the model saw, with its line.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "line"
+      ]
+    },
+    "Task": {
+      "type": "string",
+      "enum": [
+        "classify",
+        "extract",
+        "transform",
+        "translate",
+        "summarise",
+        "write_for_person",
+        "answer_from_documents",
+        "act_with_tools",
+        "write_code",
+        "embed",
+        "other"
+      ]
+    },
+    "Tools": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many, when the list is written out.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "forced": {
+          "description": "Whether the call forces one (`tool_choice`).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "forced"
+      ]
+    },
+    "TracerEntry": {
+      "description": "Where to add the tracer's one line.",
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "description": "Up to three candidates, when it is not sure.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "file": {
+          "description": "The file the scan believes starts the app, when it is sure of one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "The line to add.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "candidates",
+        "line"
+      ]
+    },
+    "TracerStep": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TracerEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "python": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TracerEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "UnderstandingRun": {
+      "description": "What `--understand` spent.",
+      "type": "object",
+      "properties": {
+        "cost_usd": {
+          "description": "At the model's list price; `None` for a model the price table does not hold.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_tokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "processes_read": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "processes_read",
+        "input_tokens",
+        "output_tokens"
+      ]
+    },
+    "Wrapper": {
+      "description": "A function called from two or more places in the scanned files: its callers are the\nprocesses.",
+      "type": "object",
+      "properties": {
+        "callers": {
+          "description": "Every caller found.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "function": {
+          "type": "string"
+        },
+        "key": {
+          "description": "`code:<path>::<function>`.",
+          "type": "string"
+        },
+        "level": {
+          "description": "1: it makes the call; 2: it calls a wrapper.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "listed": {
+          "description": "The callers made processes: at most 500; the rest are counted in `callers` only.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "path",
+        "function",
+        "level",
+        "callers",
+        "listed"
+      ]
+    }
+  }
+}

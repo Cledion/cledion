@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.audit_confirmed_card",
+  "card": {
+    "id": "01JCARD000000000000000000",
+    "process_key": "name:doc-type-classify",
+    "status": "confirmed",
+    "task": "Sort each incoming document into one of five types",
+    "input_kind": "text",
+    "output_kind": "label",
+    "input_fields": [],
+    "output_fields": [
+      {
+        "name": "category",
+        "kind": "choice",
+        "required": true,
+        "description": "The document's type"
+      }
+    ],
+    "rules": [],
+    "error_cost": "medium",
+    "error_cost_note": "",
+    "labelers": "document intake staff",
+    "data_rights": "allowed",
+    "data_rights_note": "Synthetic data made for the test.",
+    "users_are_subjects": false,
+    "open_questions": [],
+    "sample_trace_ids": [
+      "t1"
+    ],
+    "drafted_with": "template",
+    "prompt_sha": null,
+    "tokens_in": null,
+    "tokens_out": null,
+    "cost_usd": null,
+    "drafted_at": "2026-12-05T12:00:00Z",
+    "confirmed_at": "2026-12-05T12:00:00Z",
+    "updated_at": "2026-12-05T12:00:00Z"
+  }
+}

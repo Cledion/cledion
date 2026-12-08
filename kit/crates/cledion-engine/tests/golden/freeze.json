@@ -1,0 +1,23 @@
+{
+  "id": "<test set id>",
+  "version": 2,
+  "cutoff_at": "2026-11-17T00:00:00Z",
+  "newest_at": "2026-11-30T00:45:03Z",
+  "window_weeks": 2,
+  "case_count": 333,
+  "cases_sha256": "<cases sha256>",
+  "canary": "<canary>",
+  "counts": {
+    "traces": 700,
+    "unusable": 19,
+    "in_window": 333,
+    "near_duplicates": 0,
+    "cases": 333,
+    "groups": 171,
+    "older": 348,
+    "held_back": 0,
+    "free_for_training": 348
+  },
+  "export_path": null,
+  "created_at": "<store time>"
+}

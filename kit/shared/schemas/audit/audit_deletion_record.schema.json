@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeletionRecord",
+  "description": "`deletion-record.json`; while `close` runs, `deletion-record.partial.json`.",
+  "type": "object",
+  "properties": {
+    "all_verified": {
+      "type": "boolean"
+    },
+    "audit": {
+      "type": "string"
+    },
+    "deleted": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Deleted"
+      }
+    },
+    "finished_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kept": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Kept"
+      }
+    },
+    "key_source": {
+      "$ref": "#/$defs/KeySource"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "left_in_place": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Left"
+      }
+    },
+    "planned": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Planned"
+      }
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "started_at": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "audit",
+    "key_source",
+    "started_at",
+    "deleted",
+    "planned",
+    "kept",
+    "left_in_place",
+    "all_verified"
+  ],
+  "$defs": {
+    "Deleted": {
+      "description": "Something `close` deleted; `verified` when a check after the whole close found it gone.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "method": {
+          "$ref": "#/$defs/Method"
+        },
+        "path": {
+          "type": "string"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "method",
+        "verified"
+      ]
+    },
+    "Kept": {
+      "description": "Something `close` kept, by its hash.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "KeySource": {
+      "description": "Where the store key came from: the folder's key file, or `CLEDION_AUDIT_KEY`.",
+      "type": "string",
+      "enum": [
+        "file",
+        "environment"
+      ]
+    },
+    "Left": {
+      "description": "A file in the folder the tool did not write; `close` leaves it where it is.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes"
+      ]
+    },
+    "Method": {
+      "description": "How `close` deleted a file.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "overwritten_then_removed",
+            "removed"
+          ]
+        },
+        {
+          "description": "Gone before `close` reached it: absent when it planned, or removed by a run that stopped.",
+          "type": "string",
+          "const": "already_gone"
+        }
+      ]
+    },
+    "Planned": {
+      "description": "Something `close` has still to delete, in a record it has not finished.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "method": {
+          "$ref": "#/$defs/Method"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "method"
+      ]
+    }
+  }
+}

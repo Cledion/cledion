@@ -1,0 +1,214 @@
+{
+  "kind": "cledion.map_planted",
+  "schema_version": "1.0.0",
+  "not_real": "Nothing in this set is real: the processes, their counts, lengths, latencies, costs and sources were made up by a program (example/traces --map-planted).",
+  "generator": {
+    "option": "--map-planted",
+    "seed": 7,
+    "anchor": "2026-11-30"
+  },
+  "processes": {
+    "premium-classify": {
+      "flags": [
+        {
+          "kind": "top_tier_on_short_output",
+          "effect_usd_month": {
+            "low": 6083.333333333333,
+            "high": 10950.0
+          }
+        }
+      ],
+      "shape": "label",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "fast-route": {
+      "flags": [],
+      "shape": "label",
+      "verdict": "measure_to_know",
+      "reason_code": "money_not_estimated_at_goal",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "repeat-lookup": {
+      "flags": [
+        {
+          "kind": "repeated_requests",
+          "effect_usd_month": {
+            "low": 760.4166666666666,
+            "high": 1520.8333333333333
+          }
+        }
+      ],
+      "shape": "label",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 137
+    },
+    "address-clean": {
+      "flags": [],
+      "shape": "normalisation",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "tie-zeta-rules": {
+      "flags": [],
+      "shape": "short_json",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "tie-alpha-open": {
+      "flags": [],
+      "shape": "short_json",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 137
+    },
+    "repeat-lookup-under": {
+      "flags": [],
+      "shape": "short_json",
+      "verdict": "worth_measuring",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "flaky-extract": {
+      "flags": [
+        {
+          "kind": "errors_and_retries",
+          "effect_usd_month": {
+            "low": 68.4375,
+            "high": 273.75
+          }
+        }
+      ],
+      "shape": "short_json",
+      "verdict": "unlikely_to_pay",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "prefix-under": {
+      "flags": [],
+      "shape": "short_json",
+      "verdict": "unlikely_to_pay",
+      "test_set_cases": 490,
+      "people_settle_expected": 49
+    },
+    "premium-tickets": {
+      "flags": [],
+      "shape": "long_json",
+      "verdict": "unlikely_to_pay",
+      "test_set_cases": 420,
+      "people_settle_expected": 42
+    },
+    "hobby-source": {
+      "flags": [
+        {
+          "kind": "source_deletes_soon",
+          "source": "langfuse",
+          "plan": "hobby",
+          "plan_assumed": true,
+          "days_left": 4.0,
+          "deleting_from": "2026-12-04"
+        }
+      ],
+      "shape": "label",
+      "verdict": "unlikely_to_pay",
+      "test_set_cases": 420,
+      "people_settle_expected": 42
+    },
+    "long-context-qa": {
+      "flags": [
+        {
+          "kind": "long_shared_prefix",
+          "effect_usd_month": {
+            "low": 3075.462962962963,
+            "high": 5535.833333333334
+          }
+        }
+      ],
+      "out_of_scope": [
+        "free_text_output"
+      ]
+    },
+    "contract-review": {
+      "flags": [
+        {
+          "kind": "source_deletes_soon",
+          "source": "langfuse",
+          "plan": "core",
+          "plan_assumed": false,
+          "days_left": 5.0,
+          "deleting_from": "2026-12-05"
+        }
+      ],
+      "out_of_scope": [
+        "too_few_cases",
+        "input_over_limit"
+      ]
+    },
+    "order-agent": {
+      "flags": [],
+      "out_of_scope": [
+        "several_calls_a_request"
+      ]
+    },
+    "reply-writer": {
+      "flags": [],
+      "out_of_scope": [
+        "free_text_output"
+      ]
+    },
+    "scan-reader": {
+      "flags": [],
+      "out_of_scope": [
+        "image_or_audio_input"
+      ]
+    },
+    "rare-lookup": {
+      "flags": [
+        {
+          "kind": "source_deletes_soon",
+          "source": "langsmith",
+          "plan": null,
+          "plan_assumed": false,
+          "days_left": 4.0,
+          "deleting_from": "2026-12-04"
+        }
+      ],
+      "out_of_scope": [
+        "too_few_cases"
+      ]
+    }
+  },
+  "ranking": [
+    "premium-classify",
+    "repeat-lookup",
+    "address-clean",
+    "tie-zeta-rules",
+    "tie-alpha-open",
+    "repeat-lookup-under",
+    "fast-route",
+    "flaky-extract",
+    "prefix-under",
+    "premium-tickets",
+    "hobby-source"
+  ],
+  "mapped_only": [
+    "long-context-qa",
+    "contract-review",
+    "order-agent",
+    "reply-writer",
+    "scan-reader",
+    "rare-lookup"
+  ],
+  "proposed": [
+    "premium-classify",
+    "repeat-lookup",
+    "address-clean",
+    "tie-zeta-rules",
+    "tie-alpha-open"
+  ]
+}

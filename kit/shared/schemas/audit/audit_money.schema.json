@@ -1,0 +1,699 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MoneyFile",
+  "description": "`map/money.json`: the money model's figures for each process it priced, as `map/map.json`\nholds them, with the map and the defaults they were made from; the report prints them.",
+  "type": "object",
+  "properties": {
+    "audit": {
+      "type": "string"
+    },
+    "defaults_file": {
+      "description": "`money-defaults.json` when the folder holds one, else `bundled`.",
+      "type": "string"
+    },
+    "defaults_sha256": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "map_sha256": {
+      "description": "The SHA-256 of the `map/map.json` the figures were taken from.",
+      "type": "string"
+    },
+    "processes": {
+      "description": "Each priced process's choice, as the map's estimate holds it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProcessChoice"
+      }
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "traces": {
+      "description": "The calls the store held in the window.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "window_end": {
+      "description": "The clock when the figures were made, or `audit.toml`'s `window_end`.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "audit",
+    "generated_at",
+    "window_end",
+    "traces",
+    "map_sha256",
+    "defaults_file",
+    "defaults_sha256",
+    "processes"
+  ],
+  "$defs": {
+    "Assumption": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/AssumptionValue"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "value",
+        "unit",
+        "source"
+      ]
+    },
+    "AssumptionValue": {
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Basis": {
+      "description": "Whether a measurement on the company's own cases stands behind a process.",
+      "oneOf": [
+        {
+          "description": "A verdict measured the candidate's quality and speed: move, close call or keep.",
+          "type": "string",
+          "const": "measured"
+        },
+        {
+          "description": "The map's estimate, nothing measured: only worth measuring or unlikely to pay, if quality\nholds.",
+          "type": "string",
+          "const": "estimated"
+        }
+      ]
+    },
+    "BatchSizing": {
+      "description": "A batch process in one case: GPUs started per run and stopped after it.",
+      "type": "object",
+      "properties": {
+        "copies": {
+          "description": "Copies run side by side so that one run, with headroom, ends by the deadline.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "copy_hours_per_run": {
+          "description": "Copy-hours one run takes.",
+          "type": "number",
+          "format": "double"
+        },
+        "deadline_hours": {
+          "type": "number",
+          "format": "double"
+        },
+        "gpu_hours_month": {
+          "type": "number",
+          "format": "double"
+        },
+        "gpus": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "hours_per_run": {
+          "type": "number",
+          "format": "double"
+        },
+        "tokens_month": {
+          "type": "number",
+          "format": "double"
+        },
+        "tokens_per_s_per_copy": {
+          "description": "Input and output tokens a second of one model copy in this case.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tokens_month",
+        "tokens_per_s_per_copy",
+        "copy_hours_per_run",
+        "deadline_hours",
+        "copies",
+        "hours_per_run",
+        "gpus",
+        "gpu_hours_month"
+      ]
+    },
+    "Case": {
+      "type": "object",
+      "properties": {
+        "break_even_requests_month": {
+          "description": "Requests a month at which the saving is zero, with the GPUs this case sized; `None` when\ntoday's cost is zero, or above the 1e12 requests a month a process may claim.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "factors": {
+          "$ref": "#/$defs/CaseFactors"
+        },
+        "fallback_from": {
+          "$ref": "#/$defs/FallbackFrom"
+        },
+        "fallback_share": {
+          "description": "The larger of the case's `factors.fallback_share` and the cut rate measured at the\ndeployment's c* online, or at the batch point for batch; the factor alone when the sweep\nhas no point at the deployment's c* (`cut_rate_not_measured_at_capacity`).",
+          "type": "number",
+          "format": "double"
+        },
+        "lines": {
+          "$ref": "#/$defs/CostLines"
+        },
+        "payback_months": {
+          "description": "`None` when there is nothing to earn back or no saving to earn it with.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "saving_usd_month": {
+          "description": "Today minus self-hosted; negative when self-hosting costs more.",
+          "type": "number",
+          "format": "double"
+        },
+        "self_hosted_usd_month": {
+          "type": "number",
+          "format": "double"
+        },
+        "sizing": {
+          "$ref": "#/$defs/CaseSizing"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "factors",
+        "sizing",
+        "fallback_share",
+        "fallback_from",
+        "lines",
+        "self_hosted_usd_month",
+        "saving_usd_month"
+      ]
+    },
+    "CaseFactors": {
+      "description": "The factors of one case.",
+      "type": "object",
+      "properties": {
+        "fallback_share": {
+          "description": "Share of today's cost still spent on the hosted model.",
+          "type": "number",
+          "format": "double"
+        },
+        "throughput": {
+          "description": "Multiplies c* and batch tokens a second.",
+          "type": "number",
+          "format": "double"
+        },
+        "upkeep": {
+          "description": "Multiplies every upkeep item.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "throughput",
+        "upkeep",
+        "fallback_share"
+      ]
+    },
+    "CaseSizing": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "online": {
+              "$ref": "#/$defs/OnlineSizing"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "online"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "batch": {
+              "$ref": "#/$defs/BatchSizing"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "batch"
+          ]
+        }
+      ]
+    },
+    "Cases": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/Case"
+        },
+        "high": {
+          "$ref": "#/$defs/Case"
+        },
+        "low": {
+          "$ref": "#/$defs/Case"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "expected",
+        "high"
+      ]
+    },
+    "CostLines": {
+      "description": "One process's cost lines, dollars a month.",
+      "type": "object",
+      "properties": {
+        "evaluation": {
+          "type": "number",
+          "format": "double"
+        },
+        "fallback": {
+          "type": "number",
+          "format": "double"
+        },
+        "gpus": {
+          "type": "number",
+          "format": "double"
+        },
+        "labelling": {
+          "type": "number",
+          "format": "double"
+        },
+        "new_base_model": {
+          "type": "number",
+          "format": "double"
+        },
+        "operations": {
+          "type": "number",
+          "format": "double"
+        },
+        "rescoring": {
+          "type": "number",
+          "format": "double"
+        },
+        "retraining": {
+          "type": "number",
+          "format": "double"
+        },
+        "running": {
+          "type": "number",
+          "format": "double"
+        },
+        "today": {
+          "type": "number",
+          "format": "double"
+        },
+        "triage": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "today",
+        "gpus",
+        "running",
+        "operations",
+        "labelling",
+        "evaluation",
+        "rescoring",
+        "retraining",
+        "new_base_model",
+        "triage",
+        "fallback"
+      ]
+    },
+    "FallbackFrom": {
+      "description": "Which share set a case's fallback line.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "defaults"
+          ]
+        },
+        {
+          "description": "The replies cut at the token limit at the sweep point the candidate is sized on (the\ndeployment's c* online, the batch point for batch) fall back to the hosted model.",
+          "type": "string",
+          "const": "cut_rate"
+        }
+      ]
+    },
+    "OnlineSizing": {
+      "description": "The always-on GPUs of one deployment in one case.",
+      "type": "object",
+      "properties": {
+        "concurrency_per_copy": {
+          "description": "c* of one model copy in this case (the measured or estimated c* × the case's factor).",
+          "type": "number",
+          "format": "double"
+        },
+        "copies": {
+          "description": "Model copies, spare included.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "gpu_hours_month": {
+          "type": "number",
+          "format": "double"
+        },
+        "gpus": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "in_flight_peak": {
+          "description": "N, requests in flight at the busiest minute.",
+          "type": "number",
+          "format": "double"
+        },
+        "spare": {
+          "type": "boolean"
+        },
+        "upper_bound": {
+          "description": "Sized on a c* that is only a lower bound: at most this many.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "in_flight_peak",
+        "concurrency_per_copy",
+        "copies",
+        "spare",
+        "gpus",
+        "gpu_hours_month",
+        "upper_bound"
+      ]
+    },
+    "Outcome": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "move",
+            "close_call",
+            "keep"
+          ]
+        },
+        {
+          "description": "An estimated process whose expected saving, if quality holds, meets the move bar.",
+          "type": "string",
+          "const": "worth_measuring"
+        },
+        {
+          "description": "An estimated process that does not.",
+          "type": "string",
+          "const": "unlikely_to_pay"
+        }
+      ]
+    },
+    "ProcessChoice": {
+      "description": "One process across its candidates: the first, in the order given, that is priced.",
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProcessMoney"
+          }
+        },
+        "chosen": {
+          "description": "The index in `candidates` of the one the process is priced with.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "outcome": {
+          "description": "Keep (unlikely to pay when estimated) when no candidate fits; `None` when one is still to\nbe measured.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "reason",
+        "candidates"
+      ]
+    },
+    "ProcessMoney": {
+      "type": "object",
+      "properties": {
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assumption"
+          }
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "cases": {
+          "description": "`None` when the candidate is not priced at this goal (`reason_code` says why).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cases"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checks": {
+          "description": "Codes where the candidate misses a goal the sizing does not cover (`ttft_above_goal`), or\nwhere its cut rate is not measured at the deployment's c*\n(`cut_rate_not_measured_at_capacity`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hold_seconds": {
+          "description": "W, seconds one request holds a slot (online only; left out when not finite).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "in_flight_peak": {
+          "description": "This process's own requests in flight at its peak (online only).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "one_time_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "outcome": {
+          "description": "`None` when the candidate is not priced: [`evaluate_candidates`] decides the process.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "premise": {
+          "description": "What the figures assume and nothing measured: `if quality holds` for an estimated process.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "process_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "description": "`money_goal_not_met`, `money_not_estimated_at_goal` or `money_no_throughput` when the\ncandidate is not priced.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "throughput": {
+          "$ref": "#/$defs/UsedThroughput"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "basis",
+        "throughput",
+        "one_time_usd",
+        "reason",
+        "checks",
+        "assumptions"
+      ]
+    },
+    "Source": {
+      "description": "Where an assumption's value came from.",
+      "oneOf": [
+        {
+          "description": "The measuring job (the verdict's throughput).",
+          "type": "string",
+          "const": "measurement"
+        },
+        {
+          "description": "The company's traces.",
+          "type": "string",
+          "const": "traces"
+        },
+        {
+          "description": "The money defaults file; a throughput from it is an estimate.",
+          "type": "string",
+          "const": "defaults"
+        },
+        {
+          "description": "Set in the audit's inputs: a goal the company named, its own quote.",
+          "type": "string",
+          "const": "given"
+        }
+      ]
+    },
+    "UsedThroughput": {
+      "description": "What the model used for speed, and whether it was measured or estimated.",
+      "type": "object",
+      "properties": {
+        "batch_tokens_per_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "cut_rate_at_batch_point": {
+          "description": "The share of replies cut at the sweep point the batch rate came from (a measured one).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "cut_rate_at_deployment_max_concurrency": {
+          "description": "The share of replies cut at the token limit at the sweep point of the deployment's c*, the\nc* its copies are sized on: the fallback's floor. `None` when c* is not measured or the\nsweep has no point there (`cut_rate_not_measured_at_capacity`): then no cut rate floors it.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "decode_tokens_per_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "estimated": {
+          "type": "boolean"
+        },
+        "gpus_per_copy": {
+          "description": "The GPUs a copy this process is priced with: the shared online copies', or its own batch\nrate's.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "max_concurrency": {
+          "description": "c* of one copy at the process's speed goal.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "max_concurrency_lower_bound": {
+          "description": "No sweep point failed the process's goal: c* is at least this, the GPUs at most.",
+          "type": "boolean"
+        },
+        "sweep_reached_cap": {
+          "description": "No sweep point failed even the sweep's own goal: the sweep reached its cap.",
+          "type": "boolean"
+        },
+        "ttft_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "estimated",
+        "gpus_per_copy",
+        "max_concurrency_lower_bound",
+        "sweep_reached_cap"
+      ]
+    }
+  }
+}

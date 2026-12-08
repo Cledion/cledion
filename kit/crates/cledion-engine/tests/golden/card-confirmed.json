@@ -1,0 +1,76 @@
+{
+  "id": "<card id>",
+  "process_key": "prompt:invoice-extract",
+  "status": "confirmed",
+  "task": "Extract the supplier, the invoice number and the total from an invoice as JSON",
+  "input_kind": "text",
+  "output_kind": "json",
+  "input_fields": [
+    {
+      "name": "invoice",
+      "kind": "text",
+      "required": true,
+      "description": "The invoice text"
+    }
+  ],
+  "output_fields": [
+    {
+      "name": "supplier",
+      "kind": "text",
+      "required": true,
+      "description": "Who sent it"
+    },
+    {
+      "name": "invoice_number",
+      "kind": "text",
+      "required": true,
+      "description": "Its number"
+    },
+    {
+      "name": "total",
+      "kind": "number",
+      "required": true,
+      "description": "The amount due"
+    }
+  ],
+  "rules": [
+    {
+      "text": "The total includes tax.",
+      "evidence": [
+        "<trace 000000000000a03a>",
+        "<trace 000000000000a04f>"
+      ]
+    }
+  ],
+  "error_cost": "high",
+  "error_cost_note": "A wrong total is paid.",
+  "labelers": "accounts payable",
+  "data_rights": "allowed",
+  "data_rights_note": "The contract allows it.",
+  "users_are_subjects": false,
+  "open_questions": [
+    "Are credit notes in scope?"
+  ],
+  "sample_trace_ids": [
+    "<trace 000000000000a03a>",
+    "<trace 000000000000a04f>",
+    "<trace 000000000000a0ae>",
+    "<trace 000000000000a0bd>",
+    "<trace 000000000000a0be>",
+    "<trace 000000000000a123>",
+    "<trace 000000000000a197>",
+    "<trace 000000000000a1c1>",
+    "<trace 000000000000a20c>",
+    "<trace 000000000000a21b>",
+    "<trace 000000000000a230>",
+    "<trace 000000000000a281>"
+  ],
+  "drafted_with": "anthropic:claude-sonnet-5-5",
+  "prompt_sha": "c2e40385a6b0e87574929977a519852958c3cb0f20e8ad4a14ce8ae417a3b895",
+  "tokens_in": 2421,
+  "tokens_out": 175,
+  "cost_usd": 0.006592,
+  "drafted_at": "<store time>",
+  "confirmed_at": "<store time>",
+  "updated_at": "<store time>"
+}

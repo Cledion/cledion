@@ -1,0 +1,505 @@
+{
+  "id": "<labelling id>",
+  "process_key": "prompt:invoice-extract",
+  "test_set_id": "ts-0001",
+  "test_set_version": 1,
+  "imported_at": "<store time>",
+  "first_role": "accounts payable clerk",
+  "second_role": "controller",
+  "cases": [
+    {
+      "case_id": "case-0003",
+      "two_person": true,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Invoice 3 von Sample Trading B: 1040.00 EUR, 2026-12-10 (invoice).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "tools": null
+      },
+      "options": [
+        {
+          "due_date": "2026-12-01",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 800.0,
+              "description": "Consulting",
+              "position": 1
+            },
+            {
+              "amount": 204.0,
+              "description": "Travel",
+              "position": 2
+            }
+          ],
+          "total": "1004.00 EUR",
+          "vendor": "Sample Trading B"
+        },
+        {
+          "due_date": "2026-12-10",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 800.0,
+              "description": "Consulting",
+              "position": 1
+            },
+            {
+              "amount": 240.0,
+              "description": "Travel",
+              "position": 2
+            }
+          ],
+          "total": "1040.00 EUR",
+          "vendor": "Sample Trading B"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-01",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 800.0,
+              "description": "Consulting",
+              "position": 1
+            },
+            {
+              "amount": 204.0,
+              "description": "Travel",
+              "position": 2
+            }
+          ],
+          "total": "1004.00 EUR",
+          "vendor": "Sample Trading B"
+        },
+        "neither": false
+      },
+      "second": {
+        "answer": {
+          "due_date": "2026-12-10",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 800.0,
+              "description": "Consulting",
+              "position": 1
+            },
+            {
+              "amount": 240.0,
+              "description": "Travel",
+              "position": 2
+            }
+          ],
+          "total": "1040.00 EUR",
+          "vendor": "Sample Trading B"
+        },
+        "neither": false
+      }
+    },
+    {
+      "case_id": "case-0005",
+      "two_person": true,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Rechnung 5 von Demo Services C: 310.20 EUR, 2026-12-15 (invoice).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "tools": null
+      },
+      "options": [
+        {
+          "due_date": "2026-12-15",
+          "kind": "credit_note",
+          "lines": [
+            {
+              "amount": 250.2,
+              "description": "Reinigung",
+              "position": 1
+            },
+            {
+              "amount": 60.0,
+              "description": "Material",
+              "position": 2
+            }
+          ],
+          "total": "301.20 EUR",
+          "vendor": "Demo Service"
+        },
+        {
+          "due_date": "2026-12-15",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 250.2,
+              "description": "Reinigung",
+              "position": 1
+            },
+            {
+              "amount": 60.0,
+              "description": "Material",
+              "position": 2
+            }
+          ],
+          "total": "310.20 EUR",
+          "vendor": "Demo Services C"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-15",
+          "kind": "credit_note",
+          "lines": [
+            {
+              "amount": 250.2,
+              "description": "Reinigung",
+              "position": 1
+            },
+            {
+              "amount": 60.0,
+              "description": "Material",
+              "position": 2
+            }
+          ],
+          "total": "301.20 EUR",
+          "vendor": "Demo Service"
+        },
+        "neither": false
+      },
+      "second": {
+        "answer": {
+          "due_date": "2026-12-15",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 250.2,
+              "description": "Reinigung",
+              "position": 1
+            },
+            {
+              "amount": 60.0,
+              "description": "Material",
+              "position": 2
+            }
+          ],
+          "total": "310.20 EUR",
+          "vendor": "Demo Services C"
+        },
+        "neither": false
+      }
+    },
+    {
+      "case_id": "case-0004",
+      "two_person": false,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Invoice 4 von Sample Trading B: -40.00 EUR, 2026-12-11 (credit_note).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "tools": null
+      },
+      "options": [
+        {
+          "due_date": "2026-12-11",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": -40.0,
+              "description": "Returned goods",
+              "position": 1
+            }
+          ],
+          "total": "-40.00 EUR",
+          "vendor": "Sample Trading B"
+        },
+        {
+          "due_date": "2026-12-11",
+          "kind": "credit_note",
+          "lines": [
+            {
+              "amount": -40.0,
+              "description": "Returned goods",
+              "position": 1
+            }
+          ],
+          "total": "-40.00 EUR",
+          "vendor": "Sample Trading B"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-11",
+          "kind": "credit_note",
+          "lines": [
+            {
+              "amount": -40.0,
+              "description": "Returned goods",
+              "position": 1
+            }
+          ],
+          "total": "-40.00 EUR",
+          "vendor": "Sample Trading B"
+        },
+        "neither": false
+      },
+      "second": null
+    },
+    {
+      "case_id": "case-0001",
+      "two_person": false,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Rechnung 1 von Example Supplier A: 120.00 EUR, 2026-12-01 (invoice).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "tools": null
+      },
+      "options": [
+        {
+          "due_date": "2026-12-01",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 100.0,
+              "description": "Wartung",
+              "position": 1
+            },
+            {
+              "amount": 20.0,
+              "description": "Anfahrt",
+              "position": 2
+            }
+          ],
+          "total": "120.00 EUR",
+          "vendor": "Example Supplier A"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-01",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 100.0,
+              "description": "Wartung",
+              "position": 1
+            },
+            {
+              "amount": 20.0,
+              "description": "Anfahrt",
+              "position": 2
+            }
+          ],
+          "total": "120.00 EUR",
+          "vendor": "Example Supplier A"
+        },
+        "neither": false
+      },
+      "second": null
+    },
+    {
+      "case_id": "case-0006",
+      "two_person": false,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Invoice 6 von Demo Services C: 88.00 EUR, 2026-12-20 (invoice).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "tools": null
+      },
+      "options": [
+        {
+          "due_date": "2026-12-20",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 88.0,
+              "description": "Software licence",
+              "position": 1
+            }
+          ],
+          "total": "88.00 EUR",
+          "vendor": "Demo Services C"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-20",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 88.0,
+              "description": "Software licence",
+              "position": 1
+            }
+          ],
+          "total": "88.00 EUR",
+          "vendor": "Demo Services C"
+        },
+        "neither": false
+      },
+      "second": null
+    },
+    {
+      "case_id": "case-0002",
+      "two_person": false,
+      "input": {
+        "messages": [
+          {
+            "content": "Extract the invoice as JSON.",
+            "origin": "code",
+            "role": "system",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": "Rechnung 2 von Example Supplier A: 75.50 EUR, 2026-12-04 (invoice).",
+            "origin": "customer_input",
+            "role": "user",
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "content": null,
+            "origin": "provider_output",
+            "role": "assistant",
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "arguments": {
+                  "name": "A"
+                },
+                "id": "call-0002",
+                "name": "lookup_supplier"
+              }
+            ]
+          },
+          {
+            "content": {
+              "known": true
+            },
+            "origin": "tool_result",
+            "role": "tool",
+            "tool_call_id": "call-0002",
+            "tool_calls": null
+          }
+        ],
+        "tools": [
+          {
+            "function": {
+              "name": "lookup_supplier",
+              "parameters": {
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "type": "function"
+          }
+        ]
+      },
+      "options": [
+        {
+          "due_date": "2026-12-04",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 75.5,
+              "description": "Material",
+              "position": 1
+            }
+          ],
+          "total": "75.50 EUR",
+          "vendor": "Example Supplier A"
+        }
+      ],
+      "first": {
+        "answer": {
+          "due_date": "2026-12-04",
+          "kind": "invoice",
+          "lines": [
+            {
+              "amount": 75.5,
+              "description": "Material",
+              "position": 1
+            }
+          ],
+          "total": "75.50 EUR",
+          "vendor": "Example Supplier A"
+        },
+        "neither": false
+      },
+      "second": null
+    }
+  ],
+  "settled": 6,
+  "two_person_cases": 2,
+  "second_done": 2
+}

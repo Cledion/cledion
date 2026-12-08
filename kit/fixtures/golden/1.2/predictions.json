@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.2.0",
+  "kind": "cledion.predictions_manifest",
+  "format": "cledion.prediction.v1",
+  "process_key": "prompt:invoice-extract",
+  "test_set": {
+    "version": 1,
+    "cases_sha256": "b78df5c610a6cc300234dac075c6cf8b1b4d5b1dffb92c7ebb8a681106334814",
+    "cases": 22,
+    "manifest_sha256": "91cc96aac4df7c60fb8c5b8fbf5404258f4fe9c16482be32f15c8a718ce10226"
+  },
+  "created_at": "2026-12-01T10:00:00Z",
+  "systems": [
+    {
+      "id": "live",
+      "model": "frontier-model-a",
+      "tuned": false,
+      "provider": "provider-a",
+      "models": [
+        "frontier-model-a"
+      ]
+    },
+    {
+      "id": "open-4b",
+      "model": "open-model-4b",
+      "tuned": false,
+      "provider": null,
+      "models": null,
+      "throughput": {
+        "gpu": "NVIDIA L4",
+        "gpus": 1,
+        "measured_at": "2026-12-01T09:40:00Z",
+        "input_tokens_p50": 891,
+        "output_tokens_p50": 60,
+        "ttft_ms_p50": 180.0,
+        "ttft_ms_p95": 420.0,
+        "decode_tokens_per_s_p50": 38.2,
+        "goal_p95_ms": 4000,
+        "max_concurrency_meeting_goal": 16,
+        "sweep": [
+          {
+            "concurrency": 1,
+            "p95_ms": 2100.0,
+            "output_tokens_per_s_total": 38.0
+          },
+          {
+            "concurrency": 4,
+            "p95_ms": 2400.0,
+            "output_tokens_per_s_total": 131.5,
+            "requests": 20
+          },
+          {
+            "concurrency": 8,
+            "p95_ms": 2900.0,
+            "output_tokens_per_s_total": 228.0,
+            "requests": 32
+          },
+          {
+            "concurrency": 16,
+            "p95_ms": 3800.0,
+            "output_tokens_per_s_total": 352.4,
+            "requests": 64,
+            "cut_requests": 1
+          },
+          {
+            "concurrency": 32,
+            "p95_ms": 3950.0,
+            "output_tokens_per_s_total": 389.6,
+            "requests": 128,
+            "cut_requests": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "open-2b",
+      "model": "open-model-2b",
+      "tuned": false,
+      "provider": null,
+      "models": null,
+      "throughput": {
+        "gpu": "NVIDIA L4",
+        "gpus": 1,
+        "measured_at": "2026-12-01T09:55:00Z",
+        "input_tokens_p50": 891,
+        "output_tokens_p50": 58,
+        "ttft_ms_p50": null,
+        "ttft_ms_p95": null,
+        "decode_tokens_per_s_p50": null,
+        "goal_p95_ms": null,
+        "max_concurrency_meeting_goal": null,
+        "sweep": []
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "live-recorded",
+      "system": "live",
+      "repeat": 1,
+      "settings": {}
+    },
+    {
+      "id": "open-4b-1",
+      "system": "open-4b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-4b-2",
+      "system": "open-4b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-1",
+      "system": "open-2b",
+      "repeat": 1,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    },
+    {
+      "id": "open-2b-2",
+      "system": "open-2b",
+      "repeat": 2,
+      "settings": {
+        "temperature": 0,
+        "max_tokens": 512,
+        "grammar": "compact",
+        "json_schema": "strict",
+        "engine": "engine-x 1.0.0",
+        "fresh_server": true
+      }
+    }
+  ],
+  "to_settle": [
+    "case-0003",
+    "case-0005"
+  ],
+  "to_settle_candidate": "open-4b",
+  "files": [
+    {
+      "name": "predictions.jsonl",
+      "sha256": "92d67d992baf3f1160982fd3abaaebba3eadc52ff2607c9c674eb78ece4b0bd5",
+      "lines": 110,
+      "bytes": 41124
+    }
+  ],
+  "to_audit": [
+    "case-0001",
+    "case-0006"
+  ],
+  "audit_rate": 0.1,
+  "audit_seed": 7,
+  "to_sample": [
+    "case-0002",
+    "case-0004",
+    "case-0005",
+    "case-0006"
+  ],
+  "sample_seed": 13
+}

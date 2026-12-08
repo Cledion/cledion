@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "cledion.audit_settle_queue",
+  "labelling_id": "01JLABEL00000000000000000",
+  "process_key": "prompt:invoice-extract",
+  "pass": "first",
+  "role": "accounts payable clerk",
+  "cases": [
+    {
+      "case_id": "c0001",
+      "input": {
+        "messages": [
+          {
+            "content": "Invoice 4711",
+            "role": "user"
+          }
+        ]
+      },
+      "options": [
+        {
+          "total": "12.00"
+        },
+        {
+          "total": "21.00"
+        }
+      ],
+      "choice": 0,
+      "own_answer": null
+    }
+  ]
+}

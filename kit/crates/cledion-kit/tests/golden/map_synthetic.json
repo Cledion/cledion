@@ -1,0 +1,48 @@
+{
+  "flags": [],
+  "mapped_only": [
+    {
+      "monthly_cost_usd": 0.02613177838512974,
+      "output": "json",
+      "process_key": "prompt:ticket-fields",
+      "reasons": [
+        "too_few_cases"
+      ],
+      "verdict": "out_of_scope"
+    },
+    {
+      "monthly_cost_usd": 0.02033808032601083,
+      "output": "json",
+      "process_key": "template:6ef8c350b0b2",
+      "reasons": [
+        "too_few_cases"
+      ],
+      "verdict": "out_of_scope"
+    }
+  ],
+  "measurable": [
+    {
+      "candidates": [
+        "qwen3.5-4b",
+        "qwen3.5-9b"
+      ],
+      "chosen": 0,
+      "expected_saving_usd_month": [
+        -1971.697664005483
+      ],
+      "monthly_cost_usd": 23.92330104686008,
+      "outcome": "unlikely_to_pay",
+      "output": "label",
+      "people_settle_expected": 41,
+      "premise": "if quality holds",
+      "process_key": "name:doc-type-classify",
+      "rank": 1,
+      "reason_code": null,
+      "rule_checkable": true,
+      "shape": "label",
+      "test_set_cases": 414,
+      "verdict": "unlikely_to_pay"
+    }
+  ],
+  "proposed": []
+}
