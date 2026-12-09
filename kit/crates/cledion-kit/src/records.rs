@@ -18,6 +18,8 @@ pub const VERSION: &str = "1.0.0";
 /// `map/map.json`'s version: 1.1.0 added the money defaults and the reads the map was made from,
 /// and the calls it left out of its counts.
 pub const MAP_VERSION: &str = "1.1.0";
+/// `map/money.json`'s version: 1.1.0 added the processes `money` did not price (`not_priced`).
+pub const MONEY_VERSION: &str = "1.1.0";
 
 /// What the schemas allow in `schema_version`: a whole version of major 1.
 pub const VERSION_PATTERN: &str = r"^1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$";
@@ -166,8 +168,19 @@ pub struct MapFile {
     pub calls_left_out: Vec<cledion_audit::map::CallsLeftOut>,
 }
 
+/// A process of the map that `money` did not price, with the map's reason: a measurable
+/// process's code (`map_cost_unknown`, say, or the money model's when no candidate is priced), or
+/// the verdict and reasons of one mapped only, as `out_of_scope (too_few_cases)`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotPriced {
+    pub process_key: String,
+    pub reason: String,
+}
+
 /// `map/money.json`: the money model's figures for each process it priced, as `map/map.json`
-/// holds them, with the map and the defaults they were made from; the report prints them.
+/// holds them, with the map and the defaults they were made from; the report prints them. Each
+/// other process of the map is named in `not_priced`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MoneyFile {
@@ -187,6 +200,10 @@ pub struct MoneyFile {
     pub defaults_sha256: String,
     /// Each priced process's choice, as the map's estimate holds it.
     pub processes: Vec<cledion_audit::money::ProcessChoice>,
+    /// Each process of the map not priced, in the ranking's order: the measurable ones, then
+    /// those mapped only. Read as empty when absent, as in a file an earlier version wrote.
+    #[serde(default)]
+    pub not_priced: Vec<NotPriced>,
 }
 
 /// One case of a settle queue: the person sets `choice` or `own_answer`, never both.

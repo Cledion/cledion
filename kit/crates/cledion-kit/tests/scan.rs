@@ -603,6 +603,186 @@ fn the_plan_names_every_file_each_process_sends() {
     );
 }
 
+/// A helper hands back the OpenAI SDK's function: no call the scan can follow, and one lead (line 1).
+/// The call behind the helper starts on line 10.
+const HIDDEN: &str = "import openai\n\n\ndef _pick():\n    return openai.chat.completions.create\n\n\nasync def ask(text):\n    call = _pick()\n    return await call(model=\"gpt-4o-mini\", messages=[])\n";
+
+fn hidden_repo(tmp: &Path) -> PathBuf {
+    let root = tmp.join("hidden");
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    std::fs::write(root.join("app/hidden.py"), HIDDEN).unwrap();
+    root
+}
+
+/// An additions file outside the repository and the audit folder.
+fn additions(tmp: &Path, text: &str) -> PathBuf {
+    let path = tmp.join("additions.json");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+const ADDITION: &str = r#"{"path": "app/hidden.py", "line": 10, "text": "return await call(model=\"gpt-4o-mini\", messages=[])", "call": "call", "library": "openai", "method": "chat.completions.create", "explains": ["app/hidden.py:1"]}"#;
+
+#[test]
+fn a_malformed_additions_file_refuses_the_run() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = hidden_repo(tmp.path());
+    let audit = new_audit(tmp.path());
+    let entry = ADDITION.replace('}', r#", "note": "an unknown field"}"#);
+    let add = additions(tmp.path(), &format!(r#"{{"calls": [{entry}]}}"#));
+    let ran = audit.refused(
+        &[
+            "scan",
+            root.to_str().unwrap(),
+            "--offline",
+            "--add",
+            add.to_str().unwrap(),
+        ],
+        1,
+        "additions_invalid",
+    );
+    let reason = ran.json["lines"][0].as_str().unwrap();
+    assert!(reason.contains("additions file"), "{reason}");
+    assert!(!reason.contains("an unknown field"), "{reason}");
+    assert!(!audit.path("scan").exists());
+}
+
+/// An entry without `text`, the line it points at.
+const WITHOUT_TEXT: &str = r#"{"path": "app/hidden.py", "line": 10, "call": "call", "library": "openai", "method": "chat.completions.create", "explains": ["app/hidden.py:1"]}"#;
+
+#[test]
+fn an_entry_without_the_text_of_its_line_refuses_the_run() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = hidden_repo(tmp.path());
+    let audit = new_audit(tmp.path());
+    let add = additions(tmp.path(), &format!(r#"{{"calls": [{WITHOUT_TEXT}]}}"#));
+    let ran = audit.refused(
+        &[
+            "scan",
+            root.to_str().unwrap(),
+            "--offline",
+            "--add",
+            add.to_str().unwrap(),
+        ],
+        1,
+        "additions_invalid",
+    );
+    let reason = ran.json["lines"][0].as_str().unwrap();
+    assert!(reason.contains("path, line, text, call"), "{reason}");
+    assert!(!audit.path("scan").exists());
+}
+
+#[test]
+fn an_addition_puts_a_call_found_by_reading_in_the_sealed_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = hidden_repo(tmp.path());
+    let audit = new_audit(tmp.path());
+    let add = additions(tmp.path(), &format!(r#"{{"calls": [{ADDITION}]}}"#));
+    let result = audit.ok(&[
+        "scan",
+        root.to_str().unwrap(),
+        "--offline",
+        "--add",
+        add.to_str().unwrap(),
+    ]);
+    assert_eq!(result["additions_rejected"], json!([]));
+    let file = opened(&audit, "hidden");
+    assert_eq!(file["schema_version"], "1.1.0");
+    let sites = file["call_sites"].as_array().unwrap();
+    assert_eq!(sites.len(), 1, "{file}");
+    assert_eq!(sites[0]["path"], "app/hidden.py");
+    assert_eq!(sites[0]["line"], 10);
+    assert_eq!(sites[0]["found_by"], "agent");
+    let leads = file["leads"].as_array().unwrap();
+    assert_eq!(leads.len(), 1, "{file}");
+    assert_eq!(leads[0]["path"], "app/hidden.py");
+    assert_eq!(leads[0]["line"], 1);
+    assert_eq!(leads[0]["library"], "openai");
+    assert_eq!(leads[0]["priced"], true);
+    assert_eq!(leads[0]["state"], "explained_by_agent");
+}
+
+#[test]
+fn an_additions_file_of_arrays_refuses_the_run() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = hidden_repo(tmp.path());
+    let audit = new_audit(tmp.path());
+    let positional = r#"["app/hidden.py", 10, "call", "openai", "chat.completions.create", ["app/hidden.py:1"]]"#;
+    for text in [
+        "[[]]".to_string(),
+        format!(r#"{{"calls": [{positional}]}}"#),
+    ] {
+        let add = additions(tmp.path(), &text);
+        audit.refused(
+            &[
+                "scan",
+                root.to_str().unwrap(),
+                "--offline",
+                "--add",
+                add.to_str().unwrap(),
+            ],
+            1,
+            "additions_invalid",
+        );
+    }
+    let empty = additions(tmp.path(), r#"{"calls": []}"#);
+    let result = audit.ok(&[
+        "scan",
+        root.to_str().unwrap(),
+        "--offline",
+        "--add",
+        empty.to_str().unwrap(),
+    ]);
+    assert_eq!(result["additions_rejected"], json!([]));
+}
+
+/// A file name with a terminal escape sequence, which only Unix allows.
+#[cfg(unix)]
+#[test]
+fn the_summary_escapes_control_characters_in_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("escaped");
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    let name = "app/\u{1b}[2J\u{1b}[Hlead.py";
+    std::fs::write(root.join(name), "import openai\n").unwrap();
+    let audit = new_audit(tmp.path());
+    let printed = audit.printed(&["scan", root.to_str().unwrap(), "--offline"]);
+    assert!(!printed.contains('\u{1b}'), "{printed:?}");
+    assert!(printed.contains("lead.py:1 openai"), "{printed}");
+    let result = audit.ok(&["scan", root.to_str().unwrap(), "--offline"]);
+    assert_eq!(result["leads"][0]["path"], name);
+}
+
+#[test]
+fn a_zero_with_an_unexplained_lead_is_not_trustworthy() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = hidden_repo(tmp.path());
+    let audit = new_audit(tmp.path());
+    let printed = audit.printed(&["scan", root.to_str().unwrap(), "--offline"]);
+    for said in [
+        "AI libraries imported: 1 places (0 explained by a call the scan found, ",
+        ", 0 by calls added from reading, 1 not explained)\n",
+        "  not explained: app/hidden.py:1 openai\n",
+        "No AI call was found, but AI libraries are imported: this zero is not trustworthy until \
+         the places above are read",
+    ] {
+        assert!(printed.contains(said), "{said:?} is not in:\n{printed}");
+    }
+}
+
+#[test]
+fn a_malformed_additions_file_is_refused_before_any_clone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = new_audit(tmp.path());
+    let add = additions(tmp.path(), r#"{"calls": 1}"#);
+    // The address itself would be refused too: the additions file must be read first.
+    audit.refused(
+        &["scan", "--git", "ext::x", "--add", add.to_str().unwrap()],
+        1,
+        "additions_invalid",
+    );
+    assert!(!audit.path("repos").exists());
+}
 #[test]
 fn understand_without_a_model_key_says_how_to_scan_without_one() {
     let tmp = tempfile::tempdir().unwrap();

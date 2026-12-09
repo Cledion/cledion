@@ -26,12 +26,14 @@ use cledion_llm::{Provider, Usage};
 use cledion_redact::PrivacyLevel;
 
 use analyze::{
-    Analyzer, CallRef, FileOut, FuncDef, LabelOf, SchemaDef, SchemaEval, SchemaKind, SiteOut,
+    Analyzer, CallRef, FileOut, FuncDef, LabelOf, LeadOut, PointedCall, SchemaDef, SchemaEval,
+    SchemaKind, SiteOut,
 };
 use graph::{Caller, Defs, Files, FnId};
 use model::{
-    AnswerShape, CallSite, Counts, KeyPlace, Process, ReadStatus, ScanFile, TracerStep,
-    UnderstandingRun, Wrapper, SCAN_KIND, SCAN_VERSION,
+    Addition, AnswerShape, CallSite, Counts, FoundBy, KeyPlace, Lead, LeadState, Process,
+    ReadStatus, RejectedAddition, RejectionCode, ScanFile, TracerStep, UnderstandingRun, Wrapper,
+    SCAN_KIND, SCAN_VERSION,
 };
 use slice::Piece;
 use syntax::{ParseFail, Parsers};
@@ -64,6 +66,8 @@ pub struct Options {
     pub include_tests: bool,
     pub parse_limit: Duration,
     pub threads: usize,
+    /// An agent's pointers to calls the catalog does not know (`--add`), each checked.
+    pub additions: Vec<Addition>,
 }
 
 impl Default for Options {
@@ -72,6 +76,7 @@ impl Default for Options {
             include_tests: false,
             parse_limit: PARSE_LIMIT,
             threads: std::thread::available_parallelism().map_or(2, |n| n.get().min(8)),
+            additions: Vec::new(),
         }
     }
 }
@@ -150,8 +155,11 @@ pub fn scan(
     let walked = walk::walk(root, opts.include_tests).map_err(|_| ScanError::Unreadable)?;
     let mut counts: Counts = walked.counts.clone();
     let limit = opts.parse_limit;
+    let mut rejected: Vec<RejectedAddition> = Vec::new();
+    // Each file's job gets its own `--add` entries, and never reads another file for them.
+    let pointed = pointed_by_path(&opts.additions, &mut rejected);
 
-    // Pass 1: every file, its calls, functions, schemas and keys.
+    // Pass 1: every file, its calls, functions, schemas, keys and leads.
     let results = each_file(&walked.files, opts.threads, |parsers, f| {
         let src = match read_text(&f.abs) {
             Ok(s) => s,
@@ -162,7 +170,10 @@ pub fn scan(
             Err(ParseFail::Timeout) => return FileResult::LeftOut("parse_timeout"),
             Err(ParseFail::Language) => return FileResult::LeftOut("grammar"),
         };
-        let out = Analyzer::new(f.lang, &src, &f.rel, &tree).run();
+        let mine = pointed.get(f.rel.as_str()).map_or(&[][..], Vec::as_slice);
+        let out = Analyzer::new(f.lang, &src, &f.rel, &tree)
+            .with_pointed(mine)
+            .run();
         FileResult::Read(Box::new(Read {
             rel: f.rel.clone(),
             lang: f.lang,
@@ -197,11 +208,28 @@ pub fn scan(
         }
     }
 
+    // The `--add` entries after pass 1: each is matched, then its leads are checked. A rejected
+    // entry's site is dropped; the run goes on.
+    let accepted = check_pointed(&reads, &pointed, &opts.additions, &mut rejected);
+    rejected.sort_by_key(|r| r.index);
+
     // The call sites, in file and line order.
     let mut sites: Vec<SiteOut> = Vec::new();
     for r in &reads {
-        let mut mine: Vec<SiteOut> = r.out.sites.clone();
+        let mut mine: Vec<SiteOut> = r
+            .out
+            .sites
+            .iter()
+            .filter(|s| s.from_addition.is_none_or(|i| accepted.contains(&i)))
+            .cloned()
+            .collect();
+        // Entries on one call each made a site: the call keeps one, an accepted entry's.
+        one_site_per_call(&mut mine, |s| {
+            s.from_addition.map(|i| accepted.contains(&i))
+        });
         mine.sort_by_key(|s| (s.site.line, s.call_lines.1));
+        // A refused or second entry's site is gone: count the calls again.
+        count_calls_in_functions(&mut mine);
         for s in &mut mine {
             complete_schema(s, &r.rel, &schemas);
         }
@@ -301,11 +329,14 @@ pub fn scan(
     key_places.sort_by(|a, b| (&a.path, a.line, &a.kind).cmp(&(&b.path, b.line, &b.kind)));
     key_places.dedup();
 
+    let leads = leads_of(&reads, &sites, &opts.additions, &accepted);
+
+    // A model id counts once per place it is written, among the sites kept.
     let mut model_places = rules::ModelPlaces::new();
-    for r in &reads {
-        let mut seen: HashSet<(&str, u32)> = HashSet::new();
-        for (m, l) in &r.out.model_literals {
-            if seen.insert((m.as_str(), *l)) {
+    let mut seen: HashSet<(&str, &str, u32)> = HashSet::new();
+    for s in &sites {
+        if let (Some(m), Some(l)) = (&s.model_literal, s.model_line) {
+            if seen.insert((s.site.path.as_str(), m.as_str(), l)) {
                 *model_places.entry(m.clone()).or_insert(0) += 1;
             }
         }
@@ -338,6 +369,8 @@ pub fn scan(
             processes,
             wrappers,
             key_places,
+            leads,
+            additions_rejected: rejected,
             tracer,
             understanding: None,
         },
@@ -346,6 +379,270 @@ pub fn scan(
     };
     decide_all(&mut scanned, cx);
     Ok(scanned)
+}
+
+fn reject(rejected: &mut Vec<RejectedAddition>, index: usize, a: &Addition, code: RejectionCode) {
+    rejected.push(RejectedAddition {
+        index: u32::try_from(index).unwrap_or(u32::MAX),
+        path: echo(&a.path),
+        line: a.line,
+        code,
+    });
+}
+
+/// A refused entry's text as the scan writes it back: no control characters, at most 200
+/// characters.
+fn echo(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).take(200).collect()
+}
+
+/// One site per call (by its bytes) among the sites `of` reads as accepted or not (the others
+/// stay as they are): the first accepted one, or the first when none is.
+fn one_site_per_call(sites: &mut Vec<SiteOut>, of: impl Fn(&SiteOut) -> Option<bool>) {
+    let mut keep: HashMap<(usize, usize), (usize, bool)> = HashMap::new();
+    for (k, s) in sites.iter().enumerate() {
+        let Some(ok) = of(s) else {
+            continue;
+        };
+        let kept = keep.entry((s.call_byte, s.call_end)).or_insert((k, ok));
+        if ok && !kept.1 {
+            *kept = (k, ok);
+        }
+    }
+    let mut k = 0;
+    sites.retain(|s| {
+        let here = keep.get(&(s.call_byte, s.call_end)).map(|(j, _)| *j);
+        let stays = of(s).is_none() || here == Some(k);
+        k += 1;
+        stays
+    });
+}
+
+/// Each site's `calls_in_function`: the sites kept in its function.
+fn count_calls_in_functions(sites: &mut [SiteOut]) {
+    let mut per_function: HashMap<String, u32> = HashMap::new();
+    for s in sites.iter() {
+        *per_function.entry(s.site.function.clone()).or_insert(0) += 1;
+    }
+    for s in sites.iter_mut() {
+        s.site.facts.calls_in_function = per_function[&s.site.function];
+    }
+}
+
+/// A method name: 1 to 64 characters of letters, digits, `_` and `.`.
+fn method_valid(method: &str) -> bool {
+    (1..=64).contains(&method.len())
+        && method
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+}
+
+/// The `--add` entries whose library and method are valid, by path; the others are rejected.
+fn pointed_by_path(
+    additions: &[Addition],
+    rejected: &mut Vec<RejectedAddition>,
+) -> HashMap<String, Vec<(usize, PointedCall)>> {
+    let mut out: HashMap<String, Vec<(usize, PointedCall)>> = HashMap::new();
+    for (i, a) in additions.iter().enumerate() {
+        let Some(read) = catalog::library_read(&a.library) else {
+            reject(rejected, i, a, RejectionCode::LibraryUnknown);
+            continue;
+        };
+        if !method_valid(&a.method) {
+            reject(rejected, i, a, RejectionCode::MethodInvalid);
+            continue;
+        }
+        out.entry(a.path.clone()).or_default().push((
+            i,
+            PointedCall {
+                line: a.line,
+                call: analyze::callee_key(&a.call),
+                family: read.family,
+                library: read.library,
+                provider: read.provider,
+                method: a.method.clone(),
+            },
+        ));
+    }
+    out
+}
+
+/// A lead reference, `path:line`.
+fn lead_ref(r: &str) -> Option<(&str, u32)> {
+    let (path, line) = r.rsplit_once(':')?;
+    Some((path, line.parse().ok()?))
+}
+
+/// Every reference must be a lead, and one of them a lead of the entry's library.
+fn explains_check(a: &Addition, leads: &[(&str, &LeadOut)]) -> Result<(), RejectionCode> {
+    if a.explains.is_empty() {
+        return Err(RejectionCode::LeadNotFound);
+    }
+    let mut of_library = false;
+    for r in &a.explains {
+        let (path, line) = lead_ref(r).ok_or(RejectionCode::LeadNotFound)?;
+        let here: Vec<&LeadOut> = leads
+            .iter()
+            .filter(|(p, l)| *p == path && l.line == line)
+            .map(|(_, l)| *l)
+            .collect();
+        if here.is_empty() {
+            return Err(RejectionCode::LeadNotFound);
+        }
+        of_library |= here.iter().any(|l| l.library == a.library);
+    }
+    if of_library {
+        Ok(())
+    } else {
+        Err(RejectionCode::LibraryMismatch)
+    }
+}
+
+/// When the catalog knows the call an entry points at, the entry's library must be of the family
+/// the catalog read the call as.
+fn family_check(
+    found: Option<catalog::Family>,
+    p: &PointedCall,
+    a: &Addition,
+    leads: &[(&str, &LeadOut)],
+) -> Result<(), RejectionCode> {
+    match found {
+        Some(family) if family != p.family && family_binds(a, leads) => {
+            Err(RejectionCode::LibraryMismatch)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether an entry on a call the catalog knows must be of the call's family: not when it
+/// explains a provider's address of its library, which may configure another library's client.
+fn family_binds(a: &Addition, leads: &[(&str, &LeadOut)]) -> bool {
+    !a.explains
+        .iter()
+        .filter_map(|r| lead_ref(r))
+        .any(|(path, line)| {
+            leads.iter().any(|(p, l)| {
+                *p == path
+                    && l.line == line
+                    && l.kind == model::LeadKind::ProviderUrl
+                    && l.library == a.library
+            })
+        })
+}
+
+/// After pass 1: an entry in a file not read is `not_walked`, one nothing matched is
+/// `no_matching_call`, one whose line, trimmed, is not its `text` is `line_changed`, and a
+/// matched one must explain a lead of its library and, on a call the catalog knows, be of the
+/// call's family. The accepted entries' indices.
+fn check_pointed(
+    reads: &[Read],
+    pointed: &HashMap<String, Vec<(usize, PointedCall)>>,
+    additions: &[Addition],
+    rejected: &mut Vec<RejectedAddition>,
+) -> HashSet<usize> {
+    let read_paths: HashSet<&str> = reads.iter().map(|r| r.rel.as_str()).collect();
+    let matched: HashSet<usize> = reads
+        .iter()
+        .flat_map(|r| r.out.pointed.iter().map(|(i, _)| *i))
+        .collect();
+    let lines: HashMap<usize, &str> = reads
+        .iter()
+        .flat_map(|r| r.out.pointed_lines.iter().map(|(i, t)| (*i, t.as_str())))
+        .collect();
+    let families: HashMap<usize, catalog::Family> = reads
+        .iter()
+        .flat_map(|r| r.out.scan_families.iter().copied())
+        .collect();
+    let leads: Vec<(&str, &LeadOut)> = reads
+        .iter()
+        .flat_map(|r| r.out.leads.iter().map(move |l| (r.rel.as_str(), l)))
+        .collect();
+    let mut accepted = HashSet::new();
+    for (path, entries) in pointed {
+        for (i, p) in entries {
+            let a = &additions[*i];
+            let checked = if !read_paths.contains(path.as_str()) {
+                Err(RejectionCode::NotWalked)
+            } else if !matched.contains(i) {
+                Err(RejectionCode::NoMatchingCall)
+            } else if lines.get(i) != Some(&a.text.trim()) {
+                Err(RejectionCode::LineChanged)
+            } else {
+                explains_check(a, &leads)
+                    .and_then(|()| family_check(families.get(i).copied(), p, a, &leads))
+            };
+            match checked {
+                Ok(()) => {
+                    accepted.insert(*i);
+                }
+                Err(code) => reject(rejected, *i, a, code),
+            }
+        }
+    }
+    accepted
+}
+
+/// A call the scan found in the lead's file has its library.
+fn scan_explains(path: &str, lead: &LeadOut, sites: &[SiteOut]) -> bool {
+    sites.iter().any(|s| {
+        s.site.found_by == FoundBy::Scan && s.site.path == path && s.site.library == lead.library
+    })
+}
+
+/// An accepted `--add` entry of the lead's library names it.
+fn agent_explains(
+    path: &str,
+    lead: &LeadOut,
+    additions: &[Addition],
+    accepted: &HashSet<usize>,
+) -> bool {
+    accepted.iter().any(|i| {
+        let a = &additions[*i];
+        a.library == lead.library
+            && a.explains
+                .iter()
+                .any(|r| lead_ref(r) == Some((path, lead.line)))
+    })
+}
+
+/// Whether a call found in the lead's file can explain it, the file's path being all that ties
+/// them. Only an import: a file may use the SDK and also post to a provider's address by hand,
+/// so an address is explained only by an `--add` entry that names it.
+fn explained_by_path(lead: &LeadOut) -> bool {
+    lead.kind == model::LeadKind::Import
+}
+
+/// Every lead, with what explains it, by path, line and library.
+fn leads_of(
+    reads: &[Read],
+    sites: &[SiteOut],
+    additions: &[Addition],
+    accepted: &HashSet<usize>,
+) -> Vec<Lead> {
+    let mut out = Vec::new();
+    for r in reads {
+        for l in &r.out.leads {
+            let state = if explained_by_path(l) && scan_explains(&r.rel, l, sites) {
+                LeadState::ExplainedByScan
+            } else if agent_explains(&r.rel, l, additions, accepted) {
+                LeadState::ExplainedByAgent
+            } else {
+                LeadState::NotExplained
+            };
+            out.push(Lead {
+                path: r.rel.clone(),
+                line: l.line,
+                library: l.library.to_string(),
+                priced: l.priced,
+                state,
+                kind: l.kind,
+            });
+        }
+    }
+    let key = |l: &Lead| (l.path.clone(), l.line, l.library.clone(), l.kind);
+    out.sort_by_key(key);
+    out.dedup_by(|a, b| key(a) == key(b));
+    out
 }
 
 /// Fills a call's answer from a schema defined elsewhere in the repository.

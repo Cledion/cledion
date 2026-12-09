@@ -6,7 +6,9 @@ use std::collections::{HashMap, HashSet};
 use tree_sitter::{Node, Tree};
 
 use crate::catalog::{self, Family, Hit};
-use crate::model::{Answer, AnswerShape, CallSite, CodeFacts, KeyPlace, ModelRef, Tools};
+use crate::model::{
+    Answer, AnswerShape, CallSite, CodeFacts, FoundBy, KeyPlace, LeadKind, ModelRef, Tools,
+};
 use crate::syntax::{end_line, field, fields, kids, line, number, plain_string, text, unwrap};
 use crate::walk::Lang;
 
@@ -81,6 +83,10 @@ pub struct SiteOut {
     pub func_bytes: (usize, usize),
     pub func_lines: (u32, u32),
     pub call_lines: (u32, u32),
+    /// The call's first byte and its end: the sites read from one call share both. An inner and
+    /// an outer call (`f(a)(b)`) share the first only.
+    pub call_byte: usize,
+    pub call_end: usize,
     /// The function's simple name and its class, for finding its callers.
     pub func_name: String,
     pub func_class: Option<String>,
@@ -94,6 +100,35 @@ pub struct SiteOut {
     pub schema_name: Option<String>,
     /// The model literal, for counting where a model id is written.
     pub model_literal: Option<String>,
+    /// The line the model literal is written on: a model id counts once per place, among the
+    /// sites kept.
+    pub model_line: Option<u32>,
+    /// The `--add` entry that pointed at the call, when the catalog did not know it.
+    pub from_addition: Option<usize>,
+}
+
+/// An import of an AI library: a lead, with its line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeadOut {
+    pub line: u32,
+    pub library: &'static str,
+    pub priced: bool,
+    pub kind: LeadKind,
+}
+
+/// An `--add` entry for this file, its library checked: the call it points at, and how the scan
+/// reads it.
+#[derive(Debug, Clone)]
+pub struct PointedCall {
+    /// The line the call starts on.
+    pub line: u32,
+    /// The callee as written, whitespace removed.
+    pub call: String,
+    pub family: Family,
+    pub library: &'static str,
+    /// The provider the catalog gives the library, when it fixes one.
+    pub provider: Option<&'static str>,
+    pub method: String,
 }
 
 /// One file's findings.
@@ -103,12 +138,19 @@ pub struct FileOut {
     pub functions: Vec<FuncDef>,
     pub schemas: Vec<SchemaDef>,
     pub keys: Vec<KeyPlace>,
+    /// The `--add` entries on a call the catalog knows, with the family it read the call as.
+    pub scan_families: Vec<(usize, Family)>,
     /// `if __name__ == "__main__"`.
     pub main_guard: bool,
     /// A FastAPI or Flask app is made here.
     pub web_app: bool,
-    /// Model literals written anywhere a call takes them, with their lines.
-    pub model_literals: Vec<(String, u32)>,
+    /// The imports of AI libraries.
+    pub leads: Vec<LeadOut>,
+    /// The `--add` entries that matched a call, by index, and who found the call.
+    pub pointed: Vec<(usize, FoundBy)>,
+    /// The same entries, by index, with the line their call starts on as written, trimmed at
+    /// both ends: the checks compare it with the entry's `text`.
+    pub pointed_lines: Vec<(usize, String)>,
 }
 
 /// An enclosing scope while walking.
@@ -200,10 +242,42 @@ pub struct Analyzer<'t> {
     out: FileOut,
     /// Calls already taken as sites (a method chain is visited once per node).
     seen: HashSet<usize>,
+    /// This file's `--add` entries, by their index in the file given, for the first pass.
+    pointed: &'t [(usize, PointedCall)],
 }
 
 fn py(lang: Lang) -> bool {
     lang.is_python()
+}
+
+/// A callee as written, for matching an entry's `call`: whitespace between tokens dropped,
+/// whitespace inside a string literal kept (`handlers["chat v2"]` is not `handlers["chatv2"]`).
+pub fn callee_key(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for c in text.chars() {
+        match quote {
+            Some(q) => {
+                out.push(c);
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == q {
+                    quote = None;
+                }
+            }
+            None if c.is_whitespace() => {}
+            None => {
+                if matches!(c, '"' | '\'' | '`') {
+                    quote = Some(c);
+                }
+                out.push(c);
+            }
+        }
+    }
+    out
 }
 
 impl<'t> Analyzer<'t> {
@@ -222,7 +296,14 @@ impl<'t> Analyzer<'t> {
             assigns: HashMap::new(),
             out: FileOut::default(),
             seen: HashSet::new(),
+            pointed: &[],
         }
+    }
+
+    /// The `--add` entries for this file, for the first pass (`run`).
+    pub fn with_pointed(mut self, pointed: &'t [(usize, PointedCall)]) -> Analyzer<'t> {
+        self.pointed = pointed;
+        self
     }
 
     /// The second pass: the calls to functions named in `names`, resolved by name and import.
@@ -529,17 +610,36 @@ impl<'t> Analyzer<'t> {
         }
     }
 
+    /// A lead when `module` is an AI library's, at `at`'s line: boto3 only in a file that names
+    /// Bedrock.
+    fn lead(&mut self, module: &str, at: Node<'t>) {
+        let Some((library, priced)) = catalog::lead_library(self.lang, module) else {
+            return;
+        };
+        if library == "boto3" && !self.src.contains("bedrock") {
+            return;
+        }
+        self.out.leads.push(LeadOut {
+            line: line(at),
+            library,
+            priced,
+            kind: LeadKind::Import,
+        });
+    }
+
     fn py_import(&mut self, n: Node<'t>) {
         for name in fields(n, "name") {
             match name.kind() {
                 "dotted_name" => {
                     let full = self.t(name);
+                    self.lead(full, n);
                     let first = full.split('.').next().unwrap_or(full).to_string();
                     self.import_src.insert(first.clone(), (first.clone(), None));
                     self.imports.insert(first.clone(), first);
                 }
                 "aliased_import" => {
                     if let (Some(m), Some(a)) = (field(name, "name"), field(name, "alias")) {
+                        self.lead(self.t(m), n);
                         self.import_src
                             .insert(self.t(a).to_string(), (self.t(m).to_string(), None));
                         self.imports
@@ -556,6 +656,12 @@ impl<'t> Analyzer<'t> {
             return;
         };
         let module = self.t(module).to_string();
+        // `from openai import OpenAI` is a lead of its module; `from google import genai` of
+        // the module it names.
+        let whole = catalog::lead_library(self.lang, &module).is_some();
+        if whole {
+            self.lead(&module, n);
+        }
         for name in fields(n, "name") {
             let (member, local) = match name.kind() {
                 "dotted_name" => (self.t(name), self.t(name)),
@@ -565,6 +671,9 @@ impl<'t> Analyzer<'t> {
                 },
                 _ => continue,
             };
+            if !whole {
+                self.lead(&format!("{module}.{member}"), n);
+            }
             self.import_src.insert(
                 local.to_string(),
                 (module.clone(), Some(member.to_string())),
@@ -578,6 +687,7 @@ impl<'t> Analyzer<'t> {
         let Some(source) = field(n, "source").and_then(|s| plain_string(s, self.src)) else {
             return;
         };
+        self.lead(&source, n);
         for clause in kids(n).into_iter().filter(|k| k.kind() == "import_clause") {
             for part in kids(clause) {
                 match part.kind() {
@@ -624,6 +734,9 @@ impl<'t> Analyzer<'t> {
     /// `const x = require("m")`, `const { a, b: c } = require("m")`, or any other declaration.
     fn js_declarator(&mut self, l: Node<'t>, r: Node<'t>) {
         let required = self.required_module(r);
+        if let Some(m) = &required {
+            self.lead(m, r);
+        }
         match (l.kind(), required) {
             ("identifier", Some(m)) => {
                 self.import_src
@@ -1079,7 +1192,10 @@ impl<'t> Analyzer<'t> {
                 self.on_ref(n, scopes)
             }
             "call" | "call_expression" | "new_expression" => self.on_call(n, scopes),
-            "string" | "template_string" if self.targets.is_none() => self.secrets(n),
+            "string" | "template_string" if self.targets.is_none() => {
+                self.secrets(n);
+                self.url_lead(n);
+            }
             _ => {}
         }
         self.visit_children(n, scopes, depth);
@@ -1283,6 +1399,58 @@ impl<'t> Analyzer<'t> {
         }
     }
 
+    /// A string literal holding a provider's address: a `provider_url` lead at its first line.
+    /// A docstring or a bare string statement is prose, as for `secrets`; comments are never
+    /// strings. Each part of a concatenated string is read on its own.
+    fn url_lead(&mut self, n: Node<'t>) {
+        let bare = |p: Node<'t>| p.kind() == "expression_statement" && p.named_child_count() == 1;
+        // The parent, through any parentheses: `("...")` alone is a bare statement too.
+        let up = |n: Node<'t>| {
+            let mut p = n.parent();
+            while let Some(q) = p.filter(|q| q.kind() == "parenthesized_expression") {
+                p = q.parent();
+            }
+            p
+        };
+        let parent = up(n);
+        if parent.is_some_and(bare) {
+            return;
+        }
+        // A part of a concatenated string that is itself a bare statement.
+        if parent.is_some_and(|p| p.kind() == "concatenated_string" && up(p).is_some_and(bare)) {
+            return;
+        }
+        let body = match plain_string(n, self.src) {
+            Some(b) => b,
+            None => self.url_parts(n),
+        };
+        if let Some((library, priced)) = catalog::url_library(self.lang, &body) {
+            self.out.leads.push(LeadOut {
+                line: line(n),
+                library,
+                priced,
+                kind: LeadKind::ProviderUrl,
+            });
+        }
+    }
+
+    /// A string's text for reading an address: each substitution written as `*`, which ends
+    /// no host, so `f"https://{name}.openai.azure.com/"` still has its host read whole.
+    fn url_parts(&self, n: Node<'t>) -> String {
+        let mut out = String::new();
+        let mut at = n.start_byte();
+        let mut c = n.walk();
+        for k in n.children(&mut c) {
+            if matches!(k.kind(), "interpolation" | "template_substitution") {
+                out.push_str(self.src.get(at..k.start_byte()).unwrap_or(""));
+                out.push('*');
+                at = k.end_byte();
+            }
+        }
+        out.push_str(self.src.get(at..n.end_byte()).unwrap_or(""));
+        out
+    }
+
     /// A string's text with each substitution (`{x}`, `${x}`) replaced by a space.
     fn literal_parts(&self, n: Node<'t>) -> String {
         let mut out = String::new();
@@ -1305,24 +1473,161 @@ impl<'t> Analyzer<'t> {
         if self.seen.contains(&n.id()) {
             return;
         }
-        let Some(path) = self.callee_path(n).or_else(|| self.imported_client(n)) else {
-            self.web_app_check(n);
-            return;
+        let pointed = self.pointed_at(n);
+        self.dynamic_import(n);
+        let hit = match self.callee_path(n).or_else(|| self.imported_client(n)) {
+            Some(path) => {
+                if py(self.lang) && (path == "fastapi.FastAPI" || path == "flask.Flask") {
+                    self.out.web_app = true;
+                }
+                catalog::classify(self.lang, &path)
+            }
+            None => {
+                self.web_app_check(n);
+                None
+            }
         };
-        if py(self.lang) && (path == "fastapi.FastAPI" || path == "flask.Flask") {
-            self.out.web_app = true;
+        if let Some(i) = pointed {
+            let text = self.line_text(n);
+            for j in self.twins(i) {
+                self.out.pointed_lines.push((j, text.to_string()));
+            }
         }
-        let Some(hit) = catalog::classify(self.lang, &path) else {
-            return;
-        };
-        self.seen.insert(n.id());
-        let f = field(n, "function").or_else(|| field(n, "constructor"));
-        let res = f.and_then(|f| self.resolve(f));
-        let site = self.site(n, &hit, res.as_ref(), scopes);
-        self.out.sites.push(site);
+        match (hit, pointed) {
+            // The catalog knows the call: an entry pointing at it is matched by the scan.
+            (Some(hit), _) => {
+                self.seen.insert(n.id());
+                let f = field(n, "function").or_else(|| field(n, "constructor"));
+                let res = f.and_then(|f| self.resolve(f));
+                let site = self.site(n, &hit, res.as_ref(), scopes);
+                self.out.sites.push(site);
+                if let Some(i) = pointed {
+                    self.scan_matched(i, hit.family);
+                }
+            }
+            (None, Some(i)) => self.pointed_site(n, i, scopes),
+            (None, None) => {}
+        }
     }
 
     fn web_app_check(&mut self, _n: Node<'t>) {}
+
+    /// The `--add` entry pointing at this call: on the line it starts on, with its callee as
+    /// written, whitespace removed. Only the first matching call on a line counts, for each entry.
+    /// Entries with the same line and callee point at the same call: the first is returned, and
+    /// the others are matched with it. The checks then compare the line with each entry's text.
+    fn pointed_at(&self, call: Node<'t>) -> Option<usize> {
+        if self.pointed.is_empty() {
+            return None;
+        }
+        let f = field(call, "function").or_else(|| field(call, "constructor"))?;
+        let callee = callee_key(self.t(f));
+        let at = line(call);
+        let matched = |p: &PointedCall| {
+            self.out.pointed.iter().any(|(m, _)| {
+                self.pointed
+                    .iter()
+                    .any(|(j, q)| j == m && q.line == p.line && q.call == p.call)
+            })
+        };
+        self.pointed
+            .iter()
+            .find(|(_, p)| p.line == at && p.call == callee && !matched(p))
+            .map(|(i, _)| *i)
+    }
+
+    /// The line a node starts on, as written, trimmed at both ends. Lines end at `\n`, as the
+    /// parser counts them; a CRLF line's `\r` goes with the trimming.
+    fn line_text(&self, n: Node<'t>) -> &'t str {
+        let at = n.start_byte();
+        let start = self
+            .src
+            .get(..at)
+            .and_then(|s| s.rfind('\n'))
+            .map_or(0, |i| i + 1);
+        let end = self
+            .src
+            .get(at..)
+            .and_then(|s| s.find('\n'))
+            .map_or(self.src.len(), |i| at + i);
+        self.src.get(start..end).unwrap_or("").trim()
+    }
+
+    /// The `--add` entry `index` and the entries with its line and callee, in the file's order.
+    fn twins(&self, index: usize) -> Vec<usize> {
+        let Some((_, p)) = self.pointed.iter().find(|(i, _)| *i == index) else {
+            return Vec::new();
+        };
+        self.pointed
+            .iter()
+            .filter(|(_, q)| q.line == p.line && q.call == p.call)
+            .map(|(i, _)| *i)
+            .collect()
+    }
+
+    /// The catalog knows the call `--add` entry `index` points at: it and its twins are matched
+    /// by the scan, with the family the catalog read the call as.
+    fn scan_matched(&mut self, index: usize, family: Family) {
+        for i in self.twins(index) {
+            self.out.pointed.push((i, FoundBy::Scan));
+            self.out.scan_families.push((i, family));
+        }
+    }
+
+    /// The sites of a call the catalog does not know: one for the `--add` entry `index` and one
+    /// for each of its twins, each read as its entry says. The checks keep one of them.
+    fn pointed_site(&mut self, call: Node<'t>, index: usize, scopes: &[Scope<'t>]) {
+        let pointed = self.pointed;
+        self.seen.insert(call.id());
+        let f = field(call, "function").or_else(|| field(call, "constructor"));
+        let res = f.and_then(|f| self.resolve(f));
+        for i in self.twins(index) {
+            let Some((_, p)) = pointed.iter().find(|(j, _)| *j == i) else {
+                continue;
+            };
+            // The provider the catalog gives the library; where it fixes none, the site works it
+            // out from the model, as for a call the catalog knows.
+            let hit = Hit {
+                family: p.family,
+                library: p.library,
+                provider: p.provider,
+                method: p.method.clone(),
+                class: String::new(),
+                base: String::new(),
+            };
+            let mut site = self.site(call, &hit, res.as_ref(), scopes);
+            site.site.found_by = FoundBy::Agent;
+            site.from_addition = Some(i);
+            self.out.sites.push(site);
+            self.out.pointed.push((i, FoundBy::Agent));
+        }
+    }
+
+    /// `importlib.import_module("m")`, `__import__("m")`, or JavaScript's `import("m")`: a lead
+    /// when `m` is an AI library.
+    fn dynamic_import(&mut self, call: Node<'t>) {
+        let Some(f) = field(call, "function") else {
+            return;
+        };
+        let dynamic = if py(self.lang) {
+            let callee: String = self.t(f).chars().filter(|c| !c.is_whitespace()).collect();
+            // By what the name resolves to, so `import_module as load` counts too.
+            callee == "__import__"
+                || callee == "importlib.import_module"
+                || self.callee_path(call).as_deref() == Some("importlib.import_module")
+        } else {
+            f.kind() == "import"
+        };
+        if !dynamic {
+            return;
+        }
+        let module = field(call, "arguments")
+            .and_then(|a| kids(a).first().copied())
+            .and_then(|a| plain_string(a, self.src));
+        if let Some(m) = module {
+            self.lead(&m, call);
+        }
+    }
 
     /// A call on an object the scan cannot follow, read by the client library the file imports
     /// and the method it ends in (see `catalog::imported_client`).
@@ -1495,11 +1800,7 @@ impl<'t> Analyzer<'t> {
             retries_unbounded,
             user_text_in_system,
         };
-        if let Some(m) = &model_literal {
-            if let Some(n) = model_node {
-                self.out.model_literals.push((m.clone(), line(n)));
-            }
-        }
+        let model_line = model_node.filter(|_| model_literal.is_some()).map(line);
         SiteOut {
             site: CallSite {
                 path: self.rel.to_string(),
@@ -1513,11 +1814,14 @@ impl<'t> Analyzer<'t> {
                 stream,
                 prompt_hash,
                 facts,
+                found_by: FoundBy::Scan,
             },
             schema,
             func_bytes,
             func_lines,
             call_lines: (call_line, end_line(call)),
+            call_byte: call.start_byte(),
+            call_end: call.end_byte(),
             func_name: scopes
                 .iter()
                 .rev()
@@ -1531,6 +1835,8 @@ impl<'t> Analyzer<'t> {
             prompt_lines,
             schema_name,
             model_literal,
+            model_line,
+            from_addition: None,
         }
     }
 

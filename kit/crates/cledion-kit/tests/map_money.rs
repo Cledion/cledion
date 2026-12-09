@@ -457,7 +457,7 @@ fn money_figures_equal_a_hand_calculation() {
     let file = read_json(&audit.path("map/money.json"));
     assert_eq!(
         (&file["kind"], &file["schema_version"]),
-        (&json!("cledion.audit_money"), &json!("1.0.0"))
+        (&json!("cledion.audit_money"), &json!("1.1.0"))
     );
     let processes = file["processes"].as_array().unwrap();
     let [docs] = processes.as_slice() else {
@@ -932,6 +932,109 @@ fn the_report_lists_each_process_once_beside_one_money_did_not_price() {
         once.contains(DOCS) && once.contains("prompt:route-claims"),
         "{shown:?}"
     );
+}
+
+#[test]
+fn money_names_each_process_it_did_not_price_with_the_maps_reason() {
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = keyed_audit(&tmp.path().join("audit"), &synthetic_exports());
+    // Beside the exports' priced label and their processes mapped only: labels of 900 ms, a goal
+    // the candidates are not estimated at (no candidate priced), and labels with no known cost
+    // (no money estimate at all).
+    let mut rows: Vec<TraceRow> = (0..320)
+        .map(|i| label_call("prompt:route-claims", i, "claims", 900))
+        .collect();
+    rows.extend((0..320).map(|i| TraceRow {
+        cost_usd: None,
+        ..label_call("prompt:no-cost", i, "claims", 6000)
+    }));
+    store(&audit, &rows);
+    audit.ok(&off(&["map"]));
+    let map = read_json(&audit.path("map/map.json"));
+    let ranking = &map["ranking"];
+    let measurable = ranking["measurable"].as_array().unwrap();
+    let estimate = |key: &str| {
+        &measurable
+            .iter()
+            .find(|p| p["process_key"] == key)
+            .unwrap_or_else(|| panic!("{key} is not measurable: {ranking}"))["estimate"]
+    };
+    // One process of each kind money leaves out: no money estimate, no priced candidate, mapped
+    // only.
+    let no_cost = estimate("prompt:no-cost");
+    assert_eq!(no_cost["money"], Value::Null, "{no_cost}");
+    assert_eq!(no_cost["reason_code"], "map_cost_unknown", "{no_cost}");
+    let route = estimate("prompt:route-claims");
+    assert!(route["money"].is_object(), "{route}");
+    assert_eq!(route["money"]["chosen"], Value::Null, "{route}");
+    assert!(route["reason_code"].is_string(), "{route}");
+    let mapped = ranking["mapped_only"].as_array().unwrap();
+    assert!(!mapped.is_empty(), "{ranking}");
+
+    // In the ranking's order, each with the map's own reason: the measurable ones, then those
+    // mapped only.
+    let mut want: Vec<Value> = measurable
+        .iter()
+        .filter(|p| p["process_key"] != DOCS)
+        .map(|p| json!({"process_key": p["process_key"], "reason": p["estimate"]["reason_code"]}))
+        .collect();
+    want.extend(mapped.iter().map(|m| {
+        let reasons: Vec<&str> = m["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        json!({
+            "process_key": m["process_key"],
+            "reason": format!("out_of_scope ({})", reasons.join(", ")),
+        })
+    }));
+    assert_eq!(want.len(), 2 + mapped.len());
+
+    let result = audit.ok(&off(&["money"]));
+    let file = read_json(&audit.path("map/money.json"));
+    // The priced one as before: alone in `processes`, as the map's estimate holds it.
+    assert_eq!(
+        file["processes"],
+        json!([estimate(DOCS)["money"]]),
+        "{file}"
+    );
+    assert_eq!(file["not_priced"], json!(want), "{file}");
+    assert_eq!(result["not_priced"], json!(want), "{result}");
+
+    // The plain-text lines: the first as before, what the figure covers, the priced process,
+    // then each one not priced.
+    let printed = audit.printed(&off(&["money"]));
+    let said: Vec<&str> = printed.lines().collect();
+    let [first, covers, priced, unpriced @ ..] = said.as_slice() else {
+        panic!("{printed}");
+    };
+    assert!(
+        first.starts_with("1 process priced with the defaults bundled (sha256 ")
+            && first.ends_with("; written map/money.json"),
+        "{first}"
+    );
+    assert_eq!(
+        *covers,
+        "the figure covers only calls read from traces: put a tracer in each process the scan \
+         lists"
+    );
+    assert!(
+        priced.starts_with(&format!("  {DOCS}  ")) && priced.contains("saving a month"),
+        "{priced}"
+    );
+    let named: Vec<String> = want
+        .iter()
+        .map(|w| {
+            format!(
+                "  {}  not priced: {}",
+                w["process_key"].as_str().unwrap(),
+                w["reason"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(unpriced, named.as_slice());
 }
 
 #[test]

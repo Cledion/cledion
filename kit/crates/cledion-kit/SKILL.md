@@ -192,7 +192,7 @@ is not printed: the report names it with `deletion_record_inconsistent`.
 `cledion-audit money --offline` takes the money model's figures for each measurable process from
 `map/map.json`, once that file is checked against the store and `money-defaults.json` when the
 folder holds one (else the bundled file), and writes `map/money.json` (`cledion.audit_money`
-1.0.0, its schema in `kit/shared/schemas/audit/`) with the map's hash: per process the candidate
+1.1.0, its schema in `kit/shared/schemas/audit/`) with the map's hash: per process the candidate
 the map shows, the low, expected and high saving a month with every cost line and assumption,
 and its outcome. Nothing is measured yet, so each is priced in the estimated mode, if quality
 holds. Run it after `map` and before `report`; after the defaults change, run `map`, then
@@ -221,6 +221,45 @@ send with its size, and refuses with `yes_required` until `--yes` is given; `--m
 (default 200) caps it. Without the model's key, `--understand` refuses with
 `model_key_missing`: run `scan` without `--understand` for the code facts alone. Nothing waits
 for input.
+
+A call made through a helper, a wrapper or another file can hide from the scan, so the scan also
+lists every import of an AI library as a lead (`leads`: path, line, library, `priced`, and a
+`state` of `explained_by_scan`, `explained_by_agent` or `not_explained`), and the summary counts
+them. When no call was found and a lead is not explained, the summary says the zero is not
+trustworthy until those places are read: follow `kit/AGENTS.md`, "Checking a scan".
+
+A lead has two kinds (`kind`): `import`, and `provider_url`, a string literal holding a
+provider's address (`api.openai.com`, `api.anthropic.com` and the others of the catalog's
+table), which a raw HTTP call may use; comments and docstrings make none. Only an `--add` entry
+that names a `provider_url` lead explains it, and the summary marks it `(provider address)`;
+such an entry may point at an SDK call of another family without `library_mismatch`.
+
+`--add <file>` gives the scan the calls an agent read, as `{"calls": [{"path", "line", "text",
+"call", "library", "method", "explains"}]}`, written outside the repository and the audit
+folder; `text` is the line at `line` as written, trimmed at both ends. Each entry is checked on
+its own: the file must be one the scan read, a call with that callee must start on that line,
+the line must read as `text`, the library must be one the catalog knows and the method a method
+name, and one of the leads it explains (`path:line`) must be of its library; on a call the
+catalog knows, the library must be of that call's family. Entries on one call each count, and
+the call is read as the first accepted one says. A checked call is read like
+any other. An entry that fails explains nothing and is listed in
+`additions_rejected` (its path cut to 200 characters, control characters dropped) with its code
+(`not_walked`, `no_matching_call`, `line_changed`, `library_unknown`, `method_invalid`,
+`lead_not_found`, and `library_mismatch`: no lead it explains has its library, or the catalog
+knows the call as another family's), and the rest of the run goes on. Acceptance is read from
+`additions_rejected`: `found_by` only says which source gave the call kept, and an accepted
+entry on a call the catalog knows shows `found_by: scan`. While the code is unchanged, pass the
+file again on every scan of it: without it, the calls only its entries found are gone and the
+leads they explain are `not_explained` again. An entry is tied to lines, not to its call: its own
+line and those of the leads it explains. After the code changes, an entry is refused with
+`no_matching_call` (its call moved or went), `line_changed` (another call with that callee now
+starts on its line, but the line reads differently), `not_walked` (its file was renamed or
+removed) or `lead_not_found` (a lead it explains moved). One limit: a line that reads exactly the
+same is still accepted. So after a change the agent checks the scan again without `--add` and
+writes the entries afresh. The file is deleted when no entry is needed any more, and at the
+latest when the audit is closed: `close` does not remove it.
+A file that does not parse, or holds arrays where objects belong, refuses the whole run with
+`additions_invalid`.
 
 ## The review page
 
@@ -301,6 +340,7 @@ them the addresses.
 | `yes_required` | 2 | `close` needs `--yes`; `scan --understand` printed the calls, tokens, cost and the files each process would send: show the person, ask, then add `--yes` |
 | `scan_folder_missing`, `scan_folder_unreadable` | 1 | give `scan` the repository's folder itself (a link is not followed) |
 | `git_url_invalid`, `git_missing`, `git_clone_failed`, `repos_not_ours` | 1 or 2 | give `--git` an address without a user name, token or password; git must be installed and reach it with the company's own access (a credential helper) |
+| `additions_invalid` | 1 | the `--add` file is not valid JSON of its shape (`lines[0]` says where): fix it and run `scan` again |
 | `move_rules_invalid`, `move_rules_unreadable`, `estimates_invalid` | 1 | the bundled rules or estimates are broken: a build problem, report it |
 | `closed_already`, `close_unfinished` | 1 | `close` runs once; finish one that stopped with `close --yes` |
 | `deletion_not_verified` | 1 | the record is written: its entries with `verified` false name what is still there; ask the person |

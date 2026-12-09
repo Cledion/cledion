@@ -513,6 +513,217 @@ pub fn llama_provider(base: &str) -> String {
     .to_string()
 }
 
+/// `module` is `name`, or a module inside it (`name.x` in Python, `name/x` in JavaScript).
+fn module_of(lang: Lang, module: &str, name: &str) -> bool {
+    let sep = if lang.is_python() { '.' } else { '/' };
+    module == name
+        || module
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(sep))
+}
+
+/// Python modules that make a lead, with the library they are and whether the catalog prices it.
+const PY_LEADS: [(&str, &str, bool); 21] = [
+    ("openai", "openai", true),
+    ("anthropic", "anthropic", true),
+    ("litellm", "litellm", true),
+    ("ollama", "ollama", true),
+    ("google.genai", "google-genai", true),
+    ("google.generativeai", "google-generativeai", true),
+    ("vertexai", "vertexai", true),
+    ("boto3", "boto3", true),
+    ("langchain_openai", "langchain", true),
+    ("langchain_anthropic", "langchain", true),
+    ("langchain_aws", "langchain", true),
+    ("langchain_google_vertexai", "langchain", true),
+    ("langchain_google_genai", "langchain", true),
+    ("langchain_ollama", "langchain", true),
+    ("langchain.chat_models", "langchain", true),
+    ("mistralai", "mistralai", false),
+    ("cohere", "cohere", false),
+    ("groq", "groq", false),
+    ("together", "together", false),
+    ("huggingface_hub", "huggingface_hub", false),
+    ("replicate", "replicate", false),
+];
+
+/// JavaScript packages that make a lead.
+const JS_LEADS: [(&str, &str, bool); 18] = [
+    ("openai", "openai", true),
+    ("@anthropic-ai/sdk", "@anthropic-ai/sdk", true),
+    ("ai", "ai", true),
+    ("@google/genai", "@google/genai", true),
+    (
+        "@aws-sdk/client-bedrock-runtime",
+        "@aws-sdk/client-bedrock-runtime",
+        true,
+    ),
+    ("ollama", "ollama", true),
+    ("@langchain/openai", "@langchain", true),
+    ("@langchain/anthropic", "@langchain", true),
+    ("@langchain/aws", "@langchain", true),
+    ("@langchain/google-vertexai", "@langchain", true),
+    ("@langchain/google-genai", "@langchain", true),
+    ("@langchain/ollama", "@langchain", true),
+    ("@mistralai/mistralai", "@mistralai/mistralai", false),
+    ("cohere-ai", "cohere-ai", false),
+    ("groq-sdk", "groq-sdk", false),
+    ("together-ai", "together-ai", false),
+    ("@huggingface/inference", "@huggingface/inference", false),
+    ("replicate", "replicate", false),
+];
+
+/// The library an imported module belongs to, and whether the catalog prices it: a lead. boto3
+/// is one only in a file that names Bedrock, which the caller checks.
+pub fn lead_library(lang: Lang, module: &str) -> Option<(&'static str, bool)> {
+    if lang.is_python() {
+        // `llama_index.llms.<provider>`, not the rest of LlamaIndex.
+        if module.starts_with("llama_index.llms.") && module.len() > "llama_index.llms.".len() {
+            return Some(("llama-index", true));
+        }
+        return PY_LEADS
+            .iter()
+            .find(|(name, _, _)| module_of(lang, module, name))
+            .map(|(_, library, priced)| (*library, *priced));
+    }
+    if module.starts_with("@ai-sdk/") && module.len() > "@ai-sdk/".len() {
+        return Some(("ai", true));
+    }
+    JS_LEADS
+        .iter()
+        .find(|(name, _, _)| module_of(lang, module, name))
+        .map(|(_, library, priced)| (*library, *priced))
+}
+
+/// Provider addresses: every part must be in the address's host (with its port). The library is
+/// the one the lead tables
+/// use, for Python then JavaScript, and whether the catalog prices it.
+const URL_LEADS: [(&[&str], &str, &str, bool); 15] = [
+    (&["api.openai.com"], "openai", "openai", true),
+    (&[".openai.azure.com"], "openai", "openai", true),
+    (
+        &["api.anthropic.com"],
+        "anthropic",
+        "@anthropic-ai/sdk",
+        true,
+    ),
+    (
+        &["generativelanguage.googleapis.com"],
+        "google-genai",
+        "@google/genai",
+        true,
+    ),
+    (
+        &["aiplatform.googleapis.com"],
+        "vertexai",
+        "@google/genai",
+        true,
+    ),
+    (
+        &["bedrock-runtime.", ".amazonaws.com"],
+        "boto3",
+        "@aws-sdk/client-bedrock-runtime",
+        true,
+    ),
+    (&[":11434"], "ollama", "ollama", true),
+    (
+        &["api.mistral.ai"],
+        "mistralai",
+        "@mistralai/mistralai",
+        false,
+    ),
+    (&["api.cohere.com"], "cohere", "cohere-ai", false),
+    (&["api.cohere.ai"], "cohere", "cohere-ai", false),
+    (&["api.groq.com"], "groq", "groq-sdk", false),
+    (&["api.together.xyz"], "together", "together-ai", false),
+    (
+        &["api-inference.huggingface.co"],
+        "huggingface_hub",
+        "@huggingface/inference",
+        false,
+    ),
+    (
+        &["router.huggingface.co"],
+        "huggingface_hub",
+        "@huggingface/inference",
+        false,
+    ),
+    (&["api.replicate.com"], "replicate", "replicate", false),
+];
+
+/// The library a string literal holding a provider's address belongs to, and whether the
+/// catalog prices it: the first row of the table whose parts are all in the lowercased host.
+pub fn url_library(lang: Lang, text: &str) -> Option<(&'static str, bool)> {
+    let host = url_host(&text.to_ascii_lowercase());
+    URL_LEADS
+        .iter()
+        .find(|(parts, _, _, _)| parts.iter().all(|p| host.contains(p)))
+        .map(|(_, py, js, priced)| (if lang.is_python() { *py } else { *js }, *priced))
+}
+
+/// The host and port of an address (`scheme://user@host:port/path`), or of a bare host at the
+/// start of the text (`host:port/path`); never its path, query or anything after it.
+fn url_host(text: &str) -> String {
+    let rest = match text.find("://") {
+        Some(at) => &text[at + 3..],
+        None => text.trim_start(),
+    };
+    let end = rest
+        .find(|c: char| matches!(c, '/' | '?' | '#') || c.is_whitespace())
+        .unwrap_or(rest.len());
+    let authority = &rest[..end];
+    authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host)
+        .to_string()
+}
+
+/// How the scan reads a library's calls, by the catalog's library name: for an `--add` entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LibraryRead {
+    pub family: Family,
+    /// The catalog's name for the library.
+    pub library: &'static str,
+    /// The provider the catalog gives the library's own client; none where it depends on the
+    /// model or the class, which the site then works out as for a call the catalog knows.
+    pub provider: Option<&'static str>,
+}
+
+/// How the scan reads a library's calls, by the catalog's library name: for an `--add` entry.
+pub fn library_read(library: &str) -> Option<LibraryRead> {
+    let (family, library, provider) = match library {
+        "openai" => (Family::OpenAi, "openai", Some("openai")),
+        "anthropic" => (Family::Anthropic, "anthropic", Some("anthropic")),
+        "@anthropic-ai/sdk" => (Family::Anthropic, "@anthropic-ai/sdk", Some("anthropic")),
+        "boto3" => (Family::Bedrock, "boto3", Some("bedrock")),
+        "@aws-sdk/client-bedrock-runtime" => (
+            Family::BedrockCommand,
+            "@aws-sdk/client-bedrock-runtime",
+            Some("bedrock"),
+        ),
+        "google-genai" => (Family::GoogleGenai, "google-genai", Some("google")),
+        "@google/genai" => (Family::GoogleGenai, "@google/genai", Some("google")),
+        "vertexai" => (Family::GenerativeModel, "vertexai", Some("vertex")),
+        "google-generativeai" => (
+            Family::GenerativeModel,
+            "google-generativeai",
+            Some("google"),
+        ),
+        "ollama" => (Family::Ollama, "ollama", Some("ollama")),
+        "litellm" => (Family::LiteLlm, "litellm", None),
+        "langchain" => (Family::LangChain, "langchain", None),
+        "@langchain" => (Family::LangChain, "@langchain", None),
+        "llama-index" => (Family::LlamaIndex, "llama-index", None),
+        "ai" => (Family::Vercel, "ai", None),
+        _ => return None,
+    };
+    Some(LibraryRead {
+        family,
+        library,
+        provider,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,6 +762,81 @@ mod tests {
         assert!(classify(Lang::TypeScript, "ai.generateText").is_some());
         assert!(classify(Lang::Python, "ai.generateText").is_none());
         assert!(classify(Lang::TypeScript, "ollama.default.chat").is_some());
+    }
+
+    #[test]
+    fn an_entrys_library_is_read_as_the_catalog_reads_its_client() {
+        let clients = [
+            (
+                Lang::Python,
+                "openai",
+                "openai.OpenAI().chat.completions.create",
+            ),
+            (
+                Lang::Python,
+                "anthropic",
+                "anthropic.Anthropic().messages.create",
+            ),
+            (
+                Lang::TypeScript,
+                "@anthropic-ai/sdk",
+                "@anthropic-ai/sdk().messages.create",
+            ),
+            (Lang::Python, "boto3", "bedrock-runtime().converse"),
+            (
+                Lang::TypeScript,
+                "@aws-sdk/client-bedrock-runtime",
+                "@aws-sdk/client-bedrock-runtime.ConverseCommand",
+            ),
+            (
+                Lang::Python,
+                "google-genai",
+                "google.genai.Client().models.generate_content",
+            ),
+            (
+                Lang::TypeScript,
+                "@google/genai",
+                "@google/genai.GoogleGenAI().models.generateContent",
+            ),
+            (
+                Lang::Python,
+                "vertexai",
+                "vertexai.generative_models.GenerativeModel().generate_content",
+            ),
+            (
+                Lang::Python,
+                "google-generativeai",
+                "google.generativeai.GenerativeModel().generate_content",
+            ),
+            (Lang::Python, "ollama", "ollama.chat"),
+            (Lang::Python, "litellm", "litellm.completion"),
+            (
+                Lang::Python,
+                "langchain",
+                "langchain_openai.ChatOpenAI().invoke",
+            ),
+            (
+                Lang::TypeScript,
+                "@langchain",
+                "@langchain/openai.ChatOpenAI().invoke",
+            ),
+            (
+                Lang::Python,
+                "llama-index",
+                "llama_index.llms.openai.OpenAI().complete",
+            ),
+            (Lang::TypeScript, "ai", "ai.generateText"),
+        ];
+        for (lang, library, path) in clients {
+            let read = library_read(library).unwrap();
+            let hit = classify(lang, path).unwrap();
+            assert_eq!(
+                (read.family, read.library, read.provider),
+                (hit.family, hit.library, hit.provider),
+                "{library}"
+            );
+        }
+        assert!(library_read("groq").is_none());
     }
 
     #[test]

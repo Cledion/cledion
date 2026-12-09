@@ -41,7 +41,7 @@ never by you.
 Every command prints this envelope with `--json`:
 
 ```json
-{"argv": [...], "cledion": "0.1.0", "command": "map", "error": null, "exit": 0,
+{"argv": [...], "cledion": "0.1.1", "command": "map", "error": null, "exit": 0,
  "format": "cledion.cli.v1", "lines": [], "ok": true, "result": {...}}
 ```
 
@@ -65,7 +65,7 @@ cledion-audit --version --json
 Expected (the platform and machine are those of the computer):
 
 ```json
-{"argv":["--version"],"cledion":"0.1.0","command":"","error":null,"exit":0,"format":"cledion.cli.v1","lines":[],"ok":true,"result":{"machine":"x86_64","platform":"linux","version":"0.1.0"}}
+{"argv":["--version"],"cledion":"0.1.1","command":"","error":null,"exit":0,"format":"cledion.cli.v1","lines":[],"ok":true,"result":{"machine":"x86_64","platform":"linux","version":"0.1.1"}}
 ```
 
 If the command is not found, the tool is not installed or not on the `PATH`: follow
@@ -205,14 +205,17 @@ cledion-audit money --dir <audit-folder> --json --offline
 ```
 
 Read: `result.files` (`["map/money.json"]`), `result.processes[]` (each process priced, with its
-candidates, its low, expected and high saving a month and its outcome), `result.defaults_file`
-(`bundled`, or the folder's `money-defaults.json`), `result.defaults_sha256` and
-`result.map_sha256` (the map the figures were taken from).
+candidates, its low, expected and high saving a month and its outcome), `result.not_priced[]`
+(each process not priced, with `process_key` and `reason`: the map's code, such as
+`map_cost_unknown`, or `out_of_scope` and the reasons of a process mapped only),
+`result.defaults_file` (`bundled`, or the folder's `money-defaults.json`), `result.defaults_sha256`
+and `result.map_sha256` (the map the figures were taken from).
 
 Check: on `money_nothing_to_price` (no process could be priced), go on: it is not an error to fix.
 On `money_map_missing`, run step 5 first. On `map_file_mismatch` (the money defaults changed, or a
 `read` came, after `map`), run step 5, then this step again. A negative saving means the small
-model would cost more than today.
+model would cost more than today. The figure covers only calls read from traces, so a tracer goes
+in each process the scan lists: say so when you show it, with the processes not priced.
 
 ### 7. card draft
 
@@ -393,6 +396,95 @@ Check: on `deletion_not_verified`, the record's entries with `verified: false` n
 there: tell the person. If `key_source` is `environment`, tell the person to remove
 `CLEDION_AUDIT_KEY` from wherever it is kept.
 
+## Checking a scan
+
+`scan` finds the calls its catalog knows. A call made through a helper, a wrapper, a function
+another function returns, or another file can hide from it, and the scan then says zero where
+there are calls. Every import of an AI library is a **lead**: a place to look. Check the leads
+after every scan of the company's code:
+
+1. Run:
+
+   ```sh
+   cledion-audit scan <folder> --dir <audit-folder> --offline --json
+   ```
+
+   Read `result.leads`. Each lead has `path`, `line`, `library`, `priced` and `state`:
+   `explained_by_scan` (a call the scan found in that file has its library),
+   `explained_by_agent` (an entry you added explains it) or `not_explained`.
+2. For each `not_explained` lead with `priced: true`: open the file at that line. Follow the
+   library through helpers, wrappers, returned functions and other files to each call that
+   reaches a model, and write one entry per call:
+
+   ```json
+   {"calls": [{"path": "app/assist.py", "line": 41,
+               "text": "reply = await self._call(model=self.model, messages=messages)",
+               "call": "self._call",
+               "library": "<the lead's library>", "method": "<the method it reaches>",
+               "explains": ["app/assist.py:3"]}]}
+   ```
+
+   `path` is relative to the repository, with `/`. `line` is the line where the call starts.
+   `text` is the line at `line` as written, trimmed at both ends. `call` is the callee as
+   written. `library` is the lead's library. `method` is the library's method the call reaches
+   (letters, digits, `_` and `.`). `explains` lists the leads the call explains, each
+   `path:line`. Add only lines you have opened and read.
+
+   **Provider addresses.** A lead's `kind` is `import`, or `provider_url`: an address in a string,
+   not an import, which a raw HTTP call (`requests`, `httpx`, `fetch`) may use. Follow it to the
+   HTTP call that uses it, which may be in another file, and add an entry for that call with the
+   lead's library and the SDK method closest to the endpoint: `/v1/chat/completions` is
+   `chat.completions.create`, `/v1/messages` is `messages.create`, `:generateContent` is
+   `models.generate_content`. A call the scan found never explains a `provider_url` lead; only an
+   entry that names it does. If the address only configures an SDK client the scan already
+   found, point at that SDK call: it is then matched as found by the scan, and the lead is
+   explained. Such an entry, naming an address of its library, may point at another family's
+   client: it is not refused `library_mismatch` for that.
+3. Write the entries to a file outside the repository and outside the audit folder, and run:
+
+   ```sh
+   cledion-audit scan <folder> --dir <audit-folder> --offline --json --add <file>
+   ```
+
+   The scan checks each entry on its own: the file must be one it read, a call with that callee
+   must start on that line, the line must read as `text`, the library and method must be valid,
+   one of the leads it explains must be of its library, and on a call the catalog already knows
+   the library must be of that call's family (`anthropic` and `@anthropic-ai/sdk` are one
+   family). Several entries may point at one call: each is checked, and the call is read as the
+   first accepted one says. An entry that fails is listed in `result.additions_rejected` with
+   its `index`, `path` (cut to 200 characters, control characters dropped), `line` and `code`
+   (`not_walked`, `no_matching_call`, `line_changed`, `library_unknown`, `method_invalid`,
+   `lead_not_found`, `library_mismatch`); it explains no lead, and the others are kept. An entry
+   is accepted when it is not in `result.additions_rejected`; `found_by` only says which source
+   gave the call kept (an accepted entry on a call the catalog knows shows `found_by: scan`).
+   Fix or drop each rejected entry and run it again. While the code does not change, pass the
+   file with `--add` on every later scan of it (such as `scan --understand`): a scan run without
+   it has none of the calls only its entries found, and leaves the leads they explain
+   `not_explained`. An entry is tied to lines, not to its call: its own line and the lines of
+   the leads it explains. Once the code changes, an entry is refused with `no_matching_call`
+   when its call moved or went, `line_changed` when another call with that callee now starts on
+   its line but the line reads differently, `not_walked` when its file was renamed or removed,
+   and `lead_not_found` when a lead it explains moved. One limit: a line that reads exactly the
+   same is still accepted. So after each change to the code, check the scan again from step 1,
+   without `--add`, and write the entries afresh. Delete the file when no entry is needed any
+   more, and at the latest when the audit is closed: `close` does not remove it. A file that is
+   not valid JSON of this shape (an object of objects) refuses the whole run with
+   `additions_invalid`; `lines[0]` says where.
+4. For the leads still `not_explained`, and every lead with `priced: false`, tell the person
+   where they are and why: imported for types only, imported and not used, or a library this
+   audit does not price.
+5. **Key places.** Open each line of `result.key_places`. Tell the person which are not keys and
+   which are test values, by these signs: a name with no value; a function call or a variable
+   reference; a template, a placeholder or a dictionary word; a value of letters only, or of
+   low entropy; a test or example file. When unsure, call it real. Never print or repeat a value.
+6. **Tracer.** The scan's file for the tracer's line is a guess. Find how the app starts: a
+   Dockerfile `CMD`, a Procfile, a `uvicorn` or `gunicorn` command, the `start` script of
+   `package.json`, a compose file. Name the file the line goes in. With `gunicorn`'s pre-fork
+   workers, say the line belongs in a `post_fork` hook. With FastAPI, it goes before `FastAPI`
+   is imported.
+7. In your summary to the person, say which calls the scan found and which were found by reading
+   (`found_by` on each of `result.call_sites`: `scan` or `agent`).
+
 ## Every error code
 
 Act on `error.code`. For any code not listed here, stop and show the person `lines[0]`. Exit 2
@@ -441,6 +533,7 @@ comes only with the codes marked 2 below; every other refusal is exit 1.
 | `content_not_stored` | 1 | `audit.toml` says `content = "none"`. | Go to step 14. Only the company may change the setting; tell the person what changing it does ([README.md, Settings](README.md#settings-in-plain-words)). |
 | `no_answers` | 1 | No measured answers are imported for this process. | Run `answers import` first (step 11). |
 | `read_failed`, `file_too_large` | 1 | A file given could not be read, or is too large. | Check the path with the person. |
+| `additions_invalid` | 1 | The `--add` file is not valid JSON of its shape; `lines[0]` says where. | Fix the file ([Checking a scan](#checking-a-scan), step 2), then run `scan` again. |
 | `predictions_invalid`, `predictions_incomplete`, `predictions_hash_mismatch`, `predictions_other_process`, `predictions_case_unknown`, `predictions_undeclared_run`, `predictions_conflict` | 1 | The answers are not for this test set, or not whole. | Tell the person; ask for the right folder. |
 | `answers_differ`, `deletion_record_invalid`, `deletion_record_differs` | 1 | The answers or a deletion record are not valid, or differ from the ones kept. | Tell the person. Never edit a record. |
 | `role_missing`, `roles_same`, `answer_ambiguous`, `choice_out_of_range`, `queue_file_invalid`, `label_options_differ`, `label_shape` | 1 | A settle file is not filled in as asked. | Show the person `lines[0]`; they fix their file. |

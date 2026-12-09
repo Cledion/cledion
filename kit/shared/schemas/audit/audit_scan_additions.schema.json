@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Additions",
+  "description": "The `--add` file: calls an agent read and points the scan at.",
+  "type": "object",
+  "properties": {
+    "calls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Addition"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "calls"
+  ],
+  "$defs": {
+    "Addition": {
+      "description": "One call an agent read, and the leads it explains.",
+      "type": "object",
+      "properties": {
+        "call": {
+          "description": "The callee as written, such as `self._call`.",
+          "type": "string"
+        },
+        "explains": {
+          "description": "The leads it explains, each `path:line`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "library": {
+          "description": "The catalog's library name (`openai`, `@anthropic-ai/sdk`, ...).",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line the call starts on.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "method": {
+          "description": "The library's method the call reaches, such as `chat.completions.create`.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Relative to the repository root, with `/`.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The line at `line` as written, trimmed at both ends. An entry whose line no longer reads\nso is refused `line_changed`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line",
+        "text",
+        "call",
+        "library",
+        "method",
+        "explains"
+      ]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "MoneyFile",
-  "description": "`map/money.json`: the money model's figures for each process it priced, as `map/map.json`\nholds them, with the map and the defaults they were made from; the report prints them.",
+  "description": "`map/money.json`: the money model's figures for each process it priced, as `map/map.json`\nholds them, with the map and the defaults they were made from; the report prints them. Each\nother process of the map is named in `not_priced`.",
   "type": "object",
   "properties": {
     "audit": {
@@ -23,6 +23,14 @@
     "map_sha256": {
       "description": "The SHA-256 of the `map/map.json` the figures were taken from.",
       "type": "string"
+    },
+    "not_priced": {
+      "description": "Each process of the map not priced, in the ranking's order: the measurable ones, then\nthose mapped only. Read as empty when absent, as in a file an earlier version wrote.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NotPriced"
+      }
     },
     "processes": {
       "description": "Each priced process's choice, as the map's estimate holds it.",
@@ -377,6 +385,23 @@
           "type": "string",
           "const": "cut_rate"
         }
+      ]
+    },
+    "NotPriced": {
+      "description": "A process of the map that `money` did not price, with the map's reason: a measurable\nprocess's code (`map_cost_unknown`, say, or the money model's when no candidate is priced), or\nthe verdict and reasons of one mapped only, as `out_of_scope (too_few_cases)`.",
+      "type": "object",
+      "properties": {
+        "process_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "process_key",
+        "reason"
       ]
     },
     "OnlineSizing": {

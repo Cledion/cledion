@@ -206,6 +206,7 @@ fn site(tools: Option<Tools>) -> CallSite {
             retries_unbounded: false,
             user_text_in_system: false,
         },
+        found_by: Default::default(),
     }
 }
 

@@ -16,15 +16,17 @@ pub struct PythonFile<'a> {
     pub web_app: bool,
 }
 
-/// Python: a file with `if __name__ == "__main__"`, then `main.py`, `app.py`, `manage.py`,
-/// `wsgi.py`, `asgi.py`, then a FastAPI or Flask app. The first kind that has files decides; one
-/// file is sure, more are candidates (the shallowest first).
+/// Python: a file that makes a FastAPI or Flask app, then one with `if __name__ == "__main__"`,
+/// then `main.py`, `app.py`, `manage.py`, `wsgi.py`, `asgi.py`. A web app comes first: a server
+/// imports it, and a main guard is as often a script beside the app. The first kind that has
+/// files decides; one file is sure, more are candidates (the shallowest first).
 pub fn python(files: &[PythonFile<'_>]) -> Option<TracerEntry> {
     if files.is_empty() {
         return None;
     }
     let named = |n: &'static str| move |f: &&PythonFile<'_>| f.rel.rsplit('/').next() == Some(n);
     let kinds: Vec<Vec<&str>> = vec![
+        files.iter().filter(|f| f.web_app).map(|f| f.rel).collect(),
         files
             .iter()
             .filter(|f| f.main_guard)
@@ -55,7 +57,6 @@ pub fn python(files: &[PythonFile<'_>]) -> Option<TracerEntry> {
             .filter(named("asgi.py"))
             .map(|f| f.rel)
             .collect(),
-        files.iter().filter(|f| f.web_app).map(|f| f.rel).collect(),
     ];
     let found = kinds
         .into_iter()
@@ -137,10 +138,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_main_guard_wins_over_a_file_name() {
+    fn a_web_app_wins_over_a_main_guard() {
         let files = [
             PythonFile {
-                rel: "app.py",
+                rel: "app/server.py",
                 main_guard: false,
                 web_app: true,
             },
@@ -151,8 +152,34 @@ mod tests {
             },
         ];
         let e = python(&files).unwrap();
-        assert_eq!(e.file.as_deref(), Some("tools/run.py"));
+        assert_eq!(e.file.as_deref(), Some("app/server.py"));
         assert_eq!(e.line, PYTHON_LINE);
+    }
+
+    #[test]
+    fn a_main_guard_wins_when_there_is_no_web_app() {
+        let mut files = vec![
+            PythonFile {
+                rel: "main.py",
+                main_guard: false,
+                web_app: false,
+            },
+            PythonFile {
+                rel: "tools/run.py",
+                main_guard: true,
+                web_app: false,
+            },
+        ];
+        let e = python(&files).unwrap();
+        assert_eq!(e.file.as_deref(), Some("tools/run.py"));
+        // The guard wins only while no file makes a web app.
+        files.push(PythonFile {
+            rel: "web/app.py",
+            main_guard: false,
+            web_app: true,
+        });
+        let e = python(&files).unwrap();
+        assert_eq!(e.file.as_deref(), Some("web/app.py"));
     }
 
     #[test]

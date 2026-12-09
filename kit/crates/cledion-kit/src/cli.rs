@@ -317,6 +317,10 @@ pub struct ScanArgs {
     /// Confirm the model calls whose count, tokens and cost the run prints first.
     #[arg(long)]
     pub yes: bool,
+    /// A JSON file of calls an agent read, `{"calls": [...]}`: each is checked, and one that
+    /// fails a check is listed in `additions_rejected`.
+    #[arg(long, value_name = "FILE")]
+    pub add: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]

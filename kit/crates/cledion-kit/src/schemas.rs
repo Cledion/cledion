@@ -1,4 +1,5 @@
-//! The JSON Schema of every file the tool writes, generated from its Rust type.
+//! The JSON Schema of every file the tool writes, and of the files an agent gives `scan`,
+//! generated from its Rust type.
 
 use std::path::{Path, PathBuf};
 
@@ -35,6 +36,10 @@ pub fn all() -> Vec<(&'static str, String)> {
             "audit_move_rules",
             schemars::schema_for!(cledion_scan::rules::MoveRules),
         ),
+        (
+            "audit_scan_additions",
+            schemars::schema_for!(cledion_scan::model::Additions),
+        ),
     ];
     schemas
         .into_iter()
@@ -70,7 +75,9 @@ mod tests {
 
     #[test]
     fn every_schema_allows_only_a_whole_version_of_major_1() {
-        for (name, text) in all() {
+        // The files an agent gives `scan` are read once and kept nowhere: they carry no version.
+        let given = ["audit_scan_additions"];
+        for (name, text) in all().into_iter().filter(|(n, _)| !given.contains(n)) {
             let schema: serde_json::Value = serde_json::from_str(&text).unwrap();
             assert_eq!(
                 schema["properties"]["schema_version"]["pattern"],

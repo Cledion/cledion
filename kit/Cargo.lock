@@ -197,7 +197,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cledion-audit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cledion-llm",
  "hex",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-crypto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm",
  "hex",
@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-datasets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cledion-db",
  "cledion-redact",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-db"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cledion-schemas",
  "cledion-traces",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cledion-audit",
  "cledion-crypto",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "cledion-audit",
@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-llm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "reqwest",
@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-redact"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "regex",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-scan"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "cledion-audit",
@@ -366,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-schemas"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "schemars",
@@ -377,7 +377,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-structure"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cledion-db",
  "cledion-llm",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "cledion-traces"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "cledion-redact",

@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const SCAN_KIND: &str = "cledion.audit_scan";
-pub const SCAN_VERSION: &str = "1.0.0";
+pub const SCAN_VERSION: &str = "1.1.0";
 /// What the schemas allow in `schema_version`: a whole version of major 1.
 pub const VERSION_PATTERN: &str = r"^1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$";
 
@@ -45,6 +45,12 @@ pub struct ScanFile {
     pub wrappers: Vec<Wrapper>,
     /// Hard-coded keys: their place and kind only, never their value.
     pub key_places: Vec<KeyPlace>,
+    /// Every import of an AI library, and whether a call explains it.
+    #[serde(default)]
+    pub leads: Vec<Lead>,
+    /// The `--add` entries the scan refused, each with its code; the others were accepted.
+    #[serde(default)]
+    pub additions_rejected: Vec<RejectedAddition>,
     pub tracer: TracerStep,
     /// Present when `--understand` ran: the provider, the model and what it spent.
     pub understanding: Option<UnderstandingRun>,
@@ -170,6 +176,9 @@ pub struct CallSite {
     /// trace (numbers blanked, spaces collapsed, SHA-256, first 12 hex). Never the text.
     pub prompt_hash: Option<String>,
     pub facts: CodeFacts,
+    /// Who found the call: the scan's catalog, or an agent's pointer to it.
+    #[serde(default)]
+    pub found_by: FoundBy,
 }
 
 /// A function called from two or more places in the scanned files: its callers are the
@@ -412,4 +421,134 @@ pub struct UnderstandingRun {
     pub output_tokens: u64,
     /// At the model's list price; `None` for a model the price table does not hold.
     pub cost_usd: Option<f64>,
+}
+
+/// A place that imports an AI library: where to look for calls the scan cannot follow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lead {
+    pub path: String,
+    pub line: u32,
+    /// The catalog's library name (`openai`, `@anthropic-ai/sdk`), or for a library
+    /// the audit does not price, its package name.
+    pub library: String,
+    /// Whether the audit prices the library's calls.
+    pub priced: bool,
+    pub state: LeadState,
+    /// What made the lead: an import, or a provider's address in a string.
+    #[serde(default)]
+    pub kind: LeadKind,
+}
+
+/// What made a lead.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadKind {
+    /// An import of the library, written or dynamic.
+    #[default]
+    Import,
+    /// A string literal holding a provider's address: a raw HTTP call may use it. Only an
+    /// `--add` entry that names it explains it.
+    ProviderUrl,
+}
+
+/// What explains a lead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadState {
+    /// A call the scan found in the same file has the lead's library.
+    ExplainedByScan,
+    /// An accepted `--add` entry of the lead's library names it.
+    ExplainedByAgent,
+    NotExplained,
+}
+
+/// Who found a call.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FoundBy {
+    /// The scan's catalog.
+    #[default]
+    Scan,
+    /// An accepted `--add` entry: the scan checked the call is there and read it.
+    Agent,
+}
+
+/// The `--add` file: calls an agent read and points the scan at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Additions {
+    pub calls: Vec<Addition>,
+}
+
+/// One call an agent read, and the leads it explains.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Addition {
+    /// Relative to the repository root, with `/`.
+    pub path: String,
+    /// The line the call starts on.
+    pub line: u32,
+    /// The line at `line` as written, trimmed at both ends. An entry whose line no longer reads
+    /// so is refused `line_changed`.
+    pub text: String,
+    /// The callee as written, such as `self._call`.
+    pub call: String,
+    /// The catalog's library name (`openai`, `@anthropic-ai/sdk`, ...).
+    pub library: String,
+    /// The library's method the call reaches, such as `chat.completions.create`.
+    pub method: String,
+    /// The leads it explains, each `path:line`.
+    pub explains: Vec<String>,
+}
+
+/// An `--add` entry the scan refused: its place in the file, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RejectedAddition {
+    /// The entry's index in `calls`, from 0.
+    pub index: u32,
+    pub path: String,
+    pub line: u32,
+    pub code: RejectionCode,
+}
+
+/// Why an `--add` entry was refused.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RejectionCode {
+    /// The path is not a file the scan walked and read.
+    NotWalked,
+    /// No call with that callee starts on that line.
+    NoMatchingCall,
+    /// A call with that callee starts on that line, but the line, trimmed, is not the entry's
+    /// `text`: the code changed since the entry was written.
+    LineChanged,
+    /// The library is not one the catalog knows.
+    LibraryUnknown,
+    /// The method is not 1 to 64 characters of letters, digits, `_` and `.`.
+    MethodInvalid,
+    /// A reference in `explains` is not a lead, or there is none.
+    LeadNotFound,
+    /// No lead it explains has its library; or the catalog knows the call it points at as a call
+    /// of another family.
+    LibraryMismatch,
+}
+
+impl RejectionCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RejectionCode::NotWalked => "not_walked",
+            RejectionCode::NoMatchingCall => "no_matching_call",
+            RejectionCode::LineChanged => "line_changed",
+            RejectionCode::LibraryUnknown => "library_unknown",
+            RejectionCode::MethodInvalid => "method_invalid",
+            RejectionCode::LeadNotFound => "lead_not_found",
+            RejectionCode::LibraryMismatch => "library_mismatch",
+        }
+    }
 }

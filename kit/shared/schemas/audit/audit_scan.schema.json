@@ -4,6 +4,14 @@
   "description": "The scan of one repository.\n\nThe contract with the tracer and the join:\n\n- A process's key is `code:<path>::<function>`. `path` is relative to the repository root,\n  with `/` separators. `function` is the qualified name inside the file: `Class.method`,\n  `function`, `outer.<locals>.inner` for a nested Python function, or `<module>` for code at\n  the top level.\n- The tracer writes OpenTelemetry's stable `code.file.path` (absolute, at run time),\n  `code.function.name` (`<module>.<qualname>`) and `code.line.number`, and\n  `cledion.code.callers`: up to three further frames of the app, each `path:qualname:line`.\n- The join: a trace's absolute path matches a scanned `path` by the longest common path\n  suffix of at least one whole component, case kept on Unix and folded on Windows; its\n  function name matches when it equals the scanned `function` or ends with `.` and it; two\n  equally good matches make no join, and the case is counted.",
   "type": "object",
   "properties": {
+    "additions_rejected": {
+      "description": "The `--add` entries the scan refused, each with its code; the others were accepted.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RejectedAddition"
+      }
+    },
     "call_sites": {
       "type": "array",
       "items": {
@@ -29,6 +37,14 @@
     },
     "kind": {
       "type": "string"
+    },
+    "leads": {
+      "description": "Every import of an AI library, and whether a call explains it.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Lead"
+      }
     },
     "processes": {
       "type": "array",
@@ -141,6 +157,11 @@
         },
         "facts": {
           "$ref": "#/$defs/CodeFacts"
+        },
+        "found_by": {
+          "description": "Who found the call: the scan's catalog, or an agent's pointer to it.",
+          "$ref": "#/$defs/FoundBy",
+          "default": "scan"
         },
         "function": {
           "description": "The qualified name inside the file, or `<module>`.",
@@ -360,6 +381,21 @@
         "api_caller"
       ]
     },
+    "FoundBy": {
+      "description": "Who found a call.",
+      "oneOf": [
+        {
+          "description": "The scan's catalog.",
+          "type": "string",
+          "const": "scan"
+        },
+        {
+          "description": "An accepted `--add` entry: the scan checked the call is there and read it.",
+          "type": "string",
+          "const": "agent"
+        }
+      ]
+    },
     "Input": {
       "type": "string",
       "enum": [
@@ -393,6 +429,80 @@
         "path",
         "line",
         "kind"
+      ]
+    },
+    "Lead": {
+      "description": "A place that imports an AI library: where to look for calls the scan cannot follow.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What made the lead: an import, or a provider's address in a string.",
+          "$ref": "#/$defs/LeadKind",
+          "default": "import"
+        },
+        "library": {
+          "description": "The catalog's library name (`openai`, `@anthropic-ai/sdk`), or for a library\nthe audit does not price, its package name.",
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "priced": {
+          "description": "Whether the audit prices the library's calls.",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/LeadState"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line",
+        "library",
+        "priced",
+        "state"
+      ]
+    },
+    "LeadKind": {
+      "description": "What made a lead.",
+      "oneOf": [
+        {
+          "description": "An import of the library, written or dynamic.",
+          "type": "string",
+          "const": "import"
+        },
+        {
+          "description": "A string literal holding a provider's address: a raw HTTP call may use it. Only an\n`--add` entry that names it explains it.",
+          "type": "string",
+          "const": "provider_url"
+        }
+      ]
+    },
+    "LeadState": {
+      "description": "What explains a lead.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "not_explained"
+          ]
+        },
+        {
+          "description": "A call the scan found in the same file has the lead's library.",
+          "type": "string",
+          "const": "explained_by_scan"
+        },
+        {
+          "description": "An accepted `--add` entry of the lead's library names it.",
+          "type": "string",
+          "const": "explained_by_agent"
+        }
       ]
     },
     "Level": {
@@ -758,6 +868,76 @@
         "rule",
         "facts",
         "lines"
+      ]
+    },
+    "RejectedAddition": {
+      "description": "An `--add` entry the scan refused: its place in the file, and why.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/RejectionCode"
+        },
+        "index": {
+          "description": "The entry's index in `calls`, from 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "path",
+        "line",
+        "code"
+      ]
+    },
+    "RejectionCode": {
+      "description": "Why an `--add` entry was refused.",
+      "oneOf": [
+        {
+          "description": "The path is not a file the scan walked and read.",
+          "type": "string",
+          "const": "not_walked"
+        },
+        {
+          "description": "No call with that callee starts on that line.",
+          "type": "string",
+          "const": "no_matching_call"
+        },
+        {
+          "description": "A call with that callee starts on that line, but the line, trimmed, is not the entry's\n`text`: the code changed since the entry was written.",
+          "type": "string",
+          "const": "line_changed"
+        },
+        {
+          "description": "The library is not one the catalog knows.",
+          "type": "string",
+          "const": "library_unknown"
+        },
+        {
+          "description": "The method is not 1 to 64 characters of letters, digits, `_` and `.`.",
+          "type": "string",
+          "const": "method_invalid"
+        },
+        {
+          "description": "A reference in `explains` is not a lead, or there is none.",
+          "type": "string",
+          "const": "lead_not_found"
+        },
+        {
+          "description": "No lead it explains has its library; or the catalog knows the call it points at as a call\nof another family.",
+          "type": "string",
+          "const": "library_mismatch"
+        }
       ]
     },
     "SeenProblem": {

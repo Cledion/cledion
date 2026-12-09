@@ -32,7 +32,56 @@ A trace is the record of one call to an AI model: what was sent, what came back,
 tokens, the cost and the time. Today the kit reads traces: exported trace files, or a trace
 service the company already uses.
 
-<!-- Repository scan: pointing the kit at your repository will be described here. -->
+**Reading your repository's code.** `cledion-audit scan` reads a repository's code and lists the
+places that call an AI model (the call sites) and the processes they belong to. It reads Python,
+JavaScript and TypeScript where they are and never runs or writes anything in the repository;
+with `--offline` it makes no network call. It keeps its result in the audit folder, sealed under
+the audit's key, so `init` comes first:
+
+```sh
+cledion-audit init <audit-folder> --name "<audit name>" --json --offline
+cledion-audit scan <your-repository> --dir <audit-folder> --offline --json
+```
+
+The scan prices nothing. The money figure covers only the calls read from traces, so put a tracer
+in each process the scan lists: a trace service, or the capture recipe below.
+
+**Leads.** The scan finds the calls its catalog knows. Every import of an AI library, and every
+string holding a provider address from its catalog, is also a lead: a place to look. Each lead in
+`result.leads` has `path`, `line`, `library`, `kind` (`import` or `provider_url`) and `state`:
+
+- `explained_by_scan`: a call the scan found in that file has its library;
+- `explained_by_agent`: an entry you added explains it;
+- `not_explained`: a place to read. A call may hide behind a helper, a wrapper or a raw HTTP call.
+
+**Adding the calls you read.** Follow each `not_explained` lead to each call that reaches a
+model; a `provider_url` lead is explained only by an entry that names it. Write one entry per
+call, in a file outside the repository and the audit folder:
+
+```json
+{"calls": [{"path": "app/reply.py", "line": 27,
+            "text": "reply = self._ask(question)",
+            "call": "self._ask",
+            "library": "<the lead's library>", "method": "<the method it reaches>",
+            "explains": ["app/reply.py:4"]}]}
+```
+
+`path` is relative to the repository, with `/`. `line` is the line where the call starts, and
+`text` is that line exactly as written in the file, with the white space at both ends removed.
+`call` is the callee as written, `library` the lead's library, `method` the library's method the
+call reaches, and `explains` lists the leads the call explains, each `path:line`. Then scan again:
+
+```sh
+cledion-audit scan <your-repository> --dir <audit-folder> --offline --json --add <file>
+```
+
+The scan checks each entry on its own and lists a refused one in `result.additions_rejected`
+with its code; the others are kept. After the code changes, an entry is refused with
+`no_matching_call` when no call with its callee starts on its line any more, and with
+`line_changed` when one does but the line no longer reads as its `text`. So an old entry is
+refused rather than read as another call, unless its line reads exactly as before. After a
+change, check the scan again and write the entries afresh.
+[AGENTS.md, Checking a scan](AGENTS.md#checking-a-scan) has every step and code.
 
 **If your app records no traces yet,** this is the way to a map today:
 
@@ -137,7 +186,7 @@ export PATH="<repository>/kit/target/release:$PATH"
 cledion-audit --version
 ```
 
-It prints `cledion-audit 0.1.0`.
+It prints `cledion-audit 0.1.1`.
 
 ### Windows
 
@@ -308,13 +357,16 @@ cledion-audit money --dir ~/quick-audit --offline
 
 ```text
 1 process priced with the defaults bundled (sha256 c7ed6cecdee0); written map/money.json
+the figure covers only calls read from traces: put a tracer in each process the scan lists
   name:doc-type-classify  unlikely to pay  saving a month -$2395.91 / -$1971.70 / -$1759.47 (low / expected / high), 1 GPU(s) expected; if quality holds
+  prompt:ticket-fields  not priced: out_of_scope (too_few_cases)
+  template:6ef8c350b0b2  not priced: out_of_scope (too_few_cases)
 ```
 
 A negative saving means the small model on the company's own GPU would cost more a month than
-today's calls. `money` takes these figures from the map, which `map` made with the money model's
-bundled defaults, or with `money-defaults.json` in the audit folder if you put one there before
-`map`.
+today's calls. A `not priced` line names a process `money` did not price, with the map's reason.
+`money` takes these figures from the map, which `map` made with the money model's bundled
+defaults, or with `money-defaults.json` in the audit folder if you put one there before `map`.
 
 **7. Write the report.**
 

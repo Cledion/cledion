@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "kind": "cledion.audit_scan",
   "repository": "planted",
   "commit": null,
@@ -59,7 +59,8 @@
         "retries": null,
         "retries_unbounded": true,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/assist.py",
@@ -93,7 +94,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/assist.py",
@@ -127,7 +129,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/calls.py",
@@ -161,7 +164,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/chains.py",
@@ -195,7 +199,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/chains.py",
@@ -229,7 +234,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/chains.py",
@@ -263,7 +269,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/extract.py",
@@ -300,7 +307,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": true
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/llm.py",
@@ -337,7 +345,8 @@
         "retries": 2,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/local.py",
@@ -371,7 +380,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/local.py",
@@ -405,7 +415,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/local.py",
@@ -439,7 +450,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/local.py",
@@ -473,7 +485,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/triage.py",
@@ -507,7 +520,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "app/vision.py",
@@ -541,7 +555,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/classify.ts",
@@ -575,7 +590,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/more.ts",
@@ -609,7 +625,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/more.ts",
@@ -643,7 +660,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/more.ts",
@@ -677,7 +695,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/more.ts",
@@ -711,7 +730,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/reply.ts",
@@ -745,7 +765,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": true
-      }
+      },
+      "found_by": "scan"
     },
     {
       "path": "web/src/summarize.ts",
@@ -779,7 +800,8 @@
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
-      }
+      },
+      "found_by": "scan"
     }
   ],
   "processes": [
@@ -1793,6 +1815,193 @@
     }
   ],
   "key_places": [],
+  "leads": [
+    {
+      "path": "app/agent.py",
+      "line": 3,
+      "library": "openai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/assist.py",
+      "line": 3,
+      "library": "anthropic",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/assist.py",
+      "line": 4,
+      "library": "anthropic",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/calls.py",
+      "line": 3,
+      "library": "boto3",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/chains.py",
+      "line": 3,
+      "library": "langchain",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/chains.py",
+      "line": 4,
+      "library": "llama-index",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/chains.py",
+      "line": 6,
+      "library": "vertexai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/extract.py",
+      "line": 6,
+      "library": "anthropic",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/llm.py",
+      "line": 3,
+      "library": "openai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/local.py",
+      "line": 3,
+      "library": "litellm",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/local.py",
+      "line": 4,
+      "library": "ollama",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/triage.py",
+      "line": 5,
+      "library": "openai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/vision.py",
+      "line": 3,
+      "library": "google-genai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "app/vision.py",
+      "line": 4,
+      "library": "google-genai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/classify.ts",
+      "line": 2,
+      "library": "openai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/classify.ts",
+      "line": 3,
+      "library": "openai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/more.ts",
+      "line": 2,
+      "library": "@aws-sdk/client-bedrock-runtime",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/more.ts",
+      "line": 3,
+      "library": "@google/genai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/more.ts",
+      "line": 4,
+      "library": "@langchain",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/more.ts",
+      "line": 5,
+      "library": "ollama",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/reply.ts",
+      "line": 2,
+      "library": "@anthropic-ai/sdk",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/summarize.ts",
+      "line": 2,
+      "library": "ai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    },
+    {
+      "path": "web/src/summarize.ts",
+      "line": 3,
+      "library": "ai",
+      "priced": true,
+      "state": "explained_by_scan",
+      "kind": "import"
+    }
+  ],
+  "additions_rejected": [],
   "tracer": {
     "python": {
       "file": "app/main.py",

@@ -2,7 +2,7 @@
 # capture's tests and test app, and of the example modules they import. Not a package.
 [project]
 name = "cledion-audit"
-version = "0.1.0"
+version = "0.1.1"
 description = "The audit's Python: the capture recipe's tests and test app."
 requires-python = ">=3.12,<3.13"
 dependencies = []

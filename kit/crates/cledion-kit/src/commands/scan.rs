@@ -10,12 +10,14 @@ use cledion_crypto::MasterKey;
 use cledion_engine::held::{HeldDir, Kind as HeldKind};
 use cledion_engine::Clock;
 use cledion_llm::{ProviderConfig, ProviderKind};
-use cledion_scan::model::{Decision, ModelRef, ReadStatus, ScanFile};
+use cledion_scan::model::{
+    Addition, Additions, Decision, Lead, LeadState, ModelRef, ReadStatus, ScanFile,
+};
 use cledion_scan::rules::{self, Context};
 use cledion_scan::{Options, Scanned};
 
 use crate::cli::{ProviderArg, ScanArgs};
-use crate::commands::{usd, Audit};
+use crate::commands::{read_given, usd, Audit};
 use crate::failure::{cannot_read, code_of, refused, usage, Failure, Outcome};
 use crate::folder::{no_link_in_path, Write, KEY_ENV};
 use crate::Done;
@@ -240,6 +242,55 @@ fn provider_config(args: &ScanArgs, provider: ProviderArg) -> Outcome<ProviderCo
     })
 }
 
+/// The most an `--add` file may hold.
+const MAX_ADDITIONS_BYTES: u64 = 4 * 1024 * 1024;
+
+/// What a JSON error is, for a message that names the problem and its place, never the text.
+fn json_problem(e: &serde_json::Error) -> String {
+    let what = match e.classify() {
+        serde_json::error::Category::Io => "cannot be read",
+        serde_json::error::Category::Syntax => "is not JSON",
+        serde_json::error::Category::Data => "does not have the expected fields and types",
+        serde_json::error::Category::Eof => "ends too early",
+    };
+    format!("{what} (line {}, column {})", e.line(), e.column())
+}
+
+/// Whether a given file is an object, and every item of its `list` an object: serde would also
+/// take a struct written as an array (`[[]]`).
+fn objects_only(bytes: &[u8], list: &str) -> bool {
+    let Ok(serde_json::Value::Object(top)) = serde_json::from_slice(bytes) else {
+        return false;
+    };
+    match top.get(list) {
+        Some(serde_json::Value::Array(items)) => items.iter().all(serde_json::Value::is_object),
+        _ => true,
+    }
+}
+
+/// The `--add` file, read and parsed strictly: a file that does not parse refuses the run.
+fn additions(path: &Path) -> Outcome<Vec<Addition>> {
+    let bytes = read_given(path, MAX_ADDITIONS_BYTES, "the additions file")?;
+    let parsed: Additions = serde_json::from_slice(&bytes).map_err(|e| {
+        refused(
+            "additions_invalid",
+            format!(
+                "the additions file {}: it must be {{\"calls\": [...]}}, each call with path, \
+                 line, text, call, library, method and explains, and nothing else",
+                json_problem(&e)
+            ),
+        )
+    })?;
+    if !objects_only(&bytes, "calls") {
+        return Err(refused(
+            "additions_invalid",
+            "the additions file must be {\"calls\": [...]}, an object whose calls are objects, \
+             not arrays",
+        ));
+    }
+    Ok(parsed.calls)
+}
+
 /// The kit's bundled rules, candidates and money defaults.
 struct Bundled {
     rules: rules::MoveRules,
@@ -258,6 +309,31 @@ fn bundled() -> Outcome<Bundled> {
         estimates,
         money,
     })
+}
+
+/// The folder to scan and its name: the folder given, or the `--git` repository cloned.
+fn source(audit: &Audit, args: &ScanArgs) -> Outcome<(PathBuf, String)> {
+    match (&args.folder, &args.git) {
+        (_, Some(url)) => clone(audit, url),
+        (Some(folder), None) => {
+            let meta = std::fs::symlink_metadata(folder)
+                .map_err(|_| refused("scan_folder_missing", "the folder to scan cannot be read"))?;
+            if !meta.is_dir() {
+                return Err(refused(
+                    "scan_folder_missing",
+                    "the folder to scan is not a folder (a link is not followed)",
+                ));
+            }
+            let abs = std::path::absolute(folder)
+                .map_err(|_| refused("scan_folder_missing", "the folder to scan cannot be read"))?;
+            let name = abs
+                .file_name()
+                .map(|n| safe_name(&n.to_string_lossy()))
+                .unwrap_or_else(|| "repository".to_string());
+            Ok((abs, name))
+        }
+        (None, None) => Err(usage("scan_folder_missing", "give a folder or --git")),
+    }
 }
 
 pub async fn run(audit: &Audit, offline: bool, args: &ScanArgs) -> Outcome<Done> {
@@ -281,28 +357,13 @@ pub async fn run(audit: &Audit, offline: bool, args: &ScanArgs) -> Outcome<Done>
     let master = MasterKey::from_bytes(bytes);
     bytes.fill(0);
 
-    let (root, name) = match (&args.folder, &args.git) {
-        (_, Some(url)) => clone(audit, url)?,
-        (Some(folder), None) => {
-            let meta = std::fs::symlink_metadata(folder)
-                .map_err(|_| refused("scan_folder_missing", "the folder to scan cannot be read"))?;
-            if !meta.is_dir() {
-                return Err(refused(
-                    "scan_folder_missing",
-                    "the folder to scan is not a folder (a link is not followed)",
-                ));
-            }
-            let abs = std::path::absolute(folder)
-                .map_err(|_| refused("scan_folder_missing", "the folder to scan cannot be read"))?;
-            let name = abs
-                .file_name()
-                .map(|n| safe_name(&n.to_string_lossy()))
-                .unwrap_or_else(|| "repository".to_string());
-            (abs, name)
-        }
-        (None, None) => return Err(usage("scan_folder_missing", "give a folder or --git")),
+    let added = match &args.add {
+        Some(path) => additions(path)?,
+        None => Vec::new(),
     };
 
+    // The files given are read before anything is cloned.
+    let (root, name) = source(audit, args)?;
     let b = bundled()?;
     let cx = Context {
         rules: &b.rules,
@@ -311,6 +372,7 @@ pub async fn run(audit: &Audit, offline: bool, args: &ScanArgs) -> Outcome<Done>
     };
     let opts = Options {
         include_tests: args.include_tests,
+        additions: added,
         ..Options::default()
     };
     let mut scanned = cledion_scan::scan(&root, &name, Clock::System.iso(), &opts, &cx)
@@ -427,6 +489,77 @@ fn decision_text(d: Decision) -> &'static str {
     }
 }
 
+/// The most unexplained leads the summary lists.
+const MAX_UNEXPLAINED_LISTED: usize = 50;
+
+/// An unexplained lead's line.
+fn unexplained_line(l: &Lead) -> String {
+    format!(
+        "  not explained: {}:{} {}{}{}",
+        l.path,
+        l.line,
+        l.library,
+        if l.kind == cledion_scan::model::LeadKind::ProviderUrl {
+            " (provider address)"
+        } else {
+            ""
+        },
+        if l.priced {
+            ""
+        } else {
+            " (not priced by this audit)"
+        }
+    )
+}
+
+/// The leads: how many, what explains them, the unexplained ones, and the refused entries.
+fn leads_summary(file: &ScanFile) -> Vec<String> {
+    let mut out = Vec::new();
+    if file.leads.is_empty() && file.additions_rejected.is_empty() {
+        return out;
+    }
+    let count = |s: LeadState| file.leads.iter().filter(|l| l.state == s).count();
+    let unexplained: Vec<&Lead> = file
+        .leads
+        .iter()
+        .filter(|l| l.state == LeadState::NotExplained)
+        .collect();
+    out.push(format!(
+        "AI libraries imported: {} places ({} explained by a call the scan found, {} by calls \
+         added from reading, {} not explained)",
+        file.leads.len(),
+        count(LeadState::ExplainedByScan),
+        count(LeadState::ExplainedByAgent),
+        unexplained.len()
+    ));
+    for l in unexplained.iter().take(MAX_UNEXPLAINED_LISTED) {
+        out.push(unexplained_line(l));
+    }
+    if unexplained.len() > MAX_UNEXPLAINED_LISTED {
+        out.push(format!(
+            "  and {} more",
+            unexplained.len() - MAX_UNEXPLAINED_LISTED
+        ));
+    }
+    for r in &file.additions_rejected {
+        out.push(format!(
+            "  addition {} rejected: {} ({}:{})",
+            r.index,
+            r.code.as_str(),
+            r.path,
+            r.line
+        ));
+    }
+    if file.call_sites.is_empty() && !unexplained.is_empty() {
+        out.push(
+            "No AI call was found, but AI libraries are imported: this zero is not trustworthy \
+             until the places above are read (kit/AGENTS.md, \"Checking a scan\")."
+                .to_string(),
+        );
+    }
+    out
+}
+
 /// One block per process, then the totals.
 pub fn summary(file: &ScanFile) -> Vec<String> {
     let mut out = Vec::new();
@@ -514,6 +647,7 @@ pub fn summary(file: &ScanFile) -> Vec<String> {
             .collect::<Vec<_>>()
             .join(", ")
     ));
+    out.extend(leads_summary(file));
     if !file.key_places.is_empty() {
         out.push(format!(
             "keys written in the code ({}), places only:",
@@ -555,7 +689,22 @@ pub fn summary(file: &ScanFile) -> Vec<String> {
             usd(u.cost_usd)
         ));
     }
-    out
+    // Paths come from the repository: a control character in one is shown, never sent to the
+    // terminal. The scan file keeps them as they are.
+    out.into_iter().map(|l| shown(&l)).collect()
+}
+
+/// A summary line with each control character written as an escape (`\u{1b}`).
+fn shown(line: &str) -> String {
+    line.chars()
+        .map(|c| {
+            if c.is_control() {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

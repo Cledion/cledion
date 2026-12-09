@@ -1,6 +1,6 @@
 {
   "name": "cledion-audit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Builds the cledion-audit tool from source and runs an audit of a company's AI processes on this computer.",
   "author": {"name": "Cledion"},
   "homepage": "https://github.com/Cledion/cledion",
