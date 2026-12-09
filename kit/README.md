@@ -48,15 +48,19 @@ in each process the scan lists: a trace service, or the capture recipe below.
 
 **Leads.** The scan finds the calls its catalog knows. Every import of an AI library, and every
 string holding a provider address from its catalog, is also a lead: a place to look. Each lead in
-`result.leads` has `path`, `line`, `library`, `kind` (`import` or `provider_url`) and `state`:
+`result.leads` has `path`, `line`, `library`, `kind` (`import` or `provider_url`), `priced` and
+`state`:
 
 - `explained_by_scan`: a call the scan found in that file has its library;
 - `explained_by_agent`: an entry you added explains it;
 - `not_explained`: a place to read. A call may hide behind a helper, a wrapper or a raw HTTP call.
 
-**Adding the calls you read.** Follow each `not_explained` lead to each call that reaches a
-model; a `provider_url` lead is explained only by an entry that names it. Write one entry per
-call, in a file outside the repository and the audit folder:
+A lead with `priced: false` names a library the kit cannot price yet. `--add` refuses an entry
+that names it (`library_unknown`): skip that lead, and tell the person where it is.
+
+**Adding the calls you read.** Follow each `not_explained` lead with `priced: true` to each call
+that reaches a model; a `provider_url` lead is explained only by an entry that names it. Write
+one entry per call, in a file outside the repository and the audit folder:
 
 ```json
 {"calls": [{"path": "app/reply.py", "line": 27,
@@ -100,7 +104,7 @@ For a source folder that holds no trace file yet:
 ```text
 $ cledion-audit probe --dir <audit-folder> --offline
 source 1 (otel): 0 calls in 0 files
-  input      0 of 0; to fill it: turn on message content capture in the GenAI instrumentation (...)
+  input      0 of 0; to fill it: turn on message content capture as capture/guides/ in the kit's repository says: (...)
   ...
 $ cledion-audit read --dir <audit-folder> --offline
 read: source 1 (otel): refused: no_files
@@ -176,8 +180,9 @@ steps for macOS below have not been tried on a Mac.
 
 ### Linux
 
-The encrypted store (SQLCipher) and the network calls use OpenSSL. Install OpenSSL's headers and
-`pkg-config` (on Debian or Ubuntu: the packages `libssl-dev` and `pkg-config`). Then:
+The build needs a C compiler and its linker (`cc`). The encrypted store (SQLCipher) and the
+network calls use OpenSSL. Install the compiler, OpenSSL's headers and `pkg-config` (on Debian or
+Ubuntu: the packages `build-essential`, `libssl-dev` and `pkg-config`). Then:
 
 ```sh
 cd <repository>/kit
@@ -186,7 +191,7 @@ export PATH="<repository>/kit/target/release:$PATH"
 cledion-audit --version
 ```
 
-It prints `cledion-audit 0.1.1`.
+It prints `cledion-audit 0.1.2`.
 
 ### Windows
 
@@ -260,6 +265,13 @@ TRACES="$PWD/crates/cledion-kit/tests/fixtures/traces"
 export PATH="$PWD/target/release:$PATH"
 ```
 
+In Git Bash on Windows, `$PWD` is a path such as `/c/Users/...`, which the Windows program cannot
+open once it is in `audit.toml`. There, set `TRACES` with `pwd -W`, which gives `C:/Users/...`:
+
+```sh
+TRACES="$(pwd -W)/crates/cledion-kit/tests/fixtures/traces"
+```
+
 Then run these eight commands.
 
 **1. Make the audit folder.**
@@ -308,7 +320,7 @@ cledion-audit probe --dir ~/quick-audit --offline
 
 ```text
 source 1 (otel): 435 calls in 1 files
-  input      428 of 435; to fill it: turn on message content capture in the GenAI instrumentation (...)
+  input      428 of 435; to fill it: turn on message content capture as capture/guides/ in the kit's repository says: (...)
   ...
 source 3 (vertex): 34 calls in 1 files
   ...
@@ -832,10 +844,11 @@ account, on the frozen test sets. Its runbook is not in this repository yet. The
    this computer only (127.0.0.1) and prints one address for each person. Give each person only
    their own address. It stops on Ctrl-C, or after 30 minutes without a request. While it runs,
    every other command on the folder is refused with `audit_folder_busy`.
-3. `verdict` runs `cledion verdict` (the platform's Python package, which must be on the `PATH`)
-   and keeps the verdict under `verdicts/<name>/`. Without `cledion`, it refuses with
-   `cledion_not_on_path` and prints the two commands to run instead; the second imports the
-   result with `--file`.
+3. `verdict` runs `cledion verdict` and keeps the verdict under `verdicts/<name>/`. `cledion` is
+   the platform's Python package, and it is not published yet, so this step cannot run yet;
+   `map`, `money` and `report` do not need it. Without `cledion` on the `PATH`, `verdict` refuses
+   with `cledion_not_on_path`, says so, and prints the two commands to run with `cledion`; the
+   second imports the result with `--file`.
 
 ## The outputs
 

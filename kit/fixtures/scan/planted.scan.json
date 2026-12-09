@@ -2006,12 +2006,12 @@
     "python": {
       "file": "app/main.py",
       "candidates": [],
-      "line": "import cledion_trace; cledion_trace.start()"
+      "line": "no code change: start it under opentelemetry-instrument, as capture/guides/python-openai.md or capture/guides/anthropic.md in the kit's repository says"
     },
     "node": {
       "file": "web/src/server.ts",
       "candidates": [],
-      "line": "follows with the Node tracer"
+      "line": "no code change: start it with node --require @opentelemetry/auto-instrumentations-node/register, as capture/guides/node.md in the kit's repository says"
     }
   },
   "understanding": null

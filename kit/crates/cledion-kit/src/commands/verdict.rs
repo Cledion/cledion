@@ -283,9 +283,10 @@ pub fn run(audit: &Audit, engine: &Engine, args: &VerdictArgs) -> Outcome<Done> 
         return Err(refused(
             "cledion_not_on_path",
             format!(
-                "cledion is not on the PATH. Install the platform's package, then run: cledion \
-                 verdict {} --margin {margin} --bar {bar}; and import it: cledion-audit verdict \
-                 --dir {} --process {} --file {}",
+                "cledion is not on the PATH. The cledion package, which makes the measured \
+                 verdict, is not published yet; map, money and report do not need it. With \
+                 cledion, run: cledion verdict {} --margin {margin} --bar {bar}; and import it: \
+                 cledion-audit verdict --dir {} --process {} --file {}",
                 quoted(&shown),
                 quoted(&folder.root().display().to_string()),
                 quoted(&p.key),

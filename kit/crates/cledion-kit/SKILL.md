@@ -109,8 +109,9 @@ its HMAC check; it is not an error.
    content, said in `existing_card`); with `--provider anthropic|openai|ollama|
    openai-compatible --model <m>` (key from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
    `--key-env`) a model drafts it from redacted samples. The person fills it in; then
-   `cledion-audit card confirm --process <p> --file drafts/<process>.card.json` confirms it and
-   writes `cards/<process>.json`. `card_incomplete` names what is missing. `card show` prints it.
+   `cledion-audit card confirm --process <p> --file <audit-folder>/drafts/<process>.card.json`
+   confirms it and writes `cards/<process>.json` (`--file` is read from the folder the command
+   runs in, not from `--dir`). `card_incomplete` names what is missing. `card show` prints it.
    `<process>` in file names is the label as a file name and the first 32 hex characters of the
    key's SHA-256 (`invoice-extract-1a2b3c4d5e6f708192a3b4c5d6e7f809`), so two processes whose
    labels read alike never share a file; take the names from `result.file`.
@@ -133,7 +134,8 @@ its HMAC check; it is not an error.
     `settle/<process>-<pass>.json` (`--out` may name another `.json` file in `settle/`, never
     one outside: the queue holds case inputs). Each person sets `role` and, per case, `choice` (the index of
     the right answer in `options`) or `own_answer`; then `cledion-audit settle import --file
-    <first> --file <second> --offline`. Once both are done the labels are written under
+    <audit-folder>/settle/<process>-first.json --file <audit-folder>/settle/<process>-second.json
+    --offline`. Once both are done the labels are written under
     `labels/<process>/`.
 11. **Verdict.** `cledion-audit verdict --process <p> --margin <m> --bar <b> --offline` puts the
     exchange folder together under `verdicts/<process>/` and runs `cledion verdict` on it. The
@@ -318,7 +320,7 @@ them the addresses.
 | `out_outside_folder` | 2 | `--out` names a `.json` file in `settle/` |
 | `role_missing`, `answer_ambiguous`, `choice_out_of_range`, `queue_file_invalid` | 1 | fix the queue file |
 | `label_options_differ` | 1 | a case's `options` were changed: write the queue again with `settle queue` and fill it without changing them |
-| `labels_missing`, `cledion_not_on_path`, `path_entry_relative` | 1 | settle first; install `cledion`, fix the PATH, or follow the printed steps |
+| `labels_missing`, `cledion_not_on_path`, `path_entry_relative` | 1 | settle first; fix the PATH; the `cledion` package is not published yet, so tell the person the printed steps |
 | `verdict_exchange_mismatch` | 1 | the verdict `cledion` wrote names other predictions, labels, margin or bar, or holds no bar: check which `cledion` ran, then run `verdict` again; nothing was stored |
 | `outside_folder` | 1 | close's unfinished record plans a path outside the folder: nothing was deleted; ask the person, never edit the record to get past it |
 | `money_no_calls` | 1 | the window holds no call: read the traces first |

@@ -41,7 +41,7 @@ never by you.
 Every command prints this envelope with `--json`:
 
 ```json
-{"argv": [...], "cledion": "0.1.1", "command": "map", "error": null, "exit": 0,
+{"argv": [...], "cledion": "0.1.2", "command": "map", "error": null, "exit": 0,
  "format": "cledion.cli.v1", "lines": [], "ok": true, "result": {...}}
 ```
 
@@ -65,7 +65,7 @@ cledion-audit --version --json
 Expected (the platform and machine are those of the computer):
 
 ```json
-{"argv":["--version"],"cledion":"0.1.1","command":"","error":null,"exit":0,"format":"cledion.cli.v1","lines":[],"ok":true,"result":{"machine":"x86_64","platform":"linux","version":"0.1.1"}}
+{"argv":["--version"],"cledion":"0.1.2","command":"","error":null,"exit":0,"format":"cledion.cli.v1","lines":[],"ok":true,"result":{"machine":"x86_64","platform":"linux","version":"0.1.2"}}
 ```
 
 If the command is not found, the tool is not installed or not on the `PATH`: follow
@@ -477,11 +477,13 @@ after every scan of the company's code:
    which are test values, by these signs: a name with no value; a function call or a variable
    reference; a template, a placeholder or a dictionary word; a value of letters only, or of
    low entropy; a test or example file. When unsure, call it real. Never print or repeat a value.
-6. **Tracer.** The scan's file for the tracer's line is a guess. Find how the app starts: a
-   Dockerfile `CMD`, a Procfile, a `uvicorn` or `gunicorn` command, the `start` script of
-   `package.json`, a compose file. Name the file the line goes in. With `gunicorn`'s pre-fork
-   workers, say the line belongs in a `post_fork` hook. With FastAPI, it goes before `FastAPI`
-   is imported.
+6. **Tracer.** No line goes in the app's code: each process is started under OpenTelemetry's
+   launcher, as `result.tracer`'s `line` says. Python runs behind `opentelemetry-instrument`
+   (`capture/guides/python-openai.md`, `capture/guides/anthropic.md`), Node with
+   `--require @opentelemetry/auto-instrumentations-node/register` (`capture/guides/node.md`).
+   The scan's file is a guess. Find how each process starts: a Dockerfile `CMD`, a Procfile, a
+   `uvicorn` or `gunicorn` command, the `start` script of `package.json`, a compose file. Name
+   each start command to change, the one that runs built output (such as `dist/`) included.
 7. In your summary to the person, say which calls the scan found and which were found by reading
    (`found_by` on each of `result.call_sites`: `scan` or `agent`).
 

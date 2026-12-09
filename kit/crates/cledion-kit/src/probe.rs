@@ -89,8 +89,11 @@ pub fn fix(kind: SourceKind, field: Field) -> &'static str {
     use SourceKind::{Bedrock, Otel, Vertex};
     match (kind, field) {
         (Otel, Input | Output) => {
-            "turn on message content capture in the GenAI instrumentation \
-             (OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true)"
+            "turn on message content capture as capture/guides/ in the kit's repository says: \
+             OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only for Python's GenAI \
+             instrumentation, =true for Node's (with its logs exported), or \
+             ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content for the anthropic SDK's own \
+             tracing"
         }
         (Otel, Tokens) => {
             "use an instrumentation that records gen_ai.usage.input_tokens and output_tokens"
@@ -228,7 +231,11 @@ mod tests {
             .into_iter()
             .map(|k| fix(k, Field::Input))
             .collect();
-        assert!(fixes[0].contains("OTEL_INSTRUMENTATION"));
+        // The values capture/guides/ gives: Python's instrumentation reads no `true`.
+        assert!(fixes[0].contains("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only"));
+        assert!(fixes[0].contains("ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content"));
+        assert!(fixes[0].contains("capture/guides/"));
+        assert!(!fixes[0].contains("CAPTURE_MESSAGE_CONTENT=true"));
         assert!(fixes[1].contains("Bedrock"));
         assert!(fixes[2].contains("request-response logging"));
     }

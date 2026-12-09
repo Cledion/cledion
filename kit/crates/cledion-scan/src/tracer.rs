@@ -5,8 +5,13 @@ use std::path::Path;
 use crate::model::TracerEntry;
 use crate::walk::read_text;
 
-pub const PYTHON_LINE: &str = "import cledion_trace; cledion_trace.start()";
-pub const NODE_LINE: &str = "follows with the Node tracer";
+/// What to do with the file the scan found: start it under OpenTelemetry's launcher, as the
+/// capture recipe's guides in the kit's repository show. No line goes in the app's code.
+pub const PYTHON_LINE: &str = "no code change: start it under opentelemetry-instrument, as \
+    capture/guides/python-openai.md or capture/guides/anthropic.md in the kit's repository says";
+pub const NODE_LINE: &str = "no code change: start it with node --require \
+    @opentelemetry/auto-instrumentations-node/register, as capture/guides/node.md in the kit's \
+    repository says";
 const MAX_CANDIDATES: usize = 3;
 
 /// What the analysis saw in one Python file, for the choice.
@@ -209,5 +214,30 @@ mod tests {
         let e = node(dir.path(), &["web/package.json".to_string()], true).unwrap();
         assert_eq!(e.file.as_deref(), Some("web/server/index.js"));
         assert_eq!(e.line, NODE_LINE);
+    }
+
+    /// Each line names only what the public repository holds: the OpenTelemetry launcher, and a
+    /// guide under `capture/guides/` that exists and shows that launcher.
+    #[test]
+    fn each_line_names_the_launcher_and_a_guide_the_repository_holds() {
+        let guides = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../capture/guides");
+        for (line, launcher) in [
+            (PYTHON_LINE, "opentelemetry-instrument"),
+            (
+                NODE_LINE,
+                "--require @opentelemetry/auto-instrumentations-node/register",
+            ),
+        ] {
+            assert!(line.contains(launcher), "{line}");
+            let named: Vec<&str> = line
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .filter_map(|w| w.strip_prefix("capture/guides/"))
+                .collect();
+            assert!(!named.is_empty(), "no guide named: {line}");
+            for guide in named {
+                let text = std::fs::read_to_string(guides.join(guide)).unwrap();
+                assert!(text.contains(launcher), "{guide} does not show {launcher}");
+            }
+        }
     }
 }

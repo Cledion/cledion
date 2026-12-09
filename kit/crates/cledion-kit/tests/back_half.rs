@@ -330,6 +330,10 @@ fn the_verdict_without_cledion_says_how_and_a_file_is_imported() {
         reason.contains(&format!("verdicts{sep}{}{sep}exchange-", invoices())),
         "{reason}"
     );
+    assert!(
+        reason.contains("not published yet") && !reason.contains("Install"),
+        "the package cannot be installed yet: {reason}"
+    );
     let root = std::fs::canonicalize(&audit.dir).unwrap();
     let made = entries(&root.join("verdicts").join(invoices()));
     let [exchange] = made.as_slice() else {
