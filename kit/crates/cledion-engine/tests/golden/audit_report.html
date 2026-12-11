@@ -12,9 +12,10 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 @media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}}
 </style></head><body><main>
 <h1>AI process audit: Synthetic audit</h1>
-<p class="meta">Report made 6 Dec 2026 · the 30 days to 30 Nov 2026 · cledion.audit_report 1.1.0</p>
+<p class="meta">Report made 6 Dec 2026 · the 30 days to 30 Nov 2026 · cledion.audit_report 1.2.0</p>
 <section><h2>1. Summary</h2>
-<p>5 AI processes were found in the 30 days to 30 Nov 2026: $9,750 a month at the window&#39;s rate.</p>
+<p>5 AI processes were found in the 30 days to 30 Nov 2026: $9,885 a month (730 hours) at the rate of the calls observed from 31 Oct 2026 to 30 Nov 2026 (30.0 days).</p>
+<p>The code scan found 1 process in the company&#39;s code: section 9 lists it, decided by the code alone.</p>
 <p>The traces explain 93.3% of anthropic&#39;s bill from 31 Oct 2026 to 30 Nov 2026 ($8,550 of $9,160), within its tolerance of 10%.</p>
 <p>The calls to openai were not checked against a bill.</p>
 <p>Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the company&#39;s own cases, 4 are the map&#39;s estimates.</p>
@@ -29,20 +30,20 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 </tbody></table>
 </section>
 <section><h2>2. The map</h2>
-<table><thead><tr><th>Process</th><th class="n">Requests a day</th><th class="n">Cost a month</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th>Flags</th><th>Estimated verdict (estimated, not measured)</th></tr></thead><tbody>
-<tr><td>invoice-extract</td><td class="n">2,000</td><td class="n">$2,700</td><td>claude-sonnet-5-5 (100%)</td><td class="n">1,890 ms / 4,200 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>worth measuring; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
-<tr><td>doc-type-classify</td><td class="n">1,000</td><td class="n">$4,800</td><td>claude-opus-5 (100%)</td><td class="n">2,250 ms / 5,000 ms</td><td class="n">0%</td><td>repeated identical requests; a top-tier model on a short output; the source deletes its oldest traces</td><td>worth measuring; a label; try qwen3.5-4b, qwen3.5-9b</td></tr>
-<tr><td>ticket-fields</td><td class="n">133</td><td class="n">$150</td><td>claude-haiku-5 (100%)</td><td class="n">2,025 ms / 4,500 ms</td><td class="n">7.4%</td><td>errors and retries; the source deletes its oldest traces</td><td>unlikely to pay; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
-<tr><td>order-change-agent</td><td class="n">33.3</td><td class="n">$900</td><td>claude-sonnet-5-5 (100%)</td><td class="n">4,050 ms / 9,000 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>out of scope: mapped only, nothing estimated</td></tr>
-<tr><td>supplier-date-extract</td><td class="n">400</td><td class="n">$1,200</td><td>gpt-5.6-luna (100%)</td><td class="n">810 ms / 1,800 ms</td><td class="n">0%</td><td>–</td><td>measure to know; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+<table><thead><tr><th>Process</th><th class="n">Calls a day</th><th class="n">Cost a month (730 hours)</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th>Flags</th><th>Estimated verdict (estimated, not measured)</th></tr></thead><tbody>
+<tr><td>invoice-extract</td><td class="n">2,000</td><td class="n">$2,738</td><td>claude-sonnet-5-5 (100%)</td><td class="n">1,890 ms / 4,200 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>worth measuring; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+<tr><td>doc-type-classify</td><td class="n">1,000</td><td class="n">$4,867</td><td>claude-opus-5 (100%)</td><td class="n">2,250 ms / 5,000 ms</td><td class="n">0%</td><td>repeated identical requests; a top-tier model on a short output; the source deletes its oldest traces</td><td>worth measuring; a label; try qwen3.5-4b, qwen3.5-9b</td></tr>
+<tr><td>ticket-fields</td><td class="n">133</td><td class="n">$152</td><td>claude-haiku-5 (100%)</td><td class="n">2,025 ms / 4,500 ms</td><td class="n">7.4%</td><td>errors and retries; the source deletes its oldest traces</td><td>unlikely to pay; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
+<tr><td>order-change-agent</td><td class="n">33.3</td><td class="n">$913</td><td>claude-sonnet-5-5 (100%)</td><td class="n">4,050 ms / 9,000 ms</td><td class="n">0%</td><td>the source deletes its oldest traces</td><td>out of scope: mapped only, nothing estimated</td></tr>
+<tr><td>supplier-date-extract</td><td class="n">400</td><td class="n">$1,217</td><td>gpt-5.6-luna (100%)</td><td class="n">810 ms / 1,800 ms</td><td class="n">0%</td><td>–</td><td>measure to know; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b</td></tr>
 </tbody></table>
+<p>Every cost a month in this section, a flag&#39;s effect included, is a month of 730 hours (30.4 days), the money model&#39;s month, at the window&#39;s rate.</p>
 <p>Every verdict in this section is estimated, not measured: it rests on the candidate models&#39; sources and the money model&#39;s speed table, never on the company&#39;s own cases, and its saving holds only if the candidate&#39;s quality holds. A process mapped only has no estimate.</p>
 <p>invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.</p>
 <p>doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.</p>
 <p>ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.</p>
 <p>order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.</p>
 <p>supplier-date-extract: No candidate is priced at this process&#39;s goal, and one is not estimated at it: measure it.</p>
-<p>A flag&#39;s effect a month is on the money model&#39;s month of 730 hours, not the 30 days of the costs in the table above.</p>
 <p>Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.</p>
 <p>Flag on doc-type-classify: repeated identical requests. The process&#39;s cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.</p>
 <p>Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9. Effect: $2,433 to $4,380 a month.</p>
@@ -53,7 +54,7 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 </section>
 <section><h2>3. The money</h2>
 <p>Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on demand in eu-central-1. The company may edit this file and run the money model again.</p>
-<p>A month in this section is 730 hours (30.4 days); the summary and the map count a month as 30 days at the window&#39;s rate, so the same cost reads 1.4% higher here.</p>
+<p>Every cost and saving a month in this report, in the summary and the map as here, is a month of 730 hours (30.4 days), the money model&#39;s month: the window&#39;s rate a day times 30.4.</p>
 <p>GPU prices and their sources:</p>
 <p>L4 (NVIDIA L4, g6.xlarge): $1.0064 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.</p>
 <p>L40S (NVIDIA L40S, g6e.xlarge): $2.327 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.</p>
@@ -297,7 +298,7 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 </section>
 <section><h2>7. When each figure was measured, and what would change it</h2>
 <table><thead><tr><th>Figure</th><th>When</th><th>What would change it</th></tr></thead><tbody>
-<tr><td>Costs, volumes, speeds and errors from the traces</td><td>the 30 days to 30 Nov 2026 (30 days covered)</td><td>a prompt change, a new model, or a doubling or halving of volume changes the costs and rates</td></tr>
+<tr><td>Costs, volumes, speeds and errors from the traces</td><td>the 30 days to 30 Nov 2026, calls observed from 31 Oct 2026 to 30 Nov 2026 (30.0 days)</td><td>a prompt change, a new model, or a doubling or halving of volume changes the costs and rates</td></tr>
 <tr><td>GPU prices</td><td>checked 5 Dec 2026</td><td>a price change, or the company&#39;s own discount, entered in the defaults file</td></tr>
 <tr><td>Estimated throughput</td><td>the defaults file&#39;s table, written 5 Dec 2026</td><td>a measurement of the candidate on a GPU, which always wins over the table</td></tr>
 <tr><td>Candidate models for each task shape</td><td>the estimates file, written 6 Dec 2026</td><td>a new open model family</td></tr>
@@ -322,6 +323,14 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 <p>Kept: the record says the job brought 1 file (2,048 bytes) back to the audit folder, named with its SHA-256 in report.json.</p>
 <p>No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the record shows only what it says the job made and deleted.</p>
 <p>Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report.</p>
+</section>
+<section><h2>9. What the code scan found</h2>
+<p>The code scan found 1 process and 3 calls to a model in the company&#39;s code, each process decided by the code alone by the move rules: 0 can move, 1 test first, 0 keep.</p>
+<p>This section is not joined to the traces: a process here may also be in the map, under the name its traces give it. A process with no trace has no cost and no measurement: put a tracer in each.</p>
+<p>1 place that imports an AI library or names a provider&#39;s address is not explained by a call the scan found, so it may have missed calls there (kit/AGENTS.md, Checking a scan).</p>
+<table><thead><tr><th>Process</th><th>Repository</th><th>Decision</th><th>Reasons</th><th>Candidate</th><th>Problems</th></tr></thead><tbody>
+<tr><td>code:app/tickets.py::route</td><td>helpdesk</td><td>test first</td><td>not_read_by_a_model</td><td>–</td><td>–</td></tr>
+</tbody></table>
 </section>
 <footer>Made with Cledion on 6 Dec 2026 from traces read on the company&#39;s own machine. It holds counts, costs, dates and the names of processes, models, providers, sources and their hosts, and GPUs, the region set for the audit, the addresses GPU prices were read from, paths in the audit folder, the measuring job&#39;s id and the resources its record names, and SHA-256 digests of files: no prompt, answer or case text, and nothing about a person.</footer>
 </main></body></html>

@@ -124,8 +124,8 @@ fn answers_and_the_jobs_record_are_imported_as_checked() {
         "deletion_record_invalid",
     );
     assert!(
-        entries(&audit.path("answers").join(invoices())).is_empty(),
-        "nothing is kept from a refused import"
+        !audit.path("answers").exists(),
+        "nothing is kept from a refused import, not even its folder"
     );
 
     let record = job_record(tmp.path(), "job-1");
@@ -936,6 +936,366 @@ fn a_reset_is_said_even_when_the_read_after_it_fails() {
     assert!(row.resume_reset_at.is_some());
 }
 
+/// The reset is said on the read that does it, with its range in time order (the point it
+/// cleared, then the window's start), and not again on the reads after it; the result keeps
+/// recording when it was done.
+#[test]
+fn a_reset_is_said_once_and_its_range_runs_forward() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut audit = new_audit(tmp.path());
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let id = stored_api_source(&mut audit, &listener, true);
+    let engine = open_store(&audit);
+    let from = "2026-11-01T00:00:00Z";
+    assert!(engine.db().claim_pull(&id, "test").unwrap());
+    let now = time::OffsetDateTime::now_utc();
+    engine.db().pull_start(&id, "test", from, now).unwrap();
+    assert!(engine
+        .db()
+        .end_pull(&id, "test", "error", Some("PULL_TOO_LONG"))
+        .unwrap());
+    drop(engine);
+
+    // The lines read prints without --json.
+    let said = |printed: &str| -> Vec<String> {
+        printed
+            .lines()
+            .filter(|l| l.contains("reset"))
+            .map(str::to_string)
+            .collect()
+    };
+    let reset = audit.printed(&["read", "--reset-resume", "1", "--offline"]);
+    let lines = said(&reset);
+    assert_eq!(lines.len(), 1, "{reset}");
+    let line = &lines[0];
+    let (cleared, start) = (line.find(from), line.find("between"));
+    assert!(
+        cleared.is_some() && start.is_some_and(|s| s < cleared.unwrap()),
+        "{line}"
+    );
+    let window_start = &line[cleared.unwrap() + from.len()..];
+    assert!(
+        window_start.starts_with(" and 20"),
+        "the window's start follows: {line}"
+    );
+
+    let again = audit.printed(&["read", "--offline"]);
+    assert!(said(&again).is_empty(), "{again}");
+    let result = audit.ok(&["read", "--offline"]);
+    assert!(result["sources"][0]["resume_reset_at"].is_string());
+}
+
+/// A trace service that holds no call (an empty project, or keys of another project) gets the
+/// "no traces yet" refusal a folder with no call gets, not a quiet "0 fetched".
+#[test]
+fn an_api_source_with_no_call_is_refused_as_no_calls() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut audit = new_audit(tmp.path());
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    stored_api_source(&mut audit, &listener, true);
+    // A fake service on localhost that answers every request with an empty page.
+    std::thread::spawn(move || {
+        use std::io::{BufRead as _, Write as _};
+        for stream in listener.incoming().flatten() {
+            let mut reader = std::io::BufReader::new(&stream);
+            let mut line = String::new();
+            while reader.read_line(&mut line).is_ok_and(|n| n > 0) && line != "\r\n" {
+                line.clear();
+            }
+            let body = r#"{"data":[],"meta":{}}"#;
+            let _ = write!(
+                &stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                 Connection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    let ran = audit.refused(&["read"], 1, "no_calls");
+    let reason = ran.json["lines"][0].as_str().unwrap();
+    assert!(reason.contains("source 1 (langfuse)"), "{reason}");
+}
+
+/// `count` synthetic OpenTelemetry chat spans, `per_file` a file, in `dir`.
+#[cfg(unix)]
+fn write_spans(dir: &Path, count: usize, per_file: usize) {
+    write_spans_from(dir, 0, count, per_file);
+}
+
+/// Spans `first` to `first + count` (each its own trace and span id), `per_file` a file, in `dir`.
+fn write_spans_from(dir: &Path, first_span: usize, count: usize, per_file: usize) {
+    std::fs::create_dir_all(dir).unwrap();
+    let kv = |k: &str, v: Value| json!({"key": k, "value": v});
+    // A day ago, so the calls are in the window whenever the test runs.
+    let day_ago = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
+        - 86_400;
+    let end = first_span + count;
+    for (n, first) in (first_span..end).step_by(per_file).enumerate() {
+        let lines: String = (first..end.min(first + per_file))
+            .map(|i| {
+                let start = (day_ago + i as i64) * 1_000_000_000;
+                let span = json!({"traceId": format!("{:032x}", 0xa000_0000_u64 + i as u64),
+                    "spanId": format!("{:016x}", 0xb000_0000_u64 + i as u64),
+                    "name": "chat gpt-5.6-luna", "kind": 3,
+                    "startTimeUnixNano": start.to_string(),
+                    "endTimeUnixNano": (start + 400_000_000).to_string(),
+                    "attributes": [
+                        kv("gen_ai.operation.name", json!({"stringValue": "chat"})),
+                        kv("gen_ai.provider.name", json!({"stringValue": "openai"})),
+                        kv("gen_ai.request.model", json!({"stringValue": "gpt-5.6-luna"})),
+                        kv("gen_ai.usage.input_tokens", json!({"intValue": "120"})),
+                        kv("gen_ai.usage.output_tokens", json!({"intValue": "12"})),
+                        kv("gen_ai.input.messages", json!({"stringValue":
+                            format!("[{{\"role\":\"user\",\"parts\":[{{\"type\":\"text\",\
+                             \"content\":\"Route ticket {i}.\"}}]}}]")}))]});
+                let doc = json!({"resourceSpans": [{"resource": {"attributes": [
+                    kv("service.name", json!({"stringValue": "ticket-router"}))]},
+                    "scopeSpans": [{"scope": {"name": "synthetic"}, "spans": [span]}]}]});
+                format!("{doc}\n")
+            })
+            .collect();
+        std::fs::write(dir.join(format!("traces-{n:03}.jsonl")), lines).unwrap();
+    }
+}
+
+/// Ctrl-C during `read` stops the reading work, closes the store, then exits 130, wherever it
+/// lands: 50 reads, each sent SIGINT at a point of a whole read's time drawn from a fixed seed,
+/// each ends 130 without a decryption error, the store's connection was closed (no write-ahead
+/// log left behind, as after a whole read), and the store then opens and reads again.
+#[cfg(unix)]
+#[test]
+fn a_read_stopped_by_sigint_anywhere_ends_130_and_leaves_its_store_whole() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = new_audit(tmp.path());
+    let traces = tmp.path().join("traces");
+    write_spans(&traces, 2_000, 100);
+    audit.append_config(&support::path_source("otel", &traces, None));
+    audit.ok(&["read", "--offline"]);
+    let wal = audit.dir.join("store.db-wal");
+    let wal_left = || std::fs::metadata(&wal).is_ok_and(|m| m.len() > 0);
+    // A whole read closes the store and leaves no log behind; an interrupted one must not either.
+    let check_wal = !wal_left();
+    // A read again passes over unchanged files: each read is given every file as changed (a new
+    // modified time), so it reads them all, as the first read did.
+    let mut stamp = 0;
+    let mut touch = || {
+        stamp += 1;
+        let at = std::time::UNIX_EPOCH + Duration::from_secs(1_790_000_000 + stamp);
+        for entry in std::fs::read_dir(&traces).unwrap() {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(entry.unwrap().path())
+                .unwrap();
+            file.set_modified(at).unwrap();
+        }
+    };
+    // A whole read's time, the store warm (it reads every file and stores nothing new).
+    touch();
+    let started = Instant::now();
+    audit.ok(&["read", "--offline"]);
+    let whole = started.elapsed().max(Duration::from_millis(500));
+
+    /// Kills and reaps the child on any early way out of the test.
+    struct Reaped(Option<std::process::Child>);
+    impl Drop for Reaped {
+        fn drop(&mut self) {
+            if let Some(child) = &mut self.0 {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+    let mut seed: u64 = 0x5eed_0017;
+    for run in 0..50 {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let fraction = 0.05 + (seed >> 40) as f64 / (1u64 << 24) as f64 * 0.55;
+        touch();
+        let mut child = Reaped(Some(
+            audit
+                .command(&["read", "--offline"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        ));
+        std::thread::sleep(whole.mul_f64(fraction));
+        let id = child.0.as_ref().map(std::process::Child::id).unwrap();
+        let sent = std::process::Command::new("kill")
+            .args(["-INT", &id.to_string()])
+            .status()
+            .unwrap();
+        assert!(sent.success(), "run {run}");
+        let out = child.0.take().unwrap().wait_with_output().unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(130),
+            "run {run}, SIGINT at {fraction:.2} of {whole:?}: {:?}\n{stderr}",
+            out.status
+        );
+        let envelope: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(envelope["error"]["code"], "interrupted", "run {run}");
+        assert!(
+            !stderr.contains("hmac check failed") && !stderr.contains("error decrypting"),
+            "run {run}: {stderr}"
+        );
+        if check_wal {
+            assert!(
+                !wal_left(),
+                "run {run}: the store was left open, its log behind"
+            );
+        }
+        let engine = open_store(&audit);
+        assert!(engine.inventory(None).unwrap().traces > 0, "run {run}");
+        drop(engine);
+    }
+    audit.ok(&["read", "--offline"]);
+}
+
+/// Reading a folder in parts, as the memory refusal says: its files moved into subfolders by time,
+/// each period's files together, each subfolder named as a source and read one after the other
+/// into one audit. When each call's records sit in one period, the totals are those of one read
+/// of the folder: the same calls, and per process the same calls and monthly cost.
+#[test]
+fn a_folder_read_in_parts_by_time_gives_the_totals_of_one_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let traces = tmp.path().join("traces");
+    // Calls 0 to 299 start before calls 300 to 499: two periods, each whole in its subfolder.
+    write_spans_from(&traces.join("part-a"), 0, 300, 100);
+    write_spans_from(&traces.join("part-b"), 300, 200, 100);
+    let totals = |audit: &Audit| {
+        let inventory = open_store(audit).inventory(None).unwrap();
+        let processes: Vec<(String, i64, Option<i64>)> = inventory
+            .processes
+            .iter()
+            .map(|p| {
+                let cents = p.monthly_cost_usd.map(|c| (c * 100.0).round() as i64);
+                (p.key.clone(), p.requests, cents)
+            })
+            .collect();
+        (inventory.traces, processes)
+    };
+
+    let whole = new_audit(&tmp.path().join("whole"));
+    whole.append_config(&support::path_source("otel", &traces, None));
+    whole.ok(&["read", "--offline"]);
+
+    // Two sources of one kind need names of their own.
+    let parts = new_audit(&tmp.path().join("parts"));
+    let part = |name: &str| support::path_source("otel", &traces.join(name), Some(name));
+    parts.append_config(&part("part-a"));
+    parts.ok(&["read", "--offline"]);
+    parts.append_config(&part("part-b"));
+    parts.ok(&["read", "--offline"]);
+
+    let (calls, processes) = totals(&whole);
+    assert_eq!(calls, 500);
+    assert_eq!((calls, processes), totals(&parts));
+}
+
+/// Sends SIGINT to the child `id`.
+#[cfg(unix)]
+fn sigint(id: u32) {
+    let sent = std::process::Command::new("kill")
+        .args(["-INT", &id.to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+}
+
+/// Ctrl-C stops a command whose work has no safe point at once, as it always did: a scan of a
+/// repository of 6,000 files, sent SIGINT half a second in, ends within a second of it, 130.
+#[cfg(unix)]
+#[test]
+fn ctrl_c_stops_a_scan_within_a_second() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = new_audit(tmp.path());
+    let repo = tmp.path().join("repo");
+    for n in 0..6_000 {
+        let dir = repo.join(format!("pkg{:02}", n % 60));
+        std::fs::create_dir_all(&dir).unwrap();
+        let code = format!(
+            "import openai\n\nclient = openai.OpenAI()\n\n\ndef step_{n}(text):\n    \
+             return client.chat.completions.create(model=\"gpt-4o-mini\", \
+             messages=[{{\"role\": \"user\", \"content\": text}}])\n"
+        );
+        std::fs::write(dir.join(format!("step_{n}.py")), code).unwrap();
+    }
+    let repo = repo.display().to_string();
+    let mut child = audit
+        .command(&["scan", &repo, "--offline"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(
+        child.try_wait().unwrap().is_none(),
+        "the scan ended before the signal: give it more files"
+    );
+    let sent = Instant::now();
+    sigint(child.id());
+    let out = child.wait_with_output().unwrap();
+    let took = sent.elapsed();
+    assert_eq!(out.status.code(), Some(130), "{:?}", out.status);
+    assert!(
+        took < Duration::from_secs(1),
+        "stopped {took:?} after Ctrl-C"
+    );
+}
+
+/// A second Ctrl-C ends a read whose stop is slow (one large file being parsed) at once, 130,
+/// and the store still opens after it.
+#[cfg(unix)]
+#[test]
+fn a_second_ctrl_c_ends_a_slow_read_stop_at_once() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = new_audit(tmp.path());
+    let traces = tmp.path().join("traces");
+    write_spans(&traces, 120_000, 120_000);
+    audit.append_config(&support::path_source("otel", &traces, None));
+    let mut child = audit
+        .command(&["read", "--offline"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    sigint(child.id());
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(
+        child.try_wait().unwrap().is_none(),
+        "the read stopped before a second Ctrl-C: give it more to parse"
+    );
+    let sent = Instant::now();
+    sigint(child.id());
+    let out = child.wait_with_output().unwrap();
+    let took = sent.elapsed();
+    assert_eq!(out.status.code(), Some(130), "{:?}", out.status);
+    assert!(
+        took < Duration::from_secs(1),
+        "ended {took:?} after the second Ctrl-C"
+    );
+    let envelope: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(envelope["error"]["code"], "interrupted");
+    let engine = open_store(&audit);
+    assert!(engine.inventory(None).is_ok(), "the store opens");
+}
+
 #[test]
 fn close_keeps_what_came_back_and_deletes_the_queues() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1040,7 +1400,15 @@ fn two_processes_whose_labels_read_alike_keep_their_own_files() {
     }
     assert_ne!(files[0], files[1]);
     // The two share a label, so the next command names the process by its key.
-    let printed = audit.printed(&["card", "draft", "--process", keys[1], "--template"]);
+    // Its draft is there: only --replace writes it again.
+    let printed = audit.printed(&[
+        "card",
+        "draft",
+        "--process",
+        keys[1],
+        "--template",
+        "--replace",
+    ]);
     assert!(
         printed
             .contains("cledion-audit card confirm --process name:invoice-extract --file drafts/"),

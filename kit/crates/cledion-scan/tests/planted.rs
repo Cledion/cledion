@@ -419,7 +419,8 @@ async fn the_understood_planted_repository_matches_its_golden_file() {
         "high_wrong_answer_cost"
     );
     let u = s.file.understanding.as_ref().unwrap();
-    assert_eq!(u.provider, "open_ai_compatible");
+    // The provider as --provider and the preview spell it.
+    assert_eq!(u.provider, "openai-compatible");
     assert!(u.input_tokens > 0);
     // The schema failure was asked twice; every other process once.
     let seen = provider.seen.lock().unwrap();
@@ -564,7 +565,12 @@ async fn the_slice_holds_the_function_the_prompt_the_caller_and_the_use() {
     );
     assert!(!small.text.contains("send(reply)"));
     let site_refs: Vec<&cledion_scan::model::CallSite> = sites.iter().collect();
-    let req = understand::request(key, &site_refs, &small);
+    let req = understand::request(
+        key,
+        &site_refs,
+        &small,
+        cledion_redact::PrivacyLevel::Standard,
+    );
     assert!(req.user.contains("Some code was cut"), "{}", req.user);
 }
 

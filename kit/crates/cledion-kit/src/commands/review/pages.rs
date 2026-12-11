@@ -9,6 +9,7 @@
 //! the other's answers, and no page gives a figure about either. Under `content = "none"` the
 //! settle pages refuse, as `settle queue` and `settle import` do.
 
+use cledion_audit::map::facts::month_words;
 use cledion_audit::page::esc;
 use cledion_audit::report::per_day;
 use cledion_db::ProcessCard;
@@ -247,7 +248,7 @@ fn process_of(v: &Visit, form: &Form) -> Outcome<Process> {
 
 fn processes(v: &Visit) -> Outcome<Reply> {
     let app = v.app;
-    let (map, _) = map::build(&app.audit, &app.engine)?;
+    let (map, _, hours) = map::build(&app.audit, &app.engine)?;
     let inv = &map.inventory;
     if inv.processes.is_empty() {
         let body = format!(
@@ -274,20 +275,25 @@ fn processes(v: &Visit) -> Outcome<Reply> {
             esc(&p.label),
             esc(&p.key),
             esc(&per_day(p.requests_per_day)),
-            esc(&usd(p.monthly_cost_usd)),
+            esc(&usd(map::a_month(p.monthly_cost_usd, hours))),
             esc(p.card_status.as_deref().unwrap_or("none")),
             href(v, "/card", &[("process", &p.key)]),
         ));
     }
     let body = format!(
-        "<h1>Processes</h1><p class=\"meta\">{} days ending {}: {} calls across {} processes.\
-         </p><table><thead><tr><th>Process</th><th>Key</th><th>Requests a day</th>\
-         <th>Cost a month</th><th>Card</th><th></th><th></th></tr></thead><tbody>{rows}</tbody>\
-         </table>",
+        "<h1>Processes</h1><p class=\"meta\">{} days ending {}: {} calls across {} processes{}.\
+         </p><table><thead><tr><th>Process</th><th>Key</th><th>Calls a day</th>\
+         <th>Cost a month ({})</th><th>Card</th><th></th><th></th></tr></thead>\
+         <tbody>{rows}</tbody></table>",
         inv.window_days,
         esc(&map.window_end),
         inv.traces,
-        inv.processes.len()
+        inv.processes.len(),
+        map::observed(inv).map_or_else(String::new, |o| esc(&format!(
+            "; calls {}",
+            map::observed_words(&o, inv.covered_days)
+        ))),
+        esc(&month_words(hours))
     );
     ok(v, "Processes", &body)
 }

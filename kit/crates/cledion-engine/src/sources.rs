@@ -4,14 +4,16 @@
 //! stored, and a call reported without a cost is priced from `config/models/prices.json`.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use cledion_db::{Inventory, NewTraceSource, TraceSourceRow};
+use cledion_db::{FileStamp, Inventory, NewTraceSource, TraceSourceRow};
 use cledion_traces::datadog::DatadogClient;
+use cledion_traces::files::{self, SkippedFile};
 use cledion_traces::langfuse::{to_row, LangfuseClient, MAX_PAGE};
 use cledion_traces::langsmith::LangSmithClient;
 use cledion_traces::{
-    read_files, sha256_hex, FileSource, Pseudonymiser, SourceKind, TraceError, TraceRow,
+    interrupt, read_files_changed, sha256_hex, FileSource, Pseudonymiser, SourceKind, TraceError,
+    TraceRow,
 };
 use serde::Serialize;
 use time::format_description::well_known::Rfc3339;
@@ -33,8 +35,10 @@ pub const FILE_CONSENT_TEXT: &str = "I'm allowed to read these logs for this com
 /// A pull reads its whole window; this only bounds a source whose pages never end (5,000,000
 /// calls at 1,000 a page).
 pub(crate) const MAX_PAGES_PER_PULL: usize = 5_000;
-/// Rows written to the store at a time while files are read.
-const IMPORT_BATCH: usize = 2_000;
+/// Rows written to the store at a time while files are read: batches of 20,000 share index pages
+/// between calls, so a store of 300,000 calls is written 2.5 times faster than in batches of
+/// 2,000. Ctrl-C waits for the batch under way, a few seconds at most.
+const IMPORT_BATCH: usize = 20_000;
 
 /// An API source to add, with its keys (`public_key`/`secret_key`, `api_key`/`tenant_id` or
 /// `api_key`/`app_key`).
@@ -153,6 +157,61 @@ pub struct ImportSummary {
     pub cache_exceeds_input: usize,
     /// Stored calls whose content this read cleared (content = none).
     pub cleared: usize,
+    /// Each file that could not be read, with why.
+    pub skipped: Vec<SkippedFile>,
+    /// Links under the source's folder: counted, never followed.
+    pub links: usize,
+    /// Folders past the depth limit, not entered.
+    pub too_deep: usize,
+    /// Model calls left out for want of a usable start time or id.
+    pub unusable_calls: usize,
+    /// Model calls read whose start time is in another unit than nanoseconds.
+    pub other_time_units: usize,
+    /// Calls dated after the engine's clock: stored, and left out of the window until their time.
+    pub future_dated: usize,
+    /// Files passed over as unchanged since the source's last complete read (same path, size,
+    /// modified time and content, read with the same settings): their calls are stored.
+    pub unchanged_files: usize,
+}
+
+/// What a read finds of the file at `path` now, to be read with `settings`: `None` when it cannot
+/// be looked at, so it is read.
+fn file_stamp(path: &Path, settings: &str) -> Option<FileStamp> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some(FileStamp {
+        path: path.display().to_string(),
+        size: i64::try_from(meta.len()).ok()?,
+        modified_ns: i64::try_from(modified.as_nanos()).ok()?,
+        sha256: cledion_traces::files::sha256_of(path).ok()?,
+        settings: settings.to_string(),
+    })
+}
+
+/// What a file source's read could not read, said after a refusal's sentence: the files and
+/// folders skipped and why (the first few named), and the lines that are not JSON.
+fn unread(skipped: &[SkippedFile], bad_lines: usize) -> String {
+    const NAMED: usize = 5;
+    let mut parts = Vec::new();
+    if !skipped.is_empty() {
+        let mut named: Vec<String> = skipped
+            .iter()
+            .take(NAMED)
+            .map(|s| format!("{}: {}", s.path.display(), s.reason))
+            .collect();
+        if skipped.len() > NAMED {
+            named.push(format!("{} more", skipped.len() - NAMED));
+        }
+        parts.push(format!("{} skipped ({})", skipped.len(), named.join("; ")));
+    }
+    if bad_lines > 0 {
+        parts.push(format!("{bad_lines} lines unreadable"));
+    }
+    parts.join(", ")
 }
 
 /// A call whose cache counts exceed its input count: stored, so the probe and the store agree
@@ -180,6 +239,8 @@ pub struct PullProgress {
     pub cleared: usize,
     /// Rows dated after the engine's clock: stored, and left out of the window until their time.
     pub future_dated: usize,
+    /// LangSmith experiment projects (a dataset's evaluation runs) left out of the pull.
+    pub experiments_left_out: usize,
 }
 
 enum Api {
@@ -435,7 +496,8 @@ impl Engine {
 
     /// Records the company's consent to read a source (`audit.toml`'s per-source `consent`),
     /// with the hash of the text it covers, or withdraws it. A source without one is refused
-    /// by every pull and every import.
+    /// by every pull and every import. A withdrawal deletes every call stored for the source, so
+    /// no map, report, card or test set uses them again.
     pub fn set_consent(&self, id: &str, consent: bool) -> Result<TraceSourceRow> {
         let source = self.trace_source(id)?;
         let text = if kind_of(&source.kind)?.is_file() {
@@ -445,6 +507,10 @@ impl Engine {
         };
         let hash = consent.then(|| sha256_hex(text));
         self.db.set_trace_source_consent(id, hash.as_deref())?;
+        if !consent {
+            let deleted = self.db.delete_source_traces(id)?;
+            tracing::info!(target: "cledion::traces", deleted, "withdrawn source's calls deleted");
+        }
         tracing::info!(target: "cledion::traces", consent, "source consent set");
         self.trace_source(id)
     }
@@ -516,7 +582,8 @@ impl Engine {
     }
 
     /// The start of the engine's window, as the store writes times.
-    fn window_start(&self) -> Result<String> {
+    /// The start of the engine's window, RFC 3339, to the second: where a first pull begins.
+    pub fn window_start(&self) -> Result<String> {
         let start =
             self.clock.now().to_offset(time::UtcOffset::UTC) - Duration::days(self.window_days);
         start
@@ -555,10 +622,11 @@ impl Engine {
         let kind = kind_of(&source.kind)?;
         let base = source.base_url.as_deref().unwrap_or_default();
         let client = self.api(kind, base, keys)?;
-        let projects = match &client {
-            Api::LangSmith(c) => c.projects().await?,
-            _ => Vec::new(),
+        let listed = match &client {
+            Api::LangSmith(c) => c.project_list().await?,
+            _ => Default::default(),
         };
+        let projects = listed.ids;
         let pseudo = self.pseudonymiser();
         let from = self
             .db
@@ -571,6 +639,7 @@ impl Engine {
             inserted: 0,
             cleared: 0,
             future_dated: 0,
+            experiments_left_out: listed.experiments,
         };
         let mut cursor: Option<String> = None;
         let mut seen: HashSet<String> = HashSet::new();
@@ -579,6 +648,8 @@ impl Engine {
         let mut read: Option<Read> = None;
         let pulled = async {
             loop {
+                // Ctrl-C stops before the next page: the pull ends failed, its resume point kept.
+                interrupt::check()?;
                 // A consent withdrawn or a level changed while the pull runs holds from the next
                 // request.
                 require_consent(&self.db.trace_source(&source.id)?.ok_or_else(taken_over)?)?;
@@ -600,12 +671,13 @@ impl Engine {
                         time::OffsetDateTime::parse(&r.started_at, &Rfc3339).is_ok_and(|t| t > now)
                     })
                     .count();
-                newest = rows
-                    .iter()
-                    .map(|r| &r.started_at)
-                    .chain(&newest)
-                    .max()
-                    .cloned();
+                // By time, not by text: fraction digits and offsets do not sort as text.
+                newest = cledion_db::newest_start(
+                    rows.iter()
+                        .map(|r| r.started_at.as_str())
+                        .chain(newest.as_deref()),
+                )
+                .map(str::to_string);
                 let (inserted, cleared) =
                     self.write_read(&source.id, current, &rows, Some(claim))?;
                 progress.inserted += inserted;
@@ -730,19 +802,83 @@ impl Engine {
         let pseudo = self.pseudonymiser();
         let level = self.privacy()?;
 
+        // A file as the source's last complete read found it, read with the same settings, is
+        // passed over: its calls are stored, and a read again would add none.
+        let settings = format!("{} {level:?} {:?}", env!("CARGO_PKG_VERSION"), self.content);
+        let known = match &existing {
+            Some(s) => self.db.file_stamps(&s.id)?,
+            None => BTreeMap::new(),
+        };
+        let mut found: Vec<FileStamp> = Vec::new();
+        let mut unchanged: HashSet<PathBuf> = HashSet::new();
+        let listed = files::list_counted(&import.path, &mut files::Read::default())?;
+        for path in &listed {
+            if let Some(stamp) = file_stamp(path, &settings) {
+                if known.get(&stamp.path) == Some(&stamp) {
+                    unchanged.insert(path.clone());
+                }
+                found.push(stamp);
+            }
+        }
+        // The memory pre-check: the files to read must fit in the free memory, by the measured
+        // need of a read (`files::MEMORY_PER_BYTE`), before any is read.
+        let to_read = listed.iter().filter(|p| !unchanged.contains(*p));
+        files::memory_check(
+            files::memory_needed(to_read.map(PathBuf::as_path)),
+            self.available_memory,
+        )?;
         // Read everything first, so a folder of the wrong kind adds no empty source. The probe
         // reads a source through the same reader.
-        let read = read_files(&file_source, &pseudo, level)?;
-        if read.files == 0 {
+        let read = read_files_changed(&file_source, &pseudo, level, &mut |path| {
+            unchanged.contains(path)
+        })?;
+        // A file that could not be read this time is read again next time.
+        let unreadable: Vec<String> = read
+            .skipped
+            .iter()
+            .map(|k| k.path.display().to_string())
+            .collect();
+        found.retain(|s| !unreadable.contains(&s.path));
+        if read.files == 0 && read.unchanged_files == 0 {
             return Err(EngineError::refused(
                 "NO_FILES",
-                "no .json, .jsonl or .gz files there",
+                "no .json, .jsonl or .ndjson files there, gzipped or not",
+            ));
+        }
+        // A file past the size cap is most often a whole recording the collector never rotated:
+        // storing the rest as if it were all would understate every figure, so nothing is stored.
+        let too_large: Vec<String> = read
+            .skipped
+            .iter()
+            .filter(|s| s.too_large())
+            .map(|s| format!("{}: {}", s.path.display(), s.reason))
+            .collect();
+        if !too_large.is_empty() {
+            return Err(EngineError::refused(
+                "FILE_TOO_LARGE",
+                format!(
+                    "a file is too large to read, so nothing was stored: {}",
+                    too_large.join("; ")
+                ),
             ));
         }
         let rows = read.rows;
-        if rows.is_empty() {
-            return Err(TraceError::NoCalls.into());
+        // Files passed over as unchanged hold calls already stored: no new call is no refusal.
+        if rows.is_empty() && read.unchanged_files == 0 {
+            let unread = unread(&read.skipped, read.bad_lines);
+            if unread.is_empty() {
+                return Err(TraceError::NoCalls.into());
+            }
+            return Err(EngineError::refused(
+                "NO_CALLS",
+                format!("{}: {unread}", TraceError::NoCalls),
+            ));
         }
+        let now = self.clock.now();
+        let future_dated = rows
+            .iter()
+            .filter(|r| time::OffsetDateTime::parse(&r.started_at, &Rfc3339).is_ok_and(|t| t > now))
+            .count();
 
         let source = match existing {
             Some(s) => s,
@@ -791,13 +927,17 @@ impl Engine {
             );
         }
         let mut reading = self.new_read(level);
+        // Ctrl-C stops between batches: each batch is one transaction, so the store holds whole
+        // batches only, and the read ends failed.
         let stored = rows.chunks(IMPORT_BATCH).try_fold((0, 0), |(n, c), chunk| {
+            interrupt::check()?;
             self.write_read(&source.id, &mut reading, chunk, None)
                 .map(|(added, cleared)| (n + added, c + cleared))
         });
         let ended = self.end_read(&source.id, &reading, stored.is_ok(), None);
         let (inserted, cleared) = stored?;
         ended?;
+        self.db.record_file_stamps(&source.id, &found)?;
         self.db.set_trace_source_status(&source.id, "ok", None)?;
         tracing::info!(
             target: "cledion::traces",
@@ -818,6 +958,13 @@ impl Engine {
             inserted,
             cache_exceeds_input: cache_exceeds,
             cleared,
+            skipped: read.skipped,
+            links: read.links,
+            too_deep: read.too_deep,
+            unusable_calls: read.unusable_calls,
+            other_time_units: read.other_time_units,
+            future_dated,
+            unchanged_files: read.unchanged_files,
         })
     }
 
@@ -872,6 +1019,26 @@ mod tests {
         }
     }
 
+    /// Vertex's request-response log keeps no status, so a failed call and an answer left
+    /// unlogged read alike. A call with no logged response counts as a call, not as a failure,
+    /// and it has no usage, so it is not priced (nor averaged into the cost of priced calls).
+    #[test]
+    fn a_vertex_call_with_no_logged_response_is_neither_an_error_nor_priced() {
+        let line = json!({"logging_time": "2026-11-30 12:00:03.539 UTC", "request_id": "77",
+            "model": "projects/p/locations/europe-west4/publishers/google/models/gemini-3.8-flash",
+            "api_method": "generateContent",
+            "full_request": {"contents": [{"role": "user", "parts": [{"text": "Invoice?"}]}]}});
+        let pseudo = cledion_traces::Pseudonymiser::new([4; 32]);
+        let level = cledion_redact::PrivacyLevel::Standard;
+        let rows = cledion_traces::file_rows(SourceKind::Vertex, &line, &pseudo, level);
+        assert_eq!(rows.len(), 1, "the call is read");
+        let call = with_estimated_cost(rows[0].clone());
+        assert!(!call.is_error, "no logged response is no failure");
+        assert_eq!(call.model.as_deref(), Some("gemini-3.8-flash"));
+        assert_eq!((call.tokens_in, call.tokens_out), (None, None));
+        assert_eq!(call.cost_usd, None, "not priced");
+    }
+
     #[test]
     fn a_call_without_a_cost_is_priced_from_the_table() {
         let priced = with_estimated_cost(row(Some("claude-sonnet-5-5"), None));
@@ -916,6 +1083,256 @@ mod tests {
             .unwrap();
         let rows = engine.source_traces(&summary.source.id).unwrap();
         (summary, rows)
+    }
+
+    /// What an import could not read is counted and named: a file with its reason, calls
+    /// without a usable start time or id, calls stamped in another unit than nanoseconds (read in
+    /// theirs), and calls dated after the clock. A folder whose files hold no call says what it
+    /// could not read.
+    #[test]
+    fn an_import_names_what_it_could_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("traces");
+        std::fs::create_dir_all(&files).unwrap();
+        let kv = |k: &str, v: Value| json!({"key": k, "value": v});
+        let s = |v: &str| json!({"stringValue": v});
+        let span = |id: &str, start: Value| {
+            json!({"traceId": "ab".repeat(16), "spanId": id, "startTimeUnixNano": start,
+                "attributes": [kv("gen_ai.operation.name", s("chat")),
+                    kv("gen_ai.request.model", s("gpt-5.6-luna"))]})
+        };
+        let spans = vec![
+            // 30 November 2026, in nanoseconds and in milliseconds; 5 December, after the clock.
+            span("0a00000000000001", json!("1795994400000000000")),
+            span("0a00000000000002", json!(1_795_994_401_000_i64)),
+            span("0a00000000000003", json!("1796426400000000000")),
+            span("0a00000000000004", json!("0")),
+        ];
+        std::fs::write(
+            files.join("traces.jsonl"),
+            json!({"resourceSpans": [{"scopeSpans": [{"spans": spans}]}]}).to_string(),
+        )
+        .unwrap();
+        // A gzip header, then bytes that are no deflate stream.
+        let broken = [
+            0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0x07,
+        ];
+        std::fs::write(files.join("broken.json.gz"), broken).unwrap();
+
+        let engine = at_clock(&dir.path().join("store.db"));
+        let import = |path: PathBuf| FileImport {
+            kind: "otel".into(),
+            source_id: None,
+            name: String::new(),
+            path,
+            consent: true,
+        };
+        let summary = engine.import_trace_files(&import(files.clone())).unwrap();
+        assert_eq!((summary.calls, summary.inserted), (3, 3));
+        assert_eq!(
+            (
+                summary.unusable_calls,
+                summary.other_time_units,
+                summary.future_dated
+            ),
+            (1, 1, 1)
+        );
+        assert_eq!(summary.skipped_files, 1);
+        assert_eq!(
+            summary.skipped,
+            [cledion_traces::files::SkippedFile {
+                path: files.join("broken.json.gz"),
+                reason: "a broken gzip stream".into(),
+            }]
+        );
+
+        let empty = dir.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::copy(files.join("broken.json.gz"), empty.join("broken.json.gz")).unwrap();
+        let e = engine
+            .import_trace_files(&import(empty.clone()))
+            .unwrap_err();
+        assert_eq!(e.code(), "NO_CALLS");
+        let said = e.to_string();
+        assert!(
+            said.contains(&format!(
+                "{}: a broken gzip stream",
+                empty.join("broken.json.gz").display()
+            )),
+            "{said}"
+        );
+    }
+
+    /// A file past the size one file may hold is not skipped in silence with the rest stored: the
+    /// read is refused, naming the file and its size, and nothing is stored.
+    #[test]
+    fn a_file_past_the_cap_refuses_the_read_naming_it_and_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("traces");
+        std::fs::create_dir_all(&files).unwrap();
+        let span = json!({"traceId": "ab".repeat(16), "spanId": "0a00000000000001",
+            "startTimeUnixNano": "1795994400000000000",
+            "attributes": [{"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}}]});
+        std::fs::write(
+            files.join("small.jsonl"),
+            json!({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}).to_string(),
+        )
+        .unwrap();
+        // 600 MB, sparse: it takes no room on disk.
+        let big = std::fs::File::create(files.join("big.jsonl")).unwrap();
+        big.set_len(600 * 1024 * 1024).unwrap();
+        let engine = at_clock(&dir.path().join("store.db"));
+        let e = engine
+            .import_trace_files(&FileImport {
+                kind: "otel".into(),
+                source_id: None,
+                name: String::new(),
+                path: files.clone(),
+                consent: true,
+            })
+            .unwrap_err();
+        assert_eq!(e.code(), "FILE_TOO_LARGE");
+        let said = e.to_string();
+        let named = format!("{}: ", files.join("big.jsonl").display());
+        assert!(said.contains(&named) && said.contains("600 MB"), "{said}");
+        assert!(engine.trace_sources().unwrap().is_empty(), "nothing stored");
+    }
+
+    /// The memory pre-check: before any file is parsed, a read estimates the memory its files
+    /// need, 20 times their bytes uncompressed (the most measured), and, over the free memory,
+    /// refuses naming both and saying to read the files in parts.
+    #[test]
+    fn a_folder_needing_more_memory_than_is_free_is_refused_before_it_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("traces");
+        std::fs::create_dir_all(&files).unwrap();
+        let span = json!({"traceId": "ab".repeat(16), "spanId": "0a00000000000001",
+            "startTimeUnixNano": "1795994400000000000",
+            "attributes": [{"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}}]});
+        let doc = json!({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]});
+        let doc = doc.to_string();
+        std::fs::write(files.join("a.jsonl"), &doc).unwrap();
+        let needed = files::MEMORY_PER_BYTE * u64::try_from(doc.len()).unwrap();
+        let import = FileImport {
+            kind: "otel".into(),
+            source_id: None,
+            name: String::new(),
+            path: files.clone(),
+            consent: true,
+        };
+        let store = dir.path().join("store.db");
+        let short = at_clock(&store).with_available_memory(Some(needed - 1));
+        let e = short.import_trace_files(&import).unwrap_err();
+        assert_eq!(e.code(), "NOT_ENOUGH_MEMORY");
+        let said = e.to_string();
+        assert!(
+            said.contains("needs about") && said.contains("free") && said.contains("in parts"),
+            "{said}"
+        );
+        assert!(short.trace_sources().unwrap().is_empty(), "nothing stored");
+        drop(short);
+        let enough = at_clock(&store).with_available_memory(Some(needed));
+        assert_eq!(enough.import_trace_files(&import).unwrap().inserted, 1);
+    }
+
+    /// A withdrawn consent deletes the source's calls, and with them what its reads found of its
+    /// files: once consent is given again, the next read reads every file, and the calls are back.
+    #[test]
+    fn a_consent_withdrawn_and_given_again_reads_the_calls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("traces");
+        std::fs::create_dir_all(&files).unwrap();
+        let span = json!({"traceId": "ab".repeat(16), "spanId": "0a00000000000001",
+            "startTimeUnixNano": "1795994400000000000",
+            "attributes": [{"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}}]});
+        let doc = json!({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]});
+        std::fs::write(files.join("a.jsonl"), doc.to_string()).unwrap();
+        let engine = at_clock(&dir.path().join("store.db"));
+        let import = |source_id: Option<String>| FileImport {
+            kind: "otel".into(),
+            source_id,
+            name: String::new(),
+            path: files.clone(),
+            consent: true,
+        };
+        let first = engine.import_trace_files(&import(None)).unwrap();
+        let id = first.source.id.clone();
+        assert_eq!(first.inserted, 1);
+        engine.set_consent(&id, false).unwrap();
+        assert_eq!(
+            engine.trace_source(&id).unwrap().trace_count,
+            0,
+            "withdrawn"
+        );
+        engine.set_consent(&id, true).unwrap();
+        let again = engine.import_trace_files(&import(Some(id))).unwrap();
+        assert_eq!(
+            (
+                again.unchanged_files,
+                again.inserted,
+                again.source.trace_count
+            ),
+            (0, 1, 1),
+            "every file read again, its call back"
+        );
+    }
+
+    /// A source read again reads only the files that changed since its last read. A file with the same path, size, modified time and content is passed over, and
+    /// counted; one whose content changed is read, even with its size and time kept.
+    #[test]
+    fn a_read_again_passes_over_the_files_that_did_not_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().join("traces");
+        std::fs::create_dir_all(&files).unwrap();
+        let doc = |span: &str| {
+            json!({"resourceSpans": [{"scopeSpans": [{"spans": [{"traceId": "ab".repeat(16),
+                "spanId": span, "startTimeUnixNano": "1795994400000000000",
+                "attributes": [{"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}}]
+            }]}]}]})
+            .to_string()
+        };
+        std::fs::write(files.join("a.jsonl"), doc("0a00000000000001")).unwrap();
+        std::fs::write(files.join("b.jsonl"), doc("0a00000000000002")).unwrap();
+        let engine = at_clock(&dir.path().join("store.db"));
+        let import = |source_id: Option<String>| FileImport {
+            kind: "otel".into(),
+            source_id,
+            name: String::new(),
+            path: files.clone(),
+            consent: true,
+        };
+        let first = engine.import_trace_files(&import(None)).unwrap();
+        assert_eq!(
+            (first.files, first.unchanged_files, first.inserted),
+            (2, 0, 2)
+        );
+        let source = Some(first.source.id.clone());
+
+        let again = engine.import_trace_files(&import(source.clone())).unwrap();
+        assert_eq!(
+            (
+                again.files,
+                again.unchanged_files,
+                again.calls,
+                again.inserted
+            ),
+            (0, 2, 0, 0)
+        );
+        assert_eq!(again.source.trace_count, 2);
+
+        // b.jsonl changes in its content alone: the same size, the same modified time.
+        let b = files.join("b.jsonl");
+        let modified = std::fs::metadata(&b).unwrap().modified().unwrap();
+        std::fs::write(&b, doc("0a00000000000003")).unwrap();
+        let file = std::fs::File::options().write(true).open(&b).unwrap();
+        file.set_modified(modified).unwrap();
+        drop(file);
+        let changed = engine.import_trace_files(&import(source)).unwrap();
+        assert_eq!(
+            (changed.files, changed.unchanged_files, changed.inserted),
+            (1, 1, 1)
+        );
+        assert_eq!(changed.source.trace_count, 3);
     }
 
     fn assert_cost(row: &TraceRow, want: f64) {
@@ -1023,10 +1440,11 @@ mod tests {
             tokens_in: Some(1_000_000),
             cache_read_tokens: Some(600_000),
             cache_write_tokens: Some(300_000),
-            ..row(Some("mistral-large-4"), None)
+            ..row(Some("qwen3.8-27b"), None)
         };
-        // Only the 100,000 uncached input tokens, at $0.70 per million.
-        assert_cost(&with_estimated_cost(r), 0.07);
+        // The 100,000 uncached input tokens and the 300,000 written, at the input rate of $0.80
+        // per million; the 600,000 read have no rate and add nothing.
+        assert_cost(&with_estimated_cost(r), 0.32);
     }
 
     #[test]
@@ -1410,7 +1828,8 @@ mod tests {
                 fetched: 3,
                 inserted: 1,
                 cleared: 0,
-                future_dated: 0
+                future_dated: 0,
+                experiments_left_out: 0
             }
         );
         assert_eq!(heard.len(), 2);
@@ -1436,8 +1855,86 @@ mod tests {
             .unwrap();
         assert_eq!(
             pull_starts(&server).await.last().map(String::as_str),
-            Some("2026-11-30T09:00:00Z"),
-            "a pull after a complete one starts at its newest trace"
+            Some("2026-11-30T08:00:00Z"),
+            "a pull after a complete one starts an hour before its newest trace"
+        );
+    }
+
+    /// The resume point is the pull's newest start by time: a start with a fraction of a second
+    /// sorts before the same second without one as text, though it is later.
+    #[tokio::test]
+    async fn the_resume_point_is_the_newest_start_by_time() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(OBSERVATIONS))
+            .respond_with(page(
+                vec![
+                    observation("o2", "2026-11-30T09:00:00.500Z", Some(0.003)),
+                    observation("o1", "2026-11-30T09:00:00.000Z", Some(0.003)),
+                ],
+                None,
+            ))
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let engine = at_clock(&dir.path().join("store.db"));
+        let source = add_langfuse(&engine, &server).await;
+        pull_once(&engine, &source.id).await.unwrap();
+        assert_eq!(
+            engine
+                .trace_source(&source.id)
+                .unwrap()
+                .pulled_until
+                .as_deref(),
+            Some("2026-11-30T09:00:00.5Z")
+        );
+    }
+
+    /// A call reaches the service when it ends or when its exporter flushes: one that started
+    /// before the newest call a pull read can arrive after that pull. The next pull reads an hour
+    /// back and stores it; the calls it reads again are not stored twice.
+    #[tokio::test]
+    async fn a_call_that_reached_the_service_after_a_pull_is_read_by_the_next() {
+        let server = MockServer::start().await;
+        let newest = observation("o1", "2026-11-30T09:00:00.000Z", Some(0.003));
+        let late = observation("o2", "2026-11-30T08:50:00.000Z", Some(0.003));
+        Mock::given(method("GET"))
+            .and(path(OBSERVATIONS))
+            .and(query_param("fromStartTime", "2026-11-01T12:00:00Z"))
+            .respond_with(page(vec![newest.clone()], None))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(OBSERVATIONS))
+            .and(query_param("fromStartTime", "2026-11-30T08:00:00Z"))
+            .respond_with(page(vec![newest, late], None))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(OBSERVATIONS))
+            .respond_with(page(Vec::new(), None))
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let engine = at_clock(&dir.path().join("store.db"));
+        let source = add_langfuse(&engine, &server).await;
+        let id = source.id.as_str();
+        pull_once(&engine, id).await.unwrap();
+        let pulling = engine.start_pull(id).unwrap().unwrap();
+        let summary = engine
+            .pull_api_source(&pulling, &langfuse_keys(), |_| {})
+            .await
+            .unwrap();
+        engine.finish_pull(&pulling, None).unwrap();
+        assert_eq!(
+            (summary.fetched, summary.inserted),
+            (2, 1),
+            "the late call is new, the other is read again and not stored twice"
+        );
+        assert_eq!(engine.trace_source(id).unwrap().trace_count, 2);
+        assert_eq!(
+            pull_starts(&server).await,
+            vec!["2026-11-01T12:00:00Z", "2026-11-30T08:00:00Z"]
         );
     }
 
@@ -1586,7 +2083,8 @@ mod tests {
                 fetched: 2,
                 inserted: 2,
                 cleared: 0,
-                future_dated: 1
+                future_dated: 1,
+                experiments_left_out: 0
             },
             "the trace dated later is stored and counted"
         );
@@ -1601,8 +2099,8 @@ mod tests {
             .unwrap();
         assert_eq!(
             pull_starts(&server).await.last().map(String::as_str),
-            Some("2026-12-01T12:00:00Z"),
-            "the next pull reads from the clock, not from the trace dated later"
+            Some("2026-12-01T11:00:00Z"),
+            "the next pull reads from an hour before the clock, not from the trace dated later"
         );
     }
 
@@ -1764,8 +2262,10 @@ mod tests {
             .filter(|r| r.url.query_pairs().any(|(k, _)| k == "cursor"))
             .count();
         assert_eq!(second_pages, 0, "the second page was never asked for");
+        // The withdrawal deleted the page the pull had stored.
         let after = engine.trace_source(&source.id).unwrap();
-        assert_eq!((after.trace_count, after.pulled_until), (1, None));
+        assert_eq!((after.trace_count, after.pulled_until), (0, None));
+        assert!(engine.source_traces(&source.id).unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -1815,6 +2315,12 @@ mod tests {
                 "o1",
                 "2026-11-20T09:00:00.000Z",
                 None,
+            ),
+            (
+                "2026-11-20T08:00:00Z",
+                "o2",
+                "2026-11-29T09:00:00.000Z",
+                Some("c2"),
             ),
             (
                 "2026-11-20T09:00:00Z",
@@ -1879,11 +2385,12 @@ mod tests {
             pull_starts(&server).await,
             vec![
                 "2026-11-01T12:00:00Z",
-                "2026-11-20T09:00:00Z",
+                "2026-11-20T08:00:00Z",
                 "2026-11-20T09:00:00Z",
                 "2026-11-24T12:00:00Z"
             ],
-            "after the reset the pull reads the window it is given"
+            "an hour back within the window, the point itself before the shorter window, \
+             and after the reset the window the pull is given"
         );
         let done = engine.trace_source(id).unwrap();
         assert_eq!(done.status, "ok");

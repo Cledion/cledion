@@ -1,6 +1,8 @@
 //! A folder swapped for a link to an outside folder and back, over and over, while a site runs:
 //! the race a check-then-use site loses. The outside folder is the test's own; the swapping
-//! thread ends when the race is dropped. A copy of the kit's, which uses all of it.
+//! thread ends when the race is dropped. A copy of the kit's, which uses all of it, except that
+//! here the swap is one step where the system allows it (see [`exchange`]), and a race runs
+//! until it has made a swap ([`run_racing`]).
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -76,6 +78,9 @@ impl Swapping {
 pub struct Race {
     folder: PathBuf,
     aside: PathBuf,
+    /// A link to the outside folder, kept beside the folder: one exchange puts it in the
+    /// folder's place and the folder in its own, and the next puts both back.
+    link: PathBuf,
     outside: PathBuf,
     stop: Arc<AtomicBool>,
     hold: Arc<AtomicBool>,
@@ -132,6 +137,7 @@ impl Race {
         let mut race = Race {
             folder: folder.to_path_buf(),
             aside: folder.with_file_name(format!(".{name}.aside")),
+            link: folder.with_file_name(format!(".{name}.link")),
             outside: outside.to_path_buf(),
             stop: Arc::default(),
             hold: Arc::default(),
@@ -141,9 +147,10 @@ impl Race {
             lost: Mutex::default(),
             swapper: None,
         };
-        let (folder, aside, outside) = (
+        let (folder, aside, link, outside) = (
             race.folder.clone(),
             race.aside.clone(),
+            race.link.clone(),
             race.outside.clone(),
         );
         let (stop, hold, held, cycles, planted) = (
@@ -153,6 +160,9 @@ impl Race {
             race.cycles.clone(),
             race.planted.clone(),
         );
+        // The link the exchanges use; without it, every swap takes the two steps.
+        let linked_beside =
+            swapping.link && std::os::unix::fs::symlink(&outside, &race.link).is_ok();
         race.swapper = Some(std::thread::spawn(move || {
             let mut seed: u64 = 0x5EED_0A11_D0C5_1E57;
             while !stop.load(Ordering::SeqCst) {
@@ -169,7 +179,26 @@ impl Race {
                     }
                 }
                 spin(draw(&mut seed, swapping.wait));
-                if hold.load(Ordering::SeqCst) || std::fs::rename(&folder, &aside).is_err() {
+                if hold.load(Ordering::SeqCst) {
+                    continue;
+                }
+                // One step each way: the folder's path always holds the folder or the link, so
+                // a site never finds it missing and makes a folder of its own there.
+                if linked_beside && exchange(&folder, &link) {
+                    if let Some(take) = mirror {
+                        plant_names(&link, &outside, take, &planted);
+                    }
+                    spin(draw(&mut seed, swapping.hold));
+                    if !exchange(&folder, &link) {
+                        restore(&folder, &link, &outside);
+                    }
+                    cycles.fetch_add(1, Ordering::SeqCst);
+                    continue;
+                }
+                // Two steps: a folder an earlier swap could not put back goes back first, so a
+                // lost swap never stops the ones after it.
+                put_back(&folder, &aside);
+                if std::fs::rename(&folder, &aside).is_err() {
                     continue;
                 }
                 // The link first, before a site makes the folder again; a swap counts only when
@@ -260,6 +289,11 @@ impl Race {
         out
     }
 
+    /// The swaps made so far (each with its link in place, when the swapping makes one).
+    pub fn swaps(&self) -> u64 {
+        self.cycles.load(Ordering::SeqCst)
+    }
+
     /// Stops the swapping and puts the folder back. Gives the number of swaps made (each with
     /// its link in place, when the swapping makes one), and what went outside by name (a
     /// temporary name by its ending alone).
@@ -277,8 +311,60 @@ impl Race {
         if std::fs::symlink_metadata(&self.folder).is_ok_and(|m| m.file_type().is_symlink()) {
             let _ = std::fs::remove_file(&self.folder);
         }
+        // The folder, if an exchange left it under the link's name; then the link itself.
+        if std::fs::symlink_metadata(&self.link).is_ok_and(|m| m.is_dir()) {
+            put_back(&self.folder, &self.link);
+        }
+        if std::fs::symlink_metadata(&self.link).is_ok_and(|m| m.file_type().is_symlink()) {
+            let _ = std::fs::remove_file(&self.link);
+        }
         put_back(&self.folder, &self.aside);
     }
+}
+
+/// Whether the file system under `dir` exchanges a folder and a link in one step, as the swaps
+/// do when they can: tried once on two new names there, which are removed after. Without it the
+/// swaps take two steps, and the folder's path is missing for a moment between them.
+pub fn exchange_works(dir: &Path) -> bool {
+    let folder = dir.join(".exchange-probe-folder");
+    let link = dir.join(".exchange-probe-link");
+    let made =
+        std::fs::create_dir(&folder).is_ok() && std::os::unix::fs::symlink(&folder, &link).is_ok();
+    let works = made && exchange(&folder, &link);
+    // After an exchange the names hold each other's thing: whichever is the link goes first.
+    for name in [&folder, &link] {
+        if std::fs::symlink_metadata(name).is_ok_and(|m| m.file_type().is_symlink()) {
+            let _ = std::fs::remove_file(name);
+        }
+    }
+    for name in [&folder, &link] {
+        let _ = std::fs::remove_dir(name);
+    }
+    works
+}
+
+/// Puts `a` where `b` is and `b` where `a` is, in one step: true when done. Linux and macOS do it
+/// (`RENAME_EXCHANGE`, `RENAME_SWAP`); elsewhere, or on a file system that cannot, the swap
+/// takes two steps.
+#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+fn exchange(a: &Path, b: &Path) -> bool {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    renameat_with(CWD, a, CWD, b, RenameFlags::EXCHANGE).is_ok()
+}
+
+#[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+fn exchange(_: &Path, _: &Path) -> bool {
+    false
+}
+
+/// After an exchange back that failed: the folder, under the link's name, goes back in place of
+/// the link, and the link is made again beside it.
+fn restore(folder: &Path, link: &Path, outside: &Path) {
+    if std::fs::symlink_metadata(folder).is_ok_and(|m| m.file_type().is_symlink()) {
+        let _ = std::fs::remove_file(folder);
+    }
+    put_back(folder, link);
+    let _ = std::os::unix::fs::symlink(outside, link);
 }
 
 impl Drop for Race {
@@ -362,6 +448,22 @@ fn intact(path: &Path, what: Planted) -> bool {
 
 /// How long each race runs.
 pub const RACE: Duration = Duration::from_secs(3);
+
+/// How long a race may run past [`RACE`] while it waits for its first swap: on a machine under
+/// load the swapping thread may start late, and a race with no swap proves nothing.
+pub const FIRST_SWAP: Duration = Duration::from_secs(120);
+
+/// Calls `f` until `limit` has passed and `race` has made a swap (or [`FIRST_SWAP`] has passed);
+/// gives the number of calls.
+pub fn run_racing(race: &Race, limit: Duration, mut f: impl FnMut()) -> u64 {
+    let start = Instant::now();
+    let mut calls = 0;
+    while start.elapsed() < limit || (race.swaps() == 0 && start.elapsed() < FIRST_SWAP) {
+        f();
+        calls += 1;
+    }
+    calls
+}
 
 /// Calls `f` until `limit` has passed; gives the number of calls.
 pub fn run_for(limit: Duration, mut f: impl FnMut()) -> u64 {

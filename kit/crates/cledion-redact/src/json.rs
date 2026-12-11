@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::finders::{is_label, random_runs};
+use crate::named::{json_secret, password_name};
 use crate::patterns::{is_pass_key, secret_key};
 use crate::{is_placeholder, redact_text, Kind, PrivacyLevel};
 
@@ -74,8 +76,16 @@ fn walk(value: &mut Value, level: PrivacyLevel, counts: &mut BTreeMap<Kind, u32>
     match value {
         Value::String(s) => *s = text(s, level, counts),
         Value::Array(items) => {
+            // A key-like word in a list labels the item after it, as a command line's
+            // `--token <value>` does.
+            let mut label: Option<String> = None;
             for item in items {
-                walk(item, level, counts);
+                let next = item.as_str().and_then(argument_label);
+                match &label {
+                    Some(l) => under_label(item, l, level, counts),
+                    None => walk(item, level, counts),
+                }
+                label = next;
             }
         }
         Value::Object(map) => object(map, false, level, counts),
@@ -99,16 +109,53 @@ fn object(
     level: PrivacyLevel,
     counts: &mut BTreeMap<Kind, u32>,
 ) {
+    // `{"name": "X-Api-Key", "value": "..."}`: a key-like name labels its sibling value.
+    let named = map
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("name") || k.eq_ignore_ascii_case("key"))
+        .and_then(|(_, v)| v.as_str())
+        .filter(|n| key_mask(n).is_some() || is_label(n))
+        .map(str::to_string);
+    // A model's log-probabilities list the pieces of its answer: a `token` beside a `logprob`
+    // (`top_logprobs`, `logProbability`) is one, not a credential.
+    let logprobs = map
+        .keys()
+        .any(|k| k.to_ascii_lowercase().contains("logprob"));
     for (key, mut item) in std::mem::take(map) {
-        match (key_mask(&key), &mut item) {
-            (Some(how), Value::Object(definition)) if properties => {
+        if let Some(label) = named
+            .as_deref()
+            .filter(|_| key.eq_ignore_ascii_case("value"))
+        {
+            under_label(&mut item, label, level, counts);
+            map.insert(text(&key, level, counts), item);
+            continue;
+        }
+        // A string under a password-, token- or secret-like name (`api_token`, `app_secret`), or
+        // under `pass` when it is no verdict.
+        let answer = logprobs && key.eq_ignore_ascii_case("token");
+        let named = item
+            .as_str()
+            .and_then(|s| json_secret(&key, s))
+            .filter(|_| !answer);
+        match (key_mask(&key), named, &mut item) {
+            (Some(how), _, Value::Object(definition)) if properties => {
                 schema(definition, how, level, counts)
             }
-            (Some(how), other) => mask(other, how, level, counts),
-            (None, Value::Object(inner)) if key == "properties" => {
+            (Some(how), _, other) => mask(other, how, level, counts),
+            (None, _, Value::Object(inner)) if key == "properties" => {
                 object(inner, true, level, counts)
             }
-            (None, other) => walk(other, level, counts),
+            (None, Some(kind), other) => mask(
+                other,
+                Mask {
+                    kind,
+                    numbers: false,
+                },
+                level,
+                counts,
+            ),
+            (None, None, Value::String(s)) if is_label(&key) => *s = labelled(s, level, counts),
+            (None, None, other) => walk(other, level, counts),
         }
         // Two keys that redact to the same text keep the later value: fail closed.
         map.insert(text(&key, level, counts), item);
@@ -193,14 +240,15 @@ struct Mask {
 }
 
 /// How a key's values are masked: every value under a secret-named key, only the strings under
-/// `pass` (its numbers and booleans are a grader's); `None` for any other key.
+/// `pass` (its numbers and booleans are a grader's) and under a name with a password word in it
+/// (`db_pass`, `pw`, `mot_de_passe`: a number there is no password); `None` for any other key.
 fn key_mask(key: &str) -> Option<Mask> {
     match secret_key(key) {
         Some(kind) => Some(Mask {
             kind,
             numbers: true,
         }),
-        None if is_pass_key(key) => Some(Mask {
+        None if is_pass_key(key) || password_name(key) => Some(Mask {
             kind: Kind::Password,
             numbers: false,
         }),
@@ -236,6 +284,78 @@ fn mask(value: &mut Value, how: Mask, level: PrivacyLevel, counts: &mut BTreeMap
         }
         Value::Null | Value::Bool(_) => {}
     }
+}
+
+/// The label a list item names for the item after it: a key-like word, its leading dashes
+/// dropped (`--token`, `-password`, `api_key`). A word that holds its own value (`--token=x`) or
+/// a space is none.
+fn argument_label(item: &str) -> Option<String> {
+    let name = item.trim_start_matches('-');
+    let plain = !name.is_empty() && name.len() <= 64 && !name.contains(['=', ' ', ':']);
+    (plain && (key_mask(name).is_some() || is_label(name))).then(|| name.to_string())
+}
+
+/// A value a label names: masked whole when the label names a secret (`password`, `api_key`),
+/// else every random-looking value in its texts masked.
+fn under_label(
+    value: &mut Value,
+    label: &str,
+    level: PrivacyLevel,
+    counts: &mut BTreeMap<Kind, u32>,
+) {
+    match key_mask(label) {
+        Some(how) => mask(value, how, level, counts),
+        None => match value.as_str().and_then(|s| json_secret(label, s)) {
+            Some(kind) => mask(
+                value,
+                Mask {
+                    kind,
+                    numbers: false,
+                },
+                level,
+                counts,
+            ),
+            None => labelled_value(value, level, counts),
+        },
+    }
+}
+
+fn labelled_value(value: &mut Value, level: PrivacyLevel, counts: &mut BTreeMap<Kind, u32>) {
+    match value {
+        Value::String(s) => *s = labelled(s, level, counts),
+        Value::Array(items) => {
+            for item in items {
+                labelled_value(item, level, counts);
+            }
+        }
+        Value::Object(map) => {
+            for (key, mut item) in std::mem::take(map) {
+                labelled_value(&mut item, level, counts);
+                map.insert(text(&key, level, counts), item);
+            }
+        }
+        other => walk(other, level, counts),
+    }
+}
+
+/// The text of a key-like key's value (`"sig": "…"`, `"aws_secret": "…"`): redacted, and every
+/// random-looking value in it masked, as a value after a label in text is.
+fn labelled(s: &str, level: PrivacyLevel, counts: &mut BTreeMap<Kind, u32>) -> String {
+    let redacted = text(s, level, counts);
+    let runs = random_runs(&redacted, 0, redacted.len());
+    if runs.is_empty() {
+        return redacted;
+    }
+    let mut out = String::with_capacity(redacted.len());
+    let mut cursor = 0;
+    for (start, end) in runs {
+        out.push_str(&redacted[cursor..start]);
+        out.push_str(Kind::ApiKey.placeholder());
+        *counts.entry(Kind::ApiKey).or_insert(0) += 1;
+        cursor = end;
+    }
+    out.push_str(&redacted[cursor..]);
+    out
 }
 
 fn text(s: &str, level: PrivacyLevel, counts: &mut BTreeMap<Kind, u32>) -> String {

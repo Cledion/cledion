@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use cledion_audit::map::estimates;
 use cledion_audit::money::defaults;
 use cledion_scan::model::{
-    Addition, CallSite, FoundBy, Lead, LeadKind, LeadState, ModelRef, RejectionCode, ScanFile,
+    Addition, AdditionList, CallSite, FoundBy, Lead, LeadKind, LeadState, ModelRef, NoCall,
+    RejectionCode, ScanFile,
 };
 use cledion_scan::rules::{self, Context};
 use cledion_scan::Options;
@@ -28,6 +29,11 @@ fn bundled() -> Bundled {
 /// The scan of `root`, with the agent's additions. An entry with no `text` gets the text of its
 /// line, as the agent copies it.
 fn scan(root: &Path, additions: Vec<Addition>) -> ScanFile {
+    scan_with(root, additions, Vec::new())
+}
+
+/// The scan of `root`, with the agent's call entries and `no_calls` entries.
+fn scan_with(root: &Path, additions: Vec<Addition>, no_calls: Vec<NoCall>) -> ScanFile {
     let b = bundled();
     let cx = Context {
         rules: &b.rules,
@@ -37,6 +43,7 @@ fn scan(root: &Path, additions: Vec<Addition>) -> ScanFile {
     let opts = Options {
         threads: 2,
         additions: additions.into_iter().map(|a| copied(root, a)).collect(),
+        no_calls,
         ..Options::default()
     };
     cledion_scan::scan(root, "leads", "2026-12-08T00:00:00Z".into(), &opts, &cx)
@@ -71,6 +78,7 @@ fn add(
         library: library.into(),
         method: method.into(),
         explains: explains.iter().map(|s| s.to_string()).collect(),
+        reason: None,
     }
 }
 
@@ -92,6 +100,7 @@ fn lead(path: &str, line: u32, library: &str, priced: bool, state: LeadState) ->
         priced,
         state,
         kind: LeadKind::Import,
+        no_call: None,
     }
 }
 
@@ -311,12 +320,12 @@ fn each_bad_addition_is_refused_alone_with_its_code() {
                 "chat.completions.create",
                 &lead_1,
             ),
-            // 5: a library the catalog does not know.
+            // 5: a library the catalog does not know, nor its leads name.
             add(
                 "app/many.py",
                 26,
                 "call",
-                "groq",
+                "acme-llm",
                 "chat.completions.create",
                 &lead_1,
             ),
@@ -429,7 +438,7 @@ fn a_library_the_audit_does_not_price_is_a_lead_not_priced() {
         tmp.path(),
         &[(
             "app/fast.py",
-            "import groq\n\nclient = groq.Groq()\n\n\ndef ask(text):\n    return client.chat.completions.create(model=\"m\", messages=[])\n",
+            "import cohere\n\nclient = cohere.ClientV2()\n\n\ndef ask(text):\n    return client.chat(model=\"m\", messages=[])\n",
         )],
     );
     let file = scan(&root, Vec::new());
@@ -439,7 +448,7 @@ fn a_library_the_audit_does_not_price_is_a_lead_not_priced() {
         [lead(
             "app/fast.py",
             1,
-            "groq",
+            "cohere",
             false,
             LeadState::NotExplained
         )]
@@ -719,6 +728,132 @@ fn an_entry_of_another_family_on_a_call_the_catalog_knows_is_refused() {
     );
     assert!(codes(&right).is_empty(), "{:?}", right.additions_rejected);
     assert_eq!(lines(&right.call_sites), [(8, FoundBy::Scan)]);
+}
+
+/// The hidden helper with a litellm import (line 1), an openai import (line 2) and an openai
+/// address (line 17); the call behind the helper starts on line 14.
+const TWO_LIBRARIES: &str = "import litellm\nimport openai\n\n\ndef _pick():\n    return litellm.acompletion\n\n\nclass Assistant:\n    def __init__(self):\n        self._call = _pick()\n\n    async def ask(self, text):\n        return await self._call(model=\"gpt-4o-mini\", messages=[])\n\n\nOPENAI_URL = \"https://api.openai.com/v1/chat/completions\"\n";
+
+fn url_lead(path: &str, line: u32, library: &str, state: LeadState) -> Lead {
+    Lead {
+        kind: LeadKind::ProviderUrl,
+        ..lead(path, line, library, true, state)
+    }
+}
+
+#[test]
+fn a_second_entry_of_another_family_on_one_hidden_call_is_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(tmp.path(), &[("app/assist.py", TWO_LIBRARIES)]);
+    let at = |library: &str, method: &str, explains: &[&str]| {
+        add("app/assist.py", 14, "self._call", library, method, explains)
+    };
+    let litellm = at("litellm", "acompletion", &["app/assist.py:1"]);
+    let openai = at("openai", "chat.completions.create", &["app/assist.py:2"]);
+    // One call is one library: the first accepted entry says which, and the other is refused.
+    for (entries, kept, states) in [
+        (
+            vec![litellm.clone(), openai.clone()],
+            "litellm",
+            [LeadState::ExplainedByAgent, LeadState::NotExplained],
+        ),
+        (
+            vec![openai.clone(), litellm.clone()],
+            "openai",
+            [LeadState::NotExplained, LeadState::ExplainedByAgent],
+        ),
+    ] {
+        let file = scan(&root, entries);
+        assert_eq!(codes(&file), [(1, RejectionCode::LibraryMismatch)]);
+        assert_eq!(lines(&file.call_sites), [(14, FoundBy::Agent)]);
+        assert_eq!(file.call_sites[0].library, kept);
+        assert_eq!(
+            file.leads,
+            [
+                lead("app/assist.py", 1, "litellm", true, states[0]),
+                lead("app/assist.py", 2, "openai", true, states[1]),
+                url_lead("app/assist.py", 17, "openai", LeadState::NotExplained),
+            ]
+        );
+    }
+
+    // An entry naming only an address of its library may stand on another family's call: the
+    // address may configure it. Naming the import too, it is refused.
+    let address = at("openai", "chat.completions.create", &["app/assist.py:17"]);
+    let file = scan(&root, vec![litellm.clone(), address]);
+    assert!(codes(&file).is_empty(), "{:?}", file.additions_rejected);
+    assert_eq!(file.call_sites[0].library, "litellm");
+    assert_eq!(
+        file.leads,
+        [
+            lead(
+                "app/assist.py",
+                1,
+                "litellm",
+                true,
+                LeadState::ExplainedByAgent
+            ),
+            lead("app/assist.py", 2, "openai", true, LeadState::NotExplained),
+            url_lead("app/assist.py", 17, "openai", LeadState::ExplainedByAgent),
+        ]
+    );
+    let both = at(
+        "openai",
+        "chat.completions.create",
+        &["app/assist.py:2", "app/assist.py:17"],
+    );
+    let file = scan(&root, vec![litellm, both]);
+    assert_eq!(codes(&file), [(1, RejectionCode::LibraryMismatch)]);
+    assert_eq!(
+        file.leads,
+        [
+            lead(
+                "app/assist.py",
+                1,
+                "litellm",
+                true,
+                LeadState::ExplainedByAgent
+            ),
+            lead("app/assist.py", 2, "openai", true, LeadState::NotExplained),
+            url_lead("app/assist.py", 17, "openai", LeadState::NotExplained),
+        ]
+    );
+}
+
+#[test]
+fn an_entry_naming_only_an_address_never_decides_a_hidden_calls_library() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(tmp.path(), &[("app/assist.py", TWO_LIBRARIES)]);
+    let at = |library: &str, method: &str, explains: &[&str]| {
+        add("app/assist.py", 14, "self._call", library, method, explains)
+    };
+    let address = at("openai", "chat.completions.create", &["app/assist.py:17"]);
+    let litellm = at("litellm", "acompletion", &["app/assist.py:1"]);
+    // Either order: the entry naming the import says the call's library, and both stand.
+    for entries in [
+        vec![address.clone(), litellm.clone()],
+        vec![litellm, address],
+    ] {
+        let file = scan(&root, entries);
+        assert!(codes(&file).is_empty(), "{:?}", file.additions_rejected);
+        assert_eq!(lines(&file.call_sites), [(14, FoundBy::Agent)]);
+        assert_eq!(file.call_sites[0].library, "litellm");
+        assert_eq!(file.call_sites[0].method, "acompletion");
+        assert_eq!(
+            file.leads,
+            [
+                lead(
+                    "app/assist.py",
+                    1,
+                    "litellm",
+                    true,
+                    LeadState::ExplainedByAgent
+                ),
+                lead("app/assist.py", 2, "openai", true, LeadState::NotExplained),
+                url_lead("app/assist.py", 17, "openai", LeadState::ExplainedByAgent),
+            ]
+        );
+    }
 }
 
 #[test]
@@ -1050,6 +1185,56 @@ fn an_entry_on_a_call_the_catalog_knows_is_checked_against_its_line_too() {
     assert_eq!(changed.leads[0].state, LeadState::ExplainedByScan);
 }
 
+/// How many entries the timing test gives one file, each on its own call and line.
+const MANY_ENTRIES: u32 = 4000;
+/// How long the scan of that file may take. Matching was cubic in the entries of a file: at this
+/// count it ran for minutes.
+const MANY_ENTRIES_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+#[test]
+fn thousands_of_entries_in_one_file_are_matched_in_time() {
+    let mut text =
+        String::from("import litellm\n\n\ndef _pick():\n    return litellm.acompletion\n");
+    let mut entries = Vec::new();
+    for i in 0..MANY_ENTRIES {
+        // Four lines per function; the call is on its last. Each function names its own callee,
+        // so the time measured is the matching's.
+        text.push_str(&format!(
+            "\n\nasync def f{i}(text):\n    call{i} = _pick()\n    return await call{i}(model=\"m\", messages=[])\n"
+        ));
+        entries.push(with_text(
+            add(
+                "app/many.py",
+                10 + 5 * i,
+                &format!("call{i}"),
+                "litellm",
+                "acompletion",
+                &["app/many.py:1"],
+            ),
+            &format!("return await call{i}(model=\"m\", messages=[])"),
+        ));
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(tmp.path(), &[("app/many.py", text.as_str())]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    // The scan runs on its own thread, so a slow one fails at the limit instead of hanging.
+    std::thread::spawn(move || {
+        let start = std::time::Instant::now();
+        let file = scan(&root, entries);
+        let _ = tx.send((
+            file.additions_rejected.len(),
+            file.call_sites.len(),
+            start.elapsed(),
+        ));
+    });
+    let (rejected, sites, took) = rx
+        .recv_timeout(MANY_ENTRIES_LIMIT)
+        .unwrap_or_else(|_| panic!("{MANY_ENTRIES} entries took over {MANY_ENTRIES_LIMIT:?}"));
+    println!("{MANY_ENTRIES} entries scanned in {took:?}");
+    assert_eq!(rejected, 0);
+    assert_eq!(sites, MANY_ENTRIES as usize);
+}
+
 #[test]
 fn an_entry_whose_call_moved_off_its_line_is_still_no_matching_call() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1058,4 +1243,182 @@ fn an_entry_whose_call_moved_off_its_line_is_still_no_matching_call() {
     assert_eq!(code_names(&file), [(0, "no_matching_call")]);
     assert!(file.call_sites.is_empty(), "{:?}", file.call_sites);
     assert_eq!(file.leads[0].state, LeadState::NotExplained);
+}
+
+/// A `no_calls` entry for the lead on `line` of `path`, its text read from the file.
+fn no_call(root: &Path, path: &str, line: u32, library: &str, reason: &str) -> NoCall {
+    let src = std::fs::read_to_string(root.join(path)).unwrap();
+    NoCall {
+        path: path.into(),
+        line,
+        text: src
+            .split('\n')
+            .nth(line as usize - 1)
+            .unwrap()
+            .trim()
+            .into(),
+        library: library.into(),
+        reason: reason.into(),
+    }
+}
+
+#[test]
+fn a_no_calls_entry_explains_only_a_lead_nothing_else_explains() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(
+        tmp.path(),
+        &[
+            ("app/assist.py", HELPER),
+            ("app/direct.py", DIRECT),
+            (
+                "app/types.py",
+                "from openai import OpenAIError\n\nDOCS = \"https://api.openai.com/v1/chat/completions\"\nKNOWN = (OpenAIError,)\n",
+            ),
+        ],
+    );
+    let reason = "read: the library is used here for no model call";
+    let entries = vec![
+        // 0: the lead a call entry also explains keeps the call's explanation.
+        no_call(&root, "app/assist.py", 1, "litellm", reason),
+        // 1: a call the scan found explains this lead.
+        no_call(&root, "app/direct.py", 1, "litellm", reason),
+        // 2 and 3: an import and an address with no call behind them.
+        no_call(
+            &root,
+            "app/types.py",
+            1,
+            "openai",
+            "imported for its errors only",
+        ),
+        no_call(
+            &root,
+            "app/types.py",
+            3,
+            "openai",
+            "a link in the help text",
+        ),
+    ];
+    let call = add(
+        "app/assist.py",
+        13,
+        "self._call",
+        "litellm",
+        "acompletion",
+        &["app/assist.py:1"],
+    );
+    let file = scan_with(&root, vec![call], entries);
+    assert!(
+        file.additions_rejected.is_empty(),
+        "{:?}",
+        file.additions_rejected
+    );
+    let got: Vec<(&str, u32, LeadState, Option<&str>)> = file
+        .leads
+        .iter()
+        .map(|l| (l.path.as_str(), l.line, l.state, l.no_call.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("app/assist.py", 1, LeadState::ExplainedByAgent, None),
+            ("app/direct.py", 1, LeadState::ExplainedByScan, None),
+            (
+                "app/types.py",
+                1,
+                LeadState::ExplainedByAgent,
+                Some("imported for its errors only")
+            ),
+            (
+                "app/types.py",
+                3,
+                LeadState::ExplainedByAgent,
+                Some("a link in the help text")
+            ),
+        ]
+    );
+    assert_eq!(
+        lines(&file.call_sites),
+        [(13, FoundBy::Agent), (5, FoundBy::Scan)]
+    );
+}
+
+#[test]
+fn a_refused_no_calls_entry_is_listed_after_the_call_entries() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(tmp.path(), &[("app/assist.py", HELPER)]);
+    let long = "x".repeat(201);
+    let file = scan_with(
+        &root,
+        // No call starts on line 12.
+        vec![add(
+            "app/assist.py",
+            12,
+            "self._call",
+            "litellm",
+            "acompletion",
+            &["app/assist.py:1"],
+        )],
+        vec![no_call(&root, "app/assist.py", 1, "litellm", &long)],
+    );
+    let got: Vec<(AdditionList, u32, RejectionCode)> = file
+        .additions_rejected
+        .iter()
+        .map(|r| (r.list, r.index, r.code))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (AdditionList::Calls, 0, RejectionCode::NoMatchingCall),
+            (AdditionList::NoCalls, 0, RejectionCode::ReasonInvalid),
+        ]
+    );
+    assert_eq!(file.leads[0].state, LeadState::NotExplained);
+    assert_eq!(file.leads[0].no_call, None);
+}
+
+/// The codes of the scan's warnings, as the JSON writes them.
+fn warning_codes(file: &ScanFile) -> Vec<String> {
+    let v = serde_json::to_value(&file.warnings).unwrap();
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["code"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+/// A repository whose only AI import is for its errors, used as a value. Left
+/// unread, the zero is not trustworthy; once a `no_calls` entry reads it, no call is hidden
+/// there, and the JSON warns of nothing, as the summary.
+#[test]
+fn a_zero_whose_only_lead_was_read_as_no_model_call_is_not_warned_of() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(
+        tmp.path(),
+        &[(
+            "app/types.py",
+            "from openai import OpenAIError\n\n\ndef failed(e):\n    return isinstance(e, OpenAIError)\n",
+        )],
+    );
+    let unread = scan_with(&root, Vec::new(), Vec::new());
+    assert!(unread.call_sites.is_empty());
+    assert_eq!(
+        warning_codes(&unread),
+        ["leads_not_explained", "zero_not_trustworthy"]
+    );
+    let entry = no_call(
+        &root,
+        "app/types.py",
+        1,
+        "openai",
+        "imported for its errors only",
+    );
+    let read = scan_with(&root, Vec::new(), vec![entry]);
+    assert!(
+        read.additions_rejected.is_empty(),
+        "{:?}",
+        read.additions_rejected
+    );
+    assert_eq!(read.leads[0].state, LeadState::ExplainedByAgent);
+    assert_eq!(read.counts.leads.not_explained, 0);
+    assert_eq!(warning_codes(&read), Vec::<String>::new());
 }

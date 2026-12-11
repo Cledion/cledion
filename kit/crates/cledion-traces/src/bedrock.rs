@@ -3,18 +3,21 @@
 //! file), synced to this computer with `aws s3 sync`. The app does not call AWS.
 //!
 //! A record (`schemaType` `ModelInvocationLog`) holds the request and response bodies as sent
-//! (`input.inputBodyJson`, `output.outputBodyJson`) and the token counts. Converse bodies and
-//! provider-native InvokeModel bodies (Anthropic, OpenAI-style) are read; a body Bedrock stored
+//! (`input.inputBodyJson`, `output.outputBodyJson`) and the token counts. Converse bodies,
+//! provider-native InvokeModel bodies (Anthropic, OpenAI Chat Completions and Responses) and a
+//! streamed call's list of events (its latency in Bedrock's metrics on the last) are read; a body
+//! Bedrock stored
 //! apart because it was over 100 KB is not fetched, so that call has counts but no text.
 //!
 //! Bedrock keeps no trace hierarchy, prompt name or cost: the request id is the call, the
 //! operation and model name it, and the caller's role (`identity.arn`) is hashed as the split
-//! group, so calls from one application stay together.
+//! group, so calls from one application stay together. A role is no session: only
+//! `requestMetadata.session_id` is one.
 
 use cledion_redact::PrivacyLevel;
 use serde_json::Value;
 
-use crate::bodies::{parsed, request, response};
+use crate::bodies::{folded, parsed, request, response, BEDROCK_METRICS};
 use crate::normal::{count, finish, input_with_cache, parse_time, Call};
 use crate::{Pseudonymiser, TraceRow};
 
@@ -54,8 +57,15 @@ pub fn row(record: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Optio
     let req = parsed(input.and_then(|i| i.get("inputBodyJson")))
         .map(|b| request(&b))
         .unwrap_or_default();
-    let res = parsed(output.and_then(|o| o.get("outputBodyJson")))
-        .map_or(Some(Default::default()), |b| response(&b))?;
+    // A streamed call's output body is the list of its events, folded into one response.
+    let out_body = parsed(output.and_then(|o| o.get("outputBodyJson"))).map(folded);
+    let res = out_body
+        .as_ref()
+        .map_or(Some(Default::default()), response)?;
+    let stream_latency = out_body
+        .as_ref()
+        .and_then(|b| b.get(BEDROCK_METRICS))
+        .and_then(|m| count(m.get("invocationLatency")));
     let input_count = |k: &str| input.and_then(|i| i.get(k));
     // The record counts cache reads and writes apart from its input, as Converse does. AWS's log
     // entry format names only `inputTokenCount` and `outputTokenCount`; the cache names come
@@ -87,8 +97,12 @@ pub fn row(record: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Optio
             .and_then(Value::as_str)
             .map(str::to_string)
     };
+    let role = record
+        .get("identity")
+        .and_then(|i| i.get("arn"))
+        .and_then(Value::as_str);
 
-    finish(
+    let mut row = finish(
         Call {
             trace_id: request_id.clone(),
             span_id: request_id,
@@ -106,16 +120,10 @@ pub fn row(record: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Optio
             cache_write_tokens,
             tokens_out: count(output.and_then(|o| o.get("outputTokenCount"))).or(res.tokens_out),
             cost_usd: None,
-            latency_ms: res.latency_ms,
+            latency_ms: res.latency_ms.or(stream_latency),
             is_error: res.is_error || record.get("errorCode").is_some(),
             user: meta_text("user_id"),
-            session: meta_text("session_id").or_else(|| {
-                record
-                    .get("identity")
-                    .and_then(|i| i.get("arn"))
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            }),
+            session: meta_text("session_id"),
             started_at: record
                 .get("timestamp")
                 .and_then(Value::as_str)
@@ -123,7 +131,13 @@ pub fn row(record: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Optio
         },
         pseudo,
         level,
-    )
+    )?;
+    // The caller's role keeps one application's calls on one side of a test split, but one role
+    // is thousands of calls: no session.
+    if row.split_group.is_none() {
+        row.split_group = pseudo.split_group(None, role);
+    }
+    Some(row)
 }
 
 #[cfg(test)]
@@ -157,6 +171,43 @@ mod tests {
         assert!(row(&json!({"schemaType": "Other"}), &p, PrivacyLevel::Standard).is_none());
     }
 
+    /// The caller's role (`identity.arn`) keeps one application's calls on one side of a test
+    /// split, but it is no session: one role is thousands of calls. Only
+    /// `requestMetadata.session_id` counts as a session, so the probe asks for session ids where
+    /// the calls carry none.
+    #[test]
+    fn a_role_keeps_calls_together_but_is_no_session() {
+        let p = Pseudonymiser::new([3; 32]);
+        let rec = |meta: Value| {
+            json!({"schemaType": "ModelInvocationLog", "timestamp": "2026-11-30T12:00:00Z",
+                "requestId": "abcd-9", "modelId": "eu.anthropic.claude-sonnet-5-5-v1:0",
+                "identity": {"arn": "arn:aws:sts::123456789012:assumed-role/App/s1"},
+                "requestMetadata": meta,
+                "input": {"inputTokenCount": 4}, "output": {"outputTokenCount": 1}})
+        };
+        let role_only = row(&rec(Value::Null), &p, PrivacyLevel::Standard).unwrap();
+        assert!(role_only.session_group.is_none(), "a role is no session");
+        assert!(
+            role_only.split_group.is_some(),
+            "the role keeps the calls together"
+        );
+        let with_session = row(
+            &rec(json!({"session_id": "session42"})),
+            &p,
+            PrivacyLevel::Standard,
+        )
+        .unwrap();
+        assert!(with_session.session_group.is_some());
+        let probe = crate::probe::of_rows(
+            crate::probe::Source::Bedrock,
+            2,
+            2,
+            &[role_only, with_session],
+        );
+        let sessions = probe.field("sessions").unwrap();
+        assert_eq!((sessions.present, sessions.missing), (1, 1));
+    }
+
     #[test]
     fn bedrock_logs_carry_no_cost_and_the_probe_names_the_price_list() {
         let rec = json!({"schemaType": "ModelInvocationLog", "timestamp": "2026-11-30T12:00:00Z",
@@ -177,6 +228,65 @@ mod tests {
             probe.field("latency").unwrap().fix.as_ref().unwrap().code,
             "converse_api"
         );
+    }
+
+    /// Two bodies Bedrock logs that the reader did not read: an OpenAI-compatible Responses API
+    /// call (`instructions` and `input` in, `output[]` out), and an
+    /// `InvokeModelWithResponseStream` call whose output body is the list of Anthropic stream
+    /// events, its latency in the last event's `amazon-bedrock-invocationMetrics`.
+    #[test]
+    fn a_responses_body_and_a_streamed_body_are_read() {
+        let p = Pseudonymiser::new([3; 32]);
+        let responses = json!({"schemaType": "ModelInvocationLog",
+            "timestamp": "2026-11-30T12:00:00Z", "requestId": "resp-1", "operation": "InvokeModel",
+            "modelId": "openai.gpt-5.6-luna",
+            "input": {"inputTokenCount": 55, "inputBodyJson": {"model": "openai.gpt-5.6-luna",
+                "instructions": "Extract the shipment number.",
+                "input": "Shipment SH-7 left Hamburg."}},
+            "output": {"outputTokenCount": 4, "outputBodyJson": {"id": "resp_7",
+                "object": "response", "status": "completed",
+                "output": [{"type": "message", "role": "assistant",
+                    "content": [{"type": "output_text", "text": "SH-7"}]}],
+                "usage": {"input_tokens": 55, "output_tokens": 4, "total_tokens": 59}}}});
+        let r = row(&responses, &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(
+            r.system_text.as_deref(),
+            Some("Extract the shipment number.")
+        );
+        let input: Value = serde_json::from_str(r.input_json.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            input["messages"][1]["content"],
+            "Shipment SH-7 left Hamburg."
+        );
+        assert_eq!(r.output_json.as_deref(), Some("\"SH-7\""));
+        assert_eq!((r.tokens_in, r.tokens_out), (Some(55), Some(4)));
+
+        let streamed = json!({"schemaType": "ModelInvocationLog",
+            "timestamp": "2026-11-30T12:00:00Z", "requestId": "stream-1",
+            "operation": "InvokeModelWithResponseStream",
+            "modelId": "anthropic.claude-haiku-5-5-v1:0",
+            "input": {"inputTokenCount": 60, "inputBodyJson": {
+                "system": "Summarise the call notes in one line.",
+                "messages": [{"role": "user", "content": "Call 7: customer wants a refund."}]}},
+            "output": {"outputTokenCount": 9, "outputBodyJson": [
+                {"type": "message_start", "message": {"role": "assistant", "content": [],
+                    "usage": {"input_tokens": 60, "output_tokens": 1}}},
+                {"type": "content_block_start", "index": 0,
+                    "content_block": {"type": "text", "text": ""}},
+                {"type": "content_block_delta", "index": 0,
+                    "delta": {"type": "text_delta", "text": "Refund "}},
+                {"type": "content_block_delta", "index": 0,
+                    "delta": {"type": "text_delta", "text": "requested."}},
+                {"type": "content_block_stop", "index": 0},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+                    "usage": {"output_tokens": 9}},
+                {"type": "message_stop", "amazon-bedrock-invocationMetrics": {
+                    "inputTokenCount": 60, "outputTokenCount": 9, "invocationLatency": 700,
+                    "firstByteLatency": 200}}]}});
+        let r = row(&streamed, &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(r.output_json.as_deref(), Some("\"Refund requested.\""));
+        assert_eq!((r.tokens_in, r.tokens_out), (Some(60), Some(9)));
+        assert_eq!(r.latency_ms, Some(700));
     }
 
     #[test]

@@ -181,7 +181,7 @@ fn the_report_is_written_valid_offline_and_holds_no_case_text() {
     let report: Value = serde_json::from_slice(&json_bytes).unwrap();
     assert_codes_lowercase(&report, "report.json");
     validate(&schema(), &report);
-    assert_eq!(report["schema_version"], "1.1.0");
+    assert_eq!(report["schema_version"], "1.2.0");
     let handling = &report["data_handling"];
     let read: u64 = report["data_flows"]["sources"]
         .as_array()
@@ -1129,8 +1129,13 @@ fn a_staging_leftover_and_a_hand_placed_file_are_never_named() {
             .map(|e| e["path"].as_str().unwrap().to_owned())
             .collect()
     };
+    // The job's answers in clear: close removes them (an answer may echo a secret).
     for (rel, _) in &kept {
-        assert!(paths("kept").contains(rel), "close keeps {rel}: {record}");
+        assert!(
+            paths("deleted").contains(rel),
+            "close deletes {rel}: {record}"
+        );
+        assert!(!paths("kept").contains(rel), "close keeps {rel}: {record}");
     }
     for rel in &planted[..2] {
         assert!(
@@ -1143,10 +1148,11 @@ fn a_staging_leftover_and_a_hand_placed_file_are_never_named() {
 /// Section 8's line for the predictions files found where `answers import` keeps its copies.
 const KEPT_WHERE_IMPORTS_KEEP: &str = "These predictions files are in the folders where answers \
                                        import keeps the measuring job's answers it checked, \
-                                       answers/<process>/<labelling id>/, and close keeps them \
-                                       too; this report names them by path and size and does not \
-                                       read them, so it does not show that answers import wrote \
-                                       each one";
+                                       answers/<process>/<labelling id>/, and close removes them \
+                                       and the copies verdict makes, as an answer may echo a \
+                                       secret (a verdict keeps their hash); this report names \
+                                       them by path and size and does not read them, so it does \
+                                       not show that answers import wrote each one";
 
 #[test]
 fn a_hand_placed_file_in_a_labelling_folder_is_named_only_as_found_there() {
@@ -1186,14 +1192,19 @@ fn a_hand_placed_file_in_a_labelling_folder_is_named_only_as_found_there() {
     let record: Value =
         serde_json::from_slice(&std::fs::read(audit.path("deletion-record.json")).unwrap())
             .unwrap();
-    let kept: Vec<&str> = record["kept"]
+    let deleted: Vec<&str> = record["deleted"]
         .as_array()
         .unwrap()
         .iter()
         .map(|e| e["path"].as_str().unwrap())
         .collect();
+    // Predictions files in a labelling's folder are the job's answers in clear: close removes
+    // them, by where they are, as the report names them.
     for (rel, _) in &found {
-        assert!(kept.contains(&rel.as_str()), "close keeps {rel}: {record}");
+        assert!(
+            deleted.contains(&rel.as_str()),
+            "close deletes {rel}: {record}"
+        );
     }
 }
 
@@ -1320,7 +1331,14 @@ fn a_1_0_0_report_read_and_written_again_is_still_1_0_0() {
 #[test]
 fn a_1_1_0_report_that_omits_a_count_is_not_written_back_with_zero() {
     let mut report: Value = serde_json::from_slice(&std::fs::read(GOLDEN).unwrap()).unwrap();
-    assert_eq!(report["schema_version"], "1.1.0");
+    // A 1.2.0 report without its scan section and the window's first and last call is a 1.1.0
+    // report in all but its version.
+    assert_eq!(report["schema_version"], "1.2.0");
+    let report_obj = report.as_object_mut().unwrap();
+    assert!(report_obj.remove("scan").is_some());
+    let window = report["window"].as_object_mut().unwrap();
+    assert!(window.remove("first_call_at").is_some() && window.remove("last_call_at").is_some());
+    report["schema_version"] = json!("1.1.0");
     let handling = report["data_handling"].as_object_mut().unwrap();
     assert!(handling.remove("predictions_imported").is_some());
     assert!(handling.contains_key("settled_answers"));
@@ -1343,6 +1361,9 @@ fn every_member_a_1_0_0_checker_refuses_is_named_in_the_skill() {
             "/data_flows/sources/1/read_with",
             "/data_handling/predictions_imported",
             "/data_handling/settled_answers",
+            "/scan",
+            "/window/first_call_at",
+            "/window/last_call_at",
         ]
     );
     let skill = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/SKILL.md"))
@@ -1350,7 +1371,14 @@ fn every_member_a_1_0_0_checker_refuses_is_named_in_the_skill() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    for member in ["read_with", "predictions_imported", "settled_answers"] {
+    for member in [
+        "read_with",
+        "predictions_imported",
+        "settled_answers",
+        "scan",
+        "window.first_call_at",
+        "window.last_call_at",
+    ] {
         assert!(skill.contains(&format!("`{member}`")), "{member}");
     }
     assert!(
@@ -1942,10 +1970,15 @@ fn a_folder_in_place_of_the_json_names_every_file_this_run_did_not_write() {
     std::fs::create_dir(&json).unwrap();
     std::fs::write(json.join("kept.txt"), b"x").unwrap();
     let ran = audit.refused(&["report", "--offline"], 1, "write_failed");
-    assert_eq!(
-        ran.json["lines"][0],
-        "report/report.json cannot be written; report/report.html, report/report.pdf are left \
-         from an earlier run, not from this one"
+    // The system's error code, which differs between systems, sits between the two parts.
+    let said = ran.json["lines"][0].as_str().unwrap();
+    assert!(
+        said.starts_with("report/report.json cannot be written (OS error ")
+            && said.ends_with(
+                "; report/report.html, report/report.pdf are left from an earlier run, not from \
+                 this one"
+            ),
+        "{said}"
     );
 }
 
@@ -1958,10 +1991,11 @@ fn a_folder_in_place_of_the_html_names_only_the_file_this_run_did_not_write() {
     std::fs::create_dir(&html).unwrap();
     std::fs::write(html.join("kept.txt"), b"x").unwrap();
     let ran = audit.refused(&["report", "--offline"], 1, "write_failed");
-    assert_eq!(
-        ran.json["lines"][0],
-        "report/report.html cannot be written; report/report.pdf is left from an earlier run, \
-         not from this one"
+    let said = ran.json["lines"][0].as_str().unwrap();
+    assert!(
+        said.starts_with("report/report.html cannot be written (OS error ")
+            && said.ends_with("; report/report.pdf is left from an earlier run, not from this one"),
+        "{said}"
     );
 }
 

@@ -8,16 +8,24 @@ use serde_json::Value;
 use crate::LlmError;
 
 /// Parse the model's text output as JSON, tolerating surrounding whitespace
-/// and a Markdown code fence.
+/// and one surrounding Markdown code fence.
 pub(crate) fn parse_output(text: &str) -> Result<Value, LlmError> {
     let t = text.trim();
-    let t = t
-        .strip_prefix("```json")
-        .or_else(|| t.strip_prefix("```"))
-        .and_then(|rest| rest.strip_suffix("```"))
-        .map(str::trim)
-        .unwrap_or(t);
+    let t = unfenced(t).unwrap_or(t);
     serde_json::from_str(t).map_err(|_| LlmError::Decode)
+}
+
+/// The text inside one Markdown code fence (```` ``` ```` or `~~~`) around the whole of `t`, if
+/// there is one. The opening fence may name a language in any case (`json`, `JSON`): the JSON
+/// starts at the first bracket after it.
+fn unfenced(t: &str) -> Option<&str> {
+    let fence = ["```", "~~~"].into_iter().find(|f| t.starts_with(f))?;
+    let inner = t.strip_prefix(fence)?.strip_suffix(fence)?;
+    let start = inner.find(['{', '['])?;
+    let info = &inner[..start];
+    info.chars()
+        .all(|c| c.is_ascii_alphanumeric() || c.is_whitespace() || c == '-' || c == '_')
+        .then(|| inner[start..].trim())
 }
 
 /// Check `value` against `schema`.

@@ -65,6 +65,7 @@ fn lead(
         priced,
         state,
         kind,
+        no_call: None,
     }
 }
 
@@ -127,6 +128,7 @@ fn an_address_in_a_constants_file_is_explained_by_the_post_that_uses_it() {
             library: "openai".into(),
             method: "chat.completions.create".into(),
             explains: vec!["app/settings.py:1".into()],
+            reason: None,
         }],
     );
     assert!(
@@ -256,7 +258,7 @@ fn bedrock_needs_both_parts_and_ollama_its_port() {
         file.leads,
         [
             url("app/hosts.py", 1, "boto3", true, LeadState::NotExplained),
-            url("app/hosts.py", 4, "ollama", true, LeadState::NotExplained),
+            url("app/hosts.py", 4, "ollama", false, LeadState::NotExplained),
         ]
     );
 }
@@ -287,6 +289,83 @@ fn only_the_host_of_an_address_is_matched() {
     );
 }
 
+/// A bare host whose query holds a full address: the host is the bare one, never the query's.
+#[test]
+fn an_address_in_a_bare_hosts_query_is_not_its_host() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(
+        tmp.path(),
+        &[(
+            "app/hosts.py",
+            "A = \"api.openai.com/v1?next=https://example.test/back\"\nB = \"example.test/start?next=https://api.anthropic.com/v1\"\nC = \"api.groq.com#see=http://example.test\"\n",
+        )],
+    );
+    let file = scan(&root, Vec::new());
+    assert_eq!(
+        file.leads,
+        [
+            url("app/hosts.py", 1, "openai", true, LeadState::NotExplained),
+            url("app/hosts.py", 3, "groq", false, LeadState::NotExplained),
+        ]
+    );
+}
+
+/// A text that starts with a path, not a host: the address after it is read, as before.
+#[test]
+fn an_address_after_a_path_is_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(
+        tmp.path(),
+        &[(
+            "web/proxy.ts",
+            "export async function go() {\n  return fetch(\"/api/proxy?target=https://api.openai.com/v1/chat/completions\");\n}\nexport const DOC = \"docs/x at https://api.anthropic.com/v1/messages\";\nexport const BARE = \"api.groq.com/openai/v1?next=https://api.openai.com/v1\";\n",
+        )],
+    );
+    let file = scan(&root, Vec::new());
+    assert_eq!(
+        file.leads,
+        [
+            url("web/proxy.ts", 2, "openai", true, LeadState::NotExplained),
+            url(
+                "web/proxy.ts",
+                4,
+                "@anthropic-ai/sdk",
+                true,
+                LeadState::NotExplained
+            ),
+            url(
+                "web/proxy.ts",
+                5,
+                "groq-sdk",
+                false,
+                LeadState::NotExplained
+            ),
+        ]
+    );
+}
+
+/// A local server's address with no scheme, `localhost` or an IP address and a port: the host is
+/// that server, never an address in its query.
+#[test]
+fn a_local_hosts_query_is_not_its_host() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(
+        tmp.path(),
+        &[(
+            "app/local.py",
+            "A = \"localhost:11434/v1?fallback=https://api.openai.com/v1\"\nB = \"127.0.0.1:11434/api/chat?next=https://api.anthropic.com/v1\"\n",
+        )],
+    );
+    let file = scan(&root, Vec::new());
+    assert_eq!(
+        file.leads,
+        [
+            url("app/local.py", 1, "ollama", false, LeadState::NotExplained),
+            url("app/local.py", 2, "ollama", false, LeadState::NotExplained),
+        ]
+    );
+}
+
 #[test]
 fn a_host_built_from_a_variable_is_still_read() {
     let tmp = tempfile::tempdir().unwrap();
@@ -310,7 +389,7 @@ fn a_host_built_from_a_variable_is_still_read() {
         [
             url("app/templated.py", 1, "openai", true, not),
             url("app/templated.py", 2, "boto3", true, not),
-            url("app/templated.py", 3, "ollama", true, not),
+            url("app/templated.py", 3, "ollama", false, not),
             url("app/templated.py", 4, "openai", true, not),
             url("web/templated.ts", 1, "openai", true, not),
             url(
@@ -320,7 +399,7 @@ fn a_host_built_from_a_variable_is_still_read() {
                 true,
                 not
             ),
-            url("web/templated.ts", 3, "ollama", true, not),
+            url("web/templated.ts", 3, "ollama", false, not),
             url("web/templated.ts", 4, "openai", true, not),
         ]
     );
@@ -405,6 +484,7 @@ fn a_raw_call_found_through_an_entry_takes_its_provider_from_the_library() {
                 library: "@anthropic-ai/sdk".into(),
                 method: "messages.create".into(),
                 explains: vec!["web/rawFetch.ts:2".into()],
+                reason: None,
             },
             Addition {
                 path: "app/rawhttp.py".into(),
@@ -414,6 +494,7 @@ fn a_raw_call_found_through_an_entry_takes_its_provider_from_the_library() {
                 library: "openai".into(),
                 method: "chat.completions.create".into(),
                 explains: vec!["app/rawhttp.py:3".into()],
+                reason: None,
             },
         ],
     );
@@ -475,6 +556,7 @@ fn an_entry_explaining_an_address_may_point_at_an_sdk_call_of_another_family() {
             library: "anthropic".into(),
             method: "messages.create".into(),
             explains: vec!["app/compat.py:3".into()],
+            reason: None,
         }],
     );
     assert!(
@@ -502,6 +584,86 @@ fn an_entry_explaining_an_address_may_point_at_an_sdk_call_of_another_family() {
                 true,
                 LeadState::ExplainedByAgent
             ),
+        ]
+    );
+}
+
+/// An openai import (line 1), an Anthropic client the catalog knows (line 9) and an openai
+/// address no call uses (line 5).
+const CROSS: &str = "import openai\nfrom anthropic import Anthropic\n\nclient = Anthropic()\nURL = \"https://api.openai.com/v1/chat/completions\"\n\n\ndef ask(text):\n    return client.messages.create(model=\"m\", max_tokens=10, messages=[])\n";
+
+#[test]
+fn an_entry_on_another_familys_call_explains_its_addresses_never_its_imports() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = repo(tmp.path(), &[("app/cross.py", CROSS)]);
+    let entry = |explains: &[&str]| Addition {
+        path: "app/cross.py".into(),
+        line: 9,
+        text: "return client.messages.create(model=\"m\", max_tokens=10, messages=[])".into(),
+        call: "client.messages.create".into(),
+        library: "openai".into(),
+        method: "chat.completions.create".into(),
+        explains: explains.iter().map(|s| s.to_string()).collect(),
+        reason: None,
+    };
+    let rejected = |file: &ScanFile| -> Vec<(u32, &'static str)> {
+        file.additions_rejected
+            .iter()
+            .map(|r| (r.index, r.code.as_str()))
+            .collect()
+    };
+    let anthropic = lead(
+        LeadKind::Import,
+        "app/cross.py",
+        2,
+        "anthropic",
+        true,
+        LeadState::ExplainedByScan,
+    );
+
+    // The address alone: accepted, as an address may configure another family's client.
+    let file = scan(&root, vec![entry(&["app/cross.py:5"])]);
+    assert!(rejected(&file).is_empty(), "{:?}", file.additions_rejected);
+    assert_eq!(
+        file.leads,
+        [
+            lead(
+                LeadKind::Import,
+                "app/cross.py",
+                1,
+                "openai",
+                true,
+                LeadState::NotExplained
+            ),
+            anthropic.clone(),
+            url(
+                "app/cross.py",
+                5,
+                "openai",
+                true,
+                LeadState::ExplainedByAgent
+            ),
+        ]
+    );
+
+    // The import too: the call is Anthropic's, so the entry cannot explain an openai import.
+    let file = scan(&root, vec![entry(&["app/cross.py:1", "app/cross.py:5"])]);
+    assert_eq!(rejected(&file), [(0, "library_mismatch")]);
+    assert_eq!(file.call_sites.len(), 1, "{:?}", file.call_sites);
+    assert_eq!(file.call_sites[0].library, "anthropic");
+    assert_eq!(
+        file.leads,
+        [
+            lead(
+                LeadKind::Import,
+                "app/cross.py",
+                1,
+                "openai",
+                true,
+                LeadState::NotExplained
+            ),
+            anthropic,
+            url("app/cross.py", 5, "openai", true, LeadState::NotExplained),
         ]
     );
 }

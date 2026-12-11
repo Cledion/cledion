@@ -19,5 +19,12 @@
   "calls": 820,
   "inserted": 820,
   "cache_exceeds_input": 0,
-  "cleared": 0
+  "cleared": 0,
+  "skipped": [],
+  "links": 0,
+  "too_deep": 0,
+  "unusable_calls": 0,
+  "other_time_units": 0,
+  "future_dated": 0,
+  "unchanged_files": 0
 }

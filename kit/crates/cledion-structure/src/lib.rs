@@ -27,7 +27,8 @@ use sha2::{Digest, Sha256};
 
 use assemble::Assembled;
 pub use card::{
-    draft_card, estimate_card, CardDraft, CardEstimate, CARD_PROMPT_VERSION, CARD_SAMPLE,
+    card_request, draft_card, draft_card_from, estimate_card, CardDraft, CardEstimate,
+    CARD_PROMPT_VERSION, CARD_SAMPLE,
 };
 use map::MapOut;
 
@@ -168,9 +169,12 @@ impl StructureError {
                 "rate_limited" => "LLM_RATE_LIMITED",
                 "http" => "LLM_HTTP",
                 "transport" => "LLM_TRANSPORT",
+                "timeout" => "LLM_TIMEOUT",
                 "decode" => "LLM_DECODE",
                 "schema_invalid" => "LLM_SCHEMA_INVALID",
                 "refused" => "LLM_REFUSED",
+                "context_too_small" => "LLM_CONTEXT_TOO_SMALL",
+                "prompt_cut" => "LLM_PROMPT_CUT",
                 _ => "LLM",
             },
             StructureError::Db(_) => "DB",
@@ -709,7 +713,7 @@ impl Structurer {
             .steps
             .into_iter()
             .filter_map(|s| {
-                let title = clean(&short(&s.title, TITLE_CHARS), self.privacy);
+                let title = short(&clean(&s.title, self.privacy), TITLE_CHARS);
                 let instruction = clean(&s.instruction, self.privacy);
                 if title.is_empty() || instruction.is_empty() {
                     return None;
@@ -916,28 +920,44 @@ async fn call_json<T: DeserializeOwned>(
     usage: &mut Usage,
 ) -> Result<T, StructureError> {
     let (system, _) = prompts::parts(raw_prompt);
-    let mut req = JsonRequest {
+    let req = JsonRequest {
         schema_name: schema_name.to_string(),
         system: system.to_string(),
-        user: user.clone(),
+        user,
         schema,
         max_tokens,
         temperature: TEMPERATURE,
+        context: None,
     };
+    call_request(provider, req, usage).await
+}
+
+/// What the one repair request adds to the end of the request's user text, when the answer was
+/// not JSON or did not match the schema. It is the same every time, whatever the answer was, so a
+/// plan can state it word for word before anything is sent (`card draft`'s does).
+pub const REPAIR: &str = "\n\nYour previous answer could not be read as JSON that matches the \
+                          schema. Answer again with only JSON that matches the schema.";
+
+/// [`call_json`] of a request already made: once more with [`REPAIR`] added to its user text when
+/// the answer cannot be read.
+async fn call_request<T: DeserializeOwned>(
+    provider: &dyn Provider,
+    mut req: JsonRequest,
+    usage: &mut Usage,
+) -> Result<T, StructureError> {
+    let user = req.user.clone();
+    let schema_name = req.schema_name.clone();
+    let schema_name = schema_name.as_str();
     let mut last = LlmError::Decode;
     for attempt in 0..2 {
         if attempt == 1 {
-            let why = match &last {
-                LlmError::SchemaInvalid(path) => {
-                    format!("did not match the schema at {path}")
-                }
-                _ => "was not valid JSON".to_string(),
-            };
-            req.user = format!(
-                "{user}\n\nYour previous answer {why}. Answer again with only JSON that \
-                 matches the schema."
+            req.user = format!("{user}{REPAIR}");
+            tracing::info!(
+                code = "STRUCTURE_REPAIR",
+                schema = schema_name,
+                why = %last,
+                "structure"
             );
-            tracing::info!(code = "STRUCTURE_REPAIR", schema = schema_name, "structure");
         }
         match provider.complete_json(&req).await {
             Ok(resp) => {
@@ -998,7 +1018,7 @@ fn clean_block(s: &str, level: PrivacyLevel) -> String {
 fn labels(items: Vec<String>, level: PrivacyLevel) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in items {
-        let item = clean(&short(&item, 80), level);
+        let item = short(&clean(&item, level), 80);
         if !item.is_empty() && !out.contains(&item) {
             out.push(item);
         }
@@ -1010,7 +1030,7 @@ fn labels(items: Vec<String>, level: PrivacyLevel) -> Vec<String> {
 fn questions(items: Vec<String>, level: PrivacyLevel) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in items {
-        let item = clean(&short(&item, 160), level);
+        let item = short(&clean(&item, level), 160);
         if !item.is_empty() && !out.contains(&item) {
             out.push(item);
         }

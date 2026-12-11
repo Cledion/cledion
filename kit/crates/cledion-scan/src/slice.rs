@@ -81,6 +81,17 @@ pub fn read_held(root: &HeldDir, rel: &str) -> Result<(String, u64), &'static st
     Ok((text_of(file)?, size))
 }
 
+/// A piece's lines, masked: a prompt, in a file or written in code, as text; code as code, where
+/// a key-like name followed by a name the code refers to (`api_key=key`) holds no secret and
+/// stays as written.
+fn mask(body: &str, what: &str, level: PrivacyLevel) -> String {
+    if what == "prompt file" || what == "prompt" {
+        cledion_redact::redact_text(body, level).text
+    } else {
+        cledion_redact::redact_code(body, level).text
+    }
+}
+
 /// Builds the slice from pieces in the order given: the first fill the cap first.
 pub fn build(root: &Path, pieces: &[Piece], level: PrivacyLevel, cap: u32) -> Slice {
     let held = HeldDir::open_as_named(root).ok();
@@ -160,8 +171,8 @@ pub fn build(root: &Path, pieces: &[Piece], level: PrivacyLevel, cap: u32) -> Sl
                 header
             };
             used += cledion_llm::approx_tokens(&head) + cledion_llm::approx_tokens(&body);
-            out.push_str(&head);
-            out.push_str(&body);
+            out.push_str(&cledion_redact::redact_text(&head, level).text);
+            out.push_str(&mask(&body, piece.what, level));
             taken.push(piece);
             shown.push((piece.path.clone(), from, last));
             if !read_files.iter().any(|(p, _)| *p == piece.path) {
@@ -170,10 +181,9 @@ pub fn build(root: &Path, pieces: &[Piece], level: PrivacyLevel, cap: u32) -> Sl
             }
         }
     }
-    let masked = cledion_redact::redact_text(&out, level).text;
-    let tokens = cledion_llm::approx_tokens(&masked);
+    let tokens = cledion_llm::approx_tokens(&out);
     Slice {
-        text: masked,
+        text: out,
         cut,
         tokens,
         files: read_files,

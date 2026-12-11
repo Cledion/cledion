@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ScanFile",
-  "description": "The scan of one repository.\n\nThe contract with the tracer and the join:\n\n- A process's key is `code:<path>::<function>`. `path` is relative to the repository root,\n  with `/` separators. `function` is the qualified name inside the file: `Class.method`,\n  `function`, `outer.<locals>.inner` for a nested Python function, or `<module>` for code at\n  the top level.\n- The tracer writes OpenTelemetry's stable `code.file.path` (absolute, at run time),\n  `code.function.name` (`<module>.<qualname>`) and `code.line.number`, and\n  `cledion.code.callers`: up to three further frames of the app, each `path:qualname:line`.\n- The join: a trace's absolute path matches a scanned `path` by the longest common path\n  suffix of at least one whole component, case kept on Unix and folded on Windows; its\n  function name matches when it equals the scanned `function` or ends with `.` and it; two\n  equally good matches make no join, and the case is counted.",
+  "description": "The scan of one repository.\n\nThe contract with the tracer and the join:\n\n- A process's key is `code:<path>::<function>`. `path` is relative to the repository root,\n  with `/` separators. `function` is the qualified name inside the file: `Class.method`,\n  `function`, `outer.<locals>.inner` for a nested Python function, `POST /summarize` for a\n  handler written in place in an Express or Fastify route (`app.post(\"/summarize\", ...)`,\n  with ` (line N)` after it when the file names that route twice), or `<module>` for code at\n  the top level.\n- The tracer writes OpenTelemetry's stable `code.file.path` (absolute, at run time),\n  `code.function.name` (`<module>.<qualname>`) and `code.line.number`, and\n  `cledion.code.callers`: up to three further frames of the app, each `path:qualname:line`.\n- The join: a trace's absolute path matches a scanned `path` by the longest common path\n  suffix of at least one whole component, case kept on Unix and folded on Windows; its\n  function name matches when it equals the scanned `function` or ends with `.` and it; two\n  equally good matches make no join, and the case is counted.",
   "type": "object",
   "properties": {
     "additions_rejected": {
@@ -10,6 +10,14 @@
       "default": [],
       "items": {
         "$ref": "#/$defs/RejectedAddition"
+      }
+    },
+    "additions_warned": {
+      "description": "The `--add` entries the scan accepted with a warning, each with its code.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AdditionWarning"
       }
     },
     "call_sites": {
@@ -27,6 +35,14 @@
     },
     "counts": {
       "$ref": "#/$defs/Counts"
+    },
+    "files_left_out": {
+      "description": "The files of a scanned language the scan left out by its own rules, each named with its\nreason: `minified`, `too_large`, `parse_timeout`, `analysis_limit`, `excluded`; and the\nfolders `--exclude` left out, as `excluded`. At most 1,000; `counts.left_out_files` and\n`counts.left_out_folders` count them all.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FileLeftOut"
+      }
     },
     "key_places": {
       "description": "Hard-coded keys: their place and kind only, never their value.",
@@ -53,12 +69,19 @@
       }
     },
     "repository": {
-      "description": "The repository folder's name.",
+      "description": "The repository folder's name, or the name `scan --name` gave the scan.",
       "type": "string"
     },
     "scanned_at": {
       "description": "When the scan ran (RFC 3339, UTC).",
       "type": "string"
+    },
+    "scanned_from": {
+      "description": "Where the code was read from: the folder's absolute path, links resolved, or the address\n`--git` cloned. A later scan of another source under the same name is refused, so one\nscan file never holds two repositories. Absent from a file written before it was kept.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "schema_version": {
       "type": "string",
@@ -77,6 +100,14 @@
           "type": "null"
         }
       ]
+    },
+    "warnings": {
+      "description": "What the plain-text summary warns of, for a reader of the JSON: leads left\n`not_explained`, and no call found where AI libraries are named. Since 1.2.0.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScanWarning"
+      }
     },
     "wrappers": {
       "type": "array",
@@ -99,6 +130,69 @@
     "tracer"
   ],
   "$defs": {
+    "AdditionList": {
+      "description": "The list of the `--add` file an entry is in.",
+      "oneOf": [
+        {
+          "description": "`calls`: an entry that points at a call.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "`no_calls`: an entry that reads a lead as no model call.",
+          "type": "string",
+          "const": "no_calls"
+        }
+      ]
+    },
+    "AdditionWarning": {
+      "description": "An `--add` call entry the scan accepted, with a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/AdditionWarningCode"
+        },
+        "index": {
+          "description": "The entry's index in `calls`, from 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "methods": {
+          "description": "For `method_unknown`: the methods the catalog knows reach a model for the entry's\nlibrary, as an entry writes them.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "path",
+        "line",
+        "code"
+      ]
+    },
+    "AdditionWarningCode": {
+      "description": "Why an accepted `--add` entry has a warning.",
+      "oneOf": [
+        {
+          "description": "The method is not one the catalog knows reaches a model for that library: the call is\nkept, and the entry should be checked (a client's files, queues or uploads are no model\ncall).",
+          "type": "string",
+          "const": "method_unknown"
+        }
+      ]
+    },
     "Answer": {
       "type": "object",
       "properties": {
@@ -185,6 +279,11 @@
           "description": "Relative to the repository root, with `/`.",
           "type": "string"
         },
+        "priced": {
+          "description": "Whether the audit prices the call. It follows the provider its label names (`provider`),\nfor an SDK's own client and a framework's class alike: priced for OpenAI, Azure OpenAI and\nan Azure AI Foundry address (`azure`), Anthropic (its `foundry` and `aws` clients too),\nBedrock, Vertex AI and Gemini; `false` for another provider (`groq`, `mistral`,\n`together`, ...: `OpenAI` or `ChatOpenAI` pointed at Groq included), for a local server\n(`ollama`, `self-hosted`: a local model is left out of the price list on purpose), and for\nan address the kit does not know (`openai-compatible (...)`: the kit cannot tell who\nserves it). The rule applies to what the label names: `unknown`, a class or model the\ncatalog cannot map to a provider, is not judged, and counts as priced.\nA site a switch binds to several providers is priced only when each one is. Also `false`\nfor a call whose cost is not in tokens (audio, images, batches and the others the docs\nlist), and for a call an `--add` entry found through a library the catalog names but does\nnot price (`groq-sdk`, `mistralai`), through one it does not know, or with no lead\n(`without_lead`). The scan does not price a `false` call; once its traces are read, its\ncost counts when they record a cost or a model the price list holds.",
+          "type": "boolean",
+          "default": true
+        },
         "prompt_hash": {
           "description": "The template hash of a plain literal system prompt, as `cledion-traces` makes it from a\ntrace (numbers blanked, spaces collapsed, SHA-256, first 12 hex). Never the text.",
           "type": [
@@ -193,9 +292,22 @@
           ]
         },
         "provider": {
+          "description": "Where the call's prompts go: the provider the library or the model names. For a client\nthat speaks OpenAI's API made with a base URL, the provider of that address, `ollama`,\n`self-hosted` for a local or private address, `openai-compatible (base URL <host>)` for\nanother host, or `openai-compatible (base URL from <name>)` when it comes from a setting\nor a variable. A client bound to one library's clients of several providers by a switch\nnames them all: `anthropic or vertex or bedrock`. `unknown` when nothing says.",
           "type": "string"
         },
+        "reason": {
+          "description": "For a call an `--add` entry found: the entry's reason, when it gave one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "stream": {
+          "type": "boolean"
+        },
+        "without_lead": {
+          "description": "For a call an `--add` entry found: true when the entry explains no lead (a raw call to a\nprovider outside the catalog, a call inside a dependency or through an SDK the catalog\ndoes not know, an app's call into a framework that holds the model call). Such a call is\nnever priced, and the summary lists it as added without a lead, with the entry's reason.\nWritten only when true.",
           "type": "boolean"
         }
       },
@@ -218,7 +330,7 @@
       "type": "object",
       "properties": {
         "calls_in_function": {
-          "description": "How many AI calls its function makes.",
+          "description": "How many AI calls its function makes: a call bound to two libraries, with a site for\neach, counts once.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0
@@ -273,8 +385,13 @@
           ],
           "format": "double"
         },
+        "timeout_may_be_set": {
+          "description": "No timeout is seen, but one may be given where the scan cannot read it: a splat on the\ncall, its request options, `with_options` or the client's constructor (`**kwargs`,\n`...options`), request options the scan cannot read, or a client made where the scan\ncannot see it (a parameter, an attribute set from one). `no_timeout` is listed only when\nthis and `timeout_set` are both false.",
+          "type": "boolean",
+          "default": false
+        },
         "timeout_set": {
-          "description": "Whether any timeout is given, literal or not.",
+          "description": "Whether any timeout is given, literal or not: on the call, in a JavaScript call's request\noptions (its second argument), through `with_options`, or on a client the scan sees made.",
           "type": "boolean"
         },
         "tools": {
@@ -321,8 +438,17 @@
             "minimum": 0
           }
         },
+        "leads": {
+          "description": "The leads by `state`. Since 1.2.0.",
+          "$ref": "#/$defs/LeadCounts",
+          "default": {
+            "explained_by_agent": 0,
+            "explained_by_scan": 0,
+            "not_explained": 0
+          }
+        },
         "left_out_files": {
-          "description": "Files left out, by reason: `test`, `env_file`, `key_file`, `too_large`, `binary`,\n`link`, `unreadable`, `parse_timeout`.",
+          "description": "Files left out, by reason: `test`, `env_file`, `key_file`, `too_large`, `binary`,\n`link`, `unreadable`, `parse_timeout`, `minified` (a `.min.` or `.bundle.` file, by its\nname), `analysis_limit` (its reading passed the fixed count of steps one file may take)\nand `excluded` (by `--exclude`).",
           "type": "object",
           "additionalProperties": {
             "type": "integer",
@@ -381,6 +507,23 @@
         "api_caller"
       ]
     },
+    "FileLeftOut": {
+      "description": "A file the scan left out, and why.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "reason"
+      ]
+    },
     "FoundBy": {
       "description": "Who found a call.",
       "oneOf": [
@@ -436,7 +579,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "description": "What made the lead: an import, or a provider's address in a string.",
+          "description": "What made the lead: an import, a provider's address in a string, a read of a provider's\nkey variable, or an import of a framework's model base type.",
           "$ref": "#/$defs/LeadKind",
           "default": "import"
         },
@@ -449,11 +592,19 @@
           "format": "uint32",
           "minimum": 0
         },
+        "no_call": {
+          "description": "Set when an accepted `no_calls` entry explains the lead: the agent's reason, in one line,\nthat no model call is made there. `None` for every other lead.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "path": {
           "type": "string"
         },
         "priced": {
-          "description": "Whether the audit prices the library's calls.",
+          "description": "Whether the audit prices the library's calls and, when calls explain the lead, each of\nthem (`CallSite.priced`): an `openai` import whose call points at Groq is `false`, as is\nevery `ollama` lead.",
           "type": "boolean"
         },
         "state": {
@@ -469,6 +620,34 @@
         "state"
       ]
     },
+    "LeadCounts": {
+      "description": "How many leads are in each state.",
+      "type": "object",
+      "properties": {
+        "explained_by_agent": {
+          "description": "Every lead an `--add` entry explains: those a call entry explains and those a `no_calls`\nentry read as no model call (with `no_call` set), which the plain-text summary counts\napart.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "explained_by_scan": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "not_explained": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "explained_by_scan",
+        "explained_by_agent",
+        "not_explained"
+      ]
+    },
     "LeadKind": {
       "description": "What made a lead.",
       "oneOf": [
@@ -481,6 +660,16 @@
           "description": "A string literal holding a provider's address: a raw HTTP call may use it. Only an\n`--add` entry that names it explains it.",
           "type": "string",
           "const": "provider_url"
+        },
+        {
+          "description": "A read of a provider's key variable (`OPENAI_API_KEY`) through `os.environ`, `os.getenv`\nor `process.env`, in a file with no other lead of that library: a model call may be near\nit. A call the scan found in the file to that library or provider explains it.",
+          "type": "string",
+          "const": "key_variable"
+        },
+        {
+          "description": "An import of a framework's model base type (LangChain's `BaseChatModel` or `Embeddings`,\nLlamaIndex's `LLM`), even for types only: a model object handed in from elsewhere may be\ncalled near it.",
+          "type": "string",
+          "const": "model_type"
         }
       ]
     },
@@ -499,7 +688,7 @@
           "const": "explained_by_scan"
         },
         {
-          "description": "An accepted `--add` entry of the lead's library names it.",
+          "description": "An accepted `--add` entry of the lead's library names it: a call entry that explains it,\nor a `no_calls` entry (the lead's `no_call` then holds its reason).",
           "type": "string",
           "const": "explained_by_agent"
         }
@@ -573,6 +762,19 @@
           "additionalProperties": false,
           "required": [
             "constant"
+          ]
+        },
+        {
+          "description": "A name of the file whose value the scan does not know: one read from settings or state\n(`model = settings.SUMMARY_MODEL`), or given more than once. The name, as written.",
+          "type": "object",
+          "properties": {
+            "variable": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable"
           ]
         }
       ]
@@ -877,16 +1079,37 @@
         "code": {
           "$ref": "#/$defs/RejectionCode"
         },
+        "counted": {
+          "description": "For `already_counted`: the call the scan found that the entry's call reaches,\n`path:line`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "index": {
-          "description": "The entry's index in `calls`, from 0.",
+          "description": "The entry's index in its list (`list`), from 0.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "left_out": {
+          "description": "For `not_walked`, when the scan found the entry's file but left it out by its rules: why,\nas `files_left_out` and the counts name it (`minified`, `excluded`, `analysis_limit`,\n`test`, `tests`, `node_modules`, a `build` or `dist` folder a `.gitignore` lists...).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "line": {
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "list": {
+          "description": "The list the entry is in: `calls`, or `no_calls`.",
+          "$ref": "#/$defs/AdditionList",
+          "default": "calls"
         },
         "path": {
           "type": "string"
@@ -904,7 +1127,7 @@
       "description": "Why an `--add` entry was refused.",
       "oneOf": [
         {
-          "description": "The path is not a file the scan walked and read.",
+          "description": "The path is not a file the scan walked and read. When the scan found the file and left it\nout by its rules, `left_out` says why.",
           "type": "string",
           "const": "not_walked"
         },
@@ -914,12 +1137,12 @@
           "const": "no_matching_call"
         },
         {
-          "description": "A call with that callee starts on that line, but the line, trimmed, is not the entry's\n`text`: the code changed since the entry was written.",
+          "description": "A call with that callee starts on that line (for a `no_calls` entry, a lead is on it), but\nthe line, trimmed, is not the entry's `text`: the code changed since the entry was written.",
           "type": "string",
           "const": "line_changed"
         },
         {
-          "description": "The library is not one the catalog knows.",
+          "description": "The library is not one the catalog knows, and the entry gives no `reason`; or it is not a\npackage name (1 to 100 characters of letters, digits, `@`, `/`, `.`, `_` and `-`).",
           "type": "string",
           "const": "library_unknown"
         },
@@ -929,15 +1152,47 @@
           "const": "method_invalid"
         },
         {
-          "description": "A reference in `explains` is not a lead, or there is none.",
+          "description": "A reference in `explains` is not a lead, or there is none and the entry gives no\n`reason`; for a `no_calls` entry, no lead is on its line.",
           "type": "string",
           "const": "lead_not_found"
         },
         {
-          "description": "No lead it explains has its library; or the catalog knows the call it points at as a call\nof another family.",
+          "description": "No lead it explains has its library; or its call is another family's (as the catalog\nknows it, or as the first accepted entry naming an import on it says) and it names more\nthan addresses; for a `no_calls` entry, the lead on its line is of another library.",
           "type": "string",
           "const": "library_mismatch"
+        },
+        {
+          "description": "A `no_calls` entry's reason (or a call entry's, when it gives one) is empty, over 200\ncharacters, or holds a line break or another control character.",
+          "type": "string",
+          "const": "reason_invalid"
+        },
+        {
+          "description": "A lead it explains is neither in the call's file nor in a file that file imports.",
+          "type": "string",
+          "const": "lead_out_of_reach"
+        },
+        {
+          "description": "Its call is a call of a function whose model call the scan found (a wrapper): the call is\ncounted there already, named in `counted`.",
+          "type": "string",
+          "const": "already_counted"
         }
+      ]
+    },
+    "ScanWarning": {
+      "description": "A warning for a reader of the JSON: its code and its sentence.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/WarningCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
       ]
     },
     "SeenProblem": {
@@ -997,27 +1252,92 @@
         "forced"
       ]
     },
+    "TracerCheck": {
+      "description": "What to check by hand in the tracer step.",
+      "oneOf": [
+        {
+          "description": "No file looks like a start: find the command that starts each process.",
+          "type": "string",
+          "const": "no_start_file"
+        },
+        {
+          "description": "More than one process starts: a Procfile names several, several Node packages each start\none, or `others` is not empty. Each one's start command gets the tracer.",
+          "type": "string",
+          "const": "several_processes"
+        },
+        {
+          "description": "A start file is build output (under a `dist/` or `build/` folder a `.gitignore` lists, or\nnot there yet: `built`): the tracer goes on the command that runs it after the build.",
+          "type": "string",
+          "const": "build_output"
+        },
+        {
+          "description": "A string holds a provider's address (a lead of kind `provider_url`): a raw HTTP call that\nuses it is recorded by no guide.",
+          "type": "string",
+          "const": "provider_address"
+        }
+      ]
+    },
     "TracerEntry": {
-      "description": "Where to add the tracer's one line.",
+      "description": "How to record one language's AI calls, with no line added to the app's code: where its\nprocesses may start, which guide in the kit's repository records each library it uses, which\nlibraries no guide covers, and what to check by hand.",
       "type": "object",
       "properties": {
+        "built": {
+          "description": "Start files that are build output (under a `dist/` or `build/` folder a `.gitignore`\nlists, or not there yet), of packages that use an AI library: the tracer goes on the\ncommand that runs them after the build.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "candidates": {
-          "description": "Up to three candidates, when it is not sure.",
+          "description": "Up to three files that may each start the app, shallowest first, when the scan is not\nsure of one; or the files several Node packages each start (`checks` then holds\n`several_processes`). Only files the repository holds, and for Node only of packages that\nuse an AI library. A file under `examples/`, `demos/`, `scripts/`, `docs/` or a test folder\nis one only when no other file starts.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
+        "checks": {
+          "description": "What to check by hand before naming the start commands to change.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TracerCheck"
+          }
+        },
         "file": {
-          "description": "The file the scan believes starts the app, when it is sure of one.",
+          "description": "The file the scan takes for the start of the app, when it is sure of one. It is a guess,\nand never the whole app: `others`, `checks` and the step's `starts` name more. A Python\nfile is loaded by the program its command runs (`python`, or a web app's server, such as\nuvicorn or gunicorn); it is not started by itself.",
           "type": [
             "string",
             "null"
           ]
         },
+        "libraries": {
+          "description": "Each AI library the language uses, by a call or an import, with the guide that records its\ncalls; not those only used in a place `not_covered` names.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TracerLibrary"
+          }
+        },
         "line": {
-          "description": "The line to add.",
+          "description": "What to do, in plain sentences: how to start each process so its calls are recorded,\nwhich guide says how for each library, and which libraries no guide covers, whose calls\nthe guides cannot be counted on to record. `libraries` holds the same, by field.",
           "type": "string"
+        },
+        "not_covered": {
+          "description": "The places no guide covers yet, each with where the scan saw it. Their calls are not in\n`libraries` (but a cloud client's, whose provider logs the call anywhere), and no guide's\ncommand fits them.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TracerGap"
+          }
+        },
+        "others": {
+          "description": "Other files that look like a start of their own (a main guard or a web app) and use an AI\nlibrary, beside `file` or `candidates`: up to three, shallowest first. Each may be a\nprocess of its own.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,
@@ -1026,10 +1346,102 @@
         "line"
       ]
     },
+    "TracerGap": {
+      "description": "A place no guide covers yet.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file that holds the call.",
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/TracerGapKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "path"
+      ]
+    },
+    "TracerGapKind": {
+      "description": "What no guide covers yet.",
+      "oneOf": [
+        {
+          "description": "A route on the Edge runtime (`export const runtime = \"edge\"`): it never runs in Node.",
+          "type": "string",
+          "const": "edge_runtime"
+        },
+        {
+          "description": "A file that runs in the browser: it starts with `\"use client\"`, sits in a `client/` folder,\nin an Electron app's `renderer/` folder, or in the `src/` of a page a bundler builds (an\n`index.html` beside the `package.json`, and Vite, Create React App or Parcel). No\nserver-side tracer sees its calls, and its package is no start file for them.",
+          "type": "string",
+          "const": "browser"
+        },
+        {
+          "description": "A raw HTTP call (`fetch`, `axios`, `requests`, `httpx` and the like) that an `--add`\nentry points at: no instrumentation of an SDK sees it.",
+          "type": "string",
+          "const": "raw_http"
+        },
+        {
+          "description": "`openai`, or LangChain.js over OpenAI, in an app started with tsx as CommonJS (no\n`\"type\": \"module\"`, and not an `.mts` or `.mjs` file): tsx loads the app's modules past the\nhook the OpenAI instrumentation sets on `require`, so the preload records none of those\ncalls. In ES modules it does.",
+          "type": "string",
+          "const": "tsx_commonjs"
+        }
+      ]
+    },
+    "TracerLibrary": {
+      "description": "An AI library one language uses, and the guide that records its calls.",
+      "type": "object",
+      "properties": {
+        "guide": {
+          "description": "The guide in the kit's repository that records its calls, such as\n`capture/guides/python-openai.md`. `null` when no guide covers it yet: the guides cannot be\ncounted on to record its calls.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "library": {
+          "description": "The library as `call_sites` and `leads` name it. LangChain's calls are recorded through\nthe SDK of the provider under it, so it is named once for each guide they follow.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "library"
+      ]
+    },
+    "TracerStart": {
+      "description": "A process a Procfile starts.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The scanned file its command runs or loads, when the scan can tell. The command itself is\nnever written: it may hold a setting's value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The process's name there, such as `web` or `worker`.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The Procfile, relative to the repository root, with `/`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "name"
+      ]
+    },
     "TracerStep": {
+      "description": "How to record the app's AI calls, by language, and the processes its Procfiles start.",
       "type": "object",
       "properties": {
         "node": {
+          "description": "Present when JavaScript or TypeScript holds an AI call or an import of an AI library.",
           "anyOf": [
             {
               "$ref": "#/$defs/TracerEntry"
@@ -1040,6 +1452,7 @@
           ]
         },
         "python": {
+          "description": "Present when Python holds an AI call or an import of an AI library.",
           "anyOf": [
             {
               "$ref": "#/$defs/TracerEntry"
@@ -1048,6 +1461,14 @@
               "type": "null"
             }
           ]
+        },
+        "starts": {
+          "description": "Each process a `Procfile` of the repository starts, in its order: every one gets the\ntracer, not only the start file.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TracerStart"
+          }
         }
       },
       "additionalProperties": false
@@ -1056,6 +1477,31 @@
       "description": "What `--understand` spent.",
       "type": "object",
       "properties": {
+        "address": {
+          "description": "The address the requests went to, as the provider resolved it. Since 1.2.0.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "answers_invalid": {
+          "description": "Of those sent, the ones whose answer failed the schema twice (`answer_invalid`). Since\n1.2.0.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "calls_failed": {
+          "description": "Of those sent, the ones whose call failed (`call_failed`), by the code each keeps in\n`read_error`: `auth`, `http`, `transport`, `timeout`... Since 1.2.0.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "default": {}
+        },
         "cost_usd": {
           "description": "At the model's list price; `None` for a model the price table does not hold.",
           "type": [
@@ -1077,9 +1523,24 @@
           "format": "uint64",
           "minimum": 0
         },
+        "plan": {
+          "description": "The hash of the plan the person approved with `--plan`: the plan sent. Since 1.2.0.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "processes_read": {
           "type": "integer",
           "format": "uint32",
+          "minimum": 0
+        },
+        "processes_sent": {
+          "description": "The processes sent to the model: those under `--max-processes`. `processes_read` of them\nwere read; the others are counted below. Since 1.2.0 (a 1.1.0 file reads as 0).",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
           "minimum": 0
         },
         "provider": {
@@ -1093,6 +1554,46 @@
         "processes_read",
         "input_tokens",
         "output_tokens"
+      ]
+    },
+    "WarningCode": {
+      "description": "What a warning is about.",
+      "oneOf": [
+        {
+          "description": "Some leads are `not_explained`: a call may hide behind them until they are read.",
+          "type": "string",
+          "const": "leads_not_explained"
+        },
+        {
+          "description": "No call was found, but AI libraries are named or files are in languages the scan does not\nread: the zero is not trustworthy until those are read.",
+          "type": "string",
+          "const": "zero_not_trustworthy"
+        },
+        {
+          "description": "Files are in languages the scan does not read (`counts.not_scanned`): a call in them is\nneither found nor counted, even beside calls found.",
+          "type": "string",
+          "const": "languages_not_read"
+        },
+        {
+          "description": "`--understand` sent processes the model did not read: their answer failed the schema\ntwice, or their call failed. `understanding` counts them; each process's `read_status`\nand `read_error` say which.",
+          "type": "string",
+          "const": "model_reads_failed"
+        },
+        {
+          "description": "A scan without `--understand` replaced a scan file that held the model's readings: they\nwere dropped, and this file holds the code facts alone.",
+          "type": "string",
+          "const": "readings_replaced"
+        },
+        {
+          "description": "Ollama did not give the model's context length (it is asked without the key): that the\nmodel holds the context asked for was not checked, and a cut is seen only when Ollama's\ncount of the prompt is well under the estimate. The readings are kept.",
+          "type": "string",
+          "const": "context_unchecked"
+        },
+        {
+          "description": "Ollama gave no count of the prompt for some processes read: whether it cut them could not\nbe checked. Their readings are kept.",
+          "type": "string",
+          "const": "prompt_uncounted"
+        }
       ]
     },
     "Wrapper": {
@@ -1113,7 +1614,7 @@
           "type": "string"
         },
         "level": {
-          "description": "1: it makes the call; 2: it calls a wrapper.",
+          "description": "How far it is from the call: 1 when it makes the call, one more for each function between\nthem (a wrapper it calls, or a function called from one place only), at most 5.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0

@@ -24,12 +24,12 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;margin:0;font-size:
 </style></head><body><main>
 <h1>AI process audit</h1>
 <p class="meta">Golden audit · 1 Dec 2026 · 820 model calls from Synthetic export</p>
-<p class="lead">2 AI processes cost $1.54 a month at the rate of the last 28 days. 1 has a verdict: 0 now, 1 close, 0 not yet.</p>
-<div class="stats"><div class="stat"><b>2</b><span>AI processes</span></div><div class="stat"><b>$1.54</b><span>a month today</span></div><div class="stat"><b>0 · 1 · 0</b><span>now · close · not yet</span></div><div class="stat"><b>$0.00</b><span>a month saved by moving now</span></div></div>
+<p class="lead">2 AI processes cost $1.47 a month at the rate of the last 27 days. 1 has a verdict: 0 now, 1 close, 0 not yet.</p>
+<div class="stats"><div class="stat"><b>2</b><span>AI processes</span></div><div class="stat"><b>$1.47</b><span>a month today</span></div><div class="stat"><b>0 · 1 · 0</b><span>now · close · not yet</span></div><div class="stat"><b>$0.00</b><span>a month saved by moving now</span></div></div>
 <h2>Processes</h2>
 <table><thead><tr><th>Process</th><th class="n">Calls a day</th><th>Model</th><th class="n">A month</th><th>Verdict</th><th class="n">Saving a month</th></tr></thead><tbody>
-<tr><td>invoice-extract</td><td class="n">24.9</td><td class="mono">claude-sonnet-5-5</td><td class="n">$1.52</td><td><span class="v v-close">Close</span></td><td class="n">-$67</td></tr>
-<tr><td>ticket-triage</td><td class="n">4.3</td><td class="mono">gpt-5.4-mini</td><td class="n">$0.02</td><td><span class="q">Not scored</span></td><td class="n">–</td></tr>
+<tr><td>invoice-extract</td><td class="n">26.2</td><td class="mono">claude-sonnet-5-5</td><td class="n">$1.44</td><td><span class="v v-close">Close</span></td><td class="n">-$68</td></tr>
+<tr><td>ticket-triage</td><td class="n">4.5</td><td class="mono">gpt-5.4-mini</td><td class="n">$0.03</td><td><span class="q">Not scored</span></td><td class="n">–</td></tr>
 </tbody></table>
 <h2>Verdicts</h2>
 <section class="proc"><header><h3>invoice-extract</h3><span class="v v-close">Close</span></header><dl>
@@ -44,10 +44,10 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;margin:0;font-size:
 <dt>Absolute accuracy</dt><dd>current model 100% (100% to 100%)</dd>
 <dt>Expected answers</dt><dd>17 by rule, 5 by person</dd>
 <dt>Two people</dt><dd>agreed on 2 of 2 cases</dd>
-<dt>Cost today</dt><dd>$1.52 a month at 24.9 calls a day (under $0.01 a call)</dd>
+<dt>Cost today</dt><dd>$1.44 a month at 26.2 calls a day (under $0.01 a call)</dd>
 <dt>Self-hosted</dt><dd>$69 a month on 1 × L4 (eu-central), shared by 9 processes</dd>
-<dt>Saving</dt><dd>none: self-hosting costs $67 a month more</dd>
-<dt>Break-even</dt><dd>1,130 calls a day</dd>
+<dt>Saving</dt><dd>none: self-hosting costs $68 a month more</dd>
+<dt>Break-even</dt><dd>1,256 calls a day</dd>
 <dt>Payback</dt><dd>$900 one-time, not earned back</dd>
 <dt>Scored</dt><dd>3 Dec 2026 on test set version 1 (22 cases, sha256 b78df5c610a6); run verdict-run-0001; file sha256 2867b27a1081</dd>
 <dt>Note</dt><dd>Invented rows; every number the rows give is computed from them with the score kit.</dd>

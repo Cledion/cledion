@@ -23,6 +23,17 @@
 //!   detectors, with the `UNSURE_IBAN` / `UNSURE_CARD` fail-closed shapes ([`find_in_words`]);
 //! * its tests, ported to `tests/`.
 //!
+//! Beyond that port, one set of rules finds every secret wherever text is stored, frozen, shown
+//! or sent to a model: every default rule of gitleaks (`rules/gitleaks.toml`, MIT, see NOTICE),
+//! the keys of the AI and developer services a trace audit meets, the user information and the
+//! key-like query parameters of a URL, a random-looking value after a key-like word, on its line
+//! or under a key-like JSON key, a password after a password word and a joining word in a sentence
+//! ("the password is …", "das Passwort lautet …"), and a value assigned to a name with a password
+//! or token word in it (`db_pass = "…"`, `pw = "…"`), whatever their length. A word, a number, a
+//! boolean or a call is no such value. [`redact_code`] reads source code: there a key-like name
+//! followed by a name the code refers to is no secret. [`secret_rule`] names the rule that finds
+//! one value a secret.
+//!
 //! The Python writes `<PII:TYPE>`; this crate writes `[KIND]` ([`Kind::placeholder`]). One
 //! deliberate difference: the Python runs every detector in one priority list where email addresses
 //! rank above IBANs and cards, so an address glued to an IBAN ("DE89…00-jane@example.com")
@@ -40,7 +51,11 @@ use serde::{Deserialize, Serialize};
 
 mod adjacent;
 mod basic;
+mod code;
+mod finders;
+mod gitleaks;
 mod json;
+mod named;
 pub mod names;
 pub mod patterns;
 mod pseudonym;
@@ -51,8 +66,72 @@ mod words;
 
 pub use json::redact_json;
 pub use pseudonym::{pseudonymise_case, Fakes, KeyedHash};
-pub use text::{find_personal, find_secrets, redact_text};
+pub use text::{find_personal, find_secrets, redact_code, redact_text, secret_rule};
 pub use words::find_in_words;
+
+/// The words and shapes the rules key on, for the capture collector's patterns, which the
+/// collector's check (`tests/collector.rs`) makes from them, so the two never drift apart.
+#[doc(hidden)]
+pub mod vocabulary {
+    /// Words that say a random-looking value after them on their line is a secret.
+    pub fn labels() -> &'static [&'static str] {
+        crate::finders::LABELS
+    }
+
+    /// Parts of a query parameter's name that say its value is a secret.
+    pub fn query_names() -> &'static [&'static str] {
+        crate::finders::QUERY_NAMES
+    }
+
+    /// Parts of a name that say its value is a password.
+    pub fn password_parts() -> &'static [&'static str] {
+        crate::named::PASSWORD_PARTS
+    }
+
+    /// The words a password is labelled with before a colon, as a pattern.
+    pub fn password_labels() -> &'static str {
+        crate::patterns::PASSWORD_LABELS
+    }
+
+    /// The words a sentence names a password or a token by, as a pattern.
+    pub fn sentence_words() -> &'static str {
+        crate::named::WORDS
+    }
+
+    /// The joining words of a sentence that gives a password ("is", "lautet"), as a pattern.
+    pub fn joining_words() -> &'static str {
+        crate::named::JOINS
+    }
+
+    /// The pattern of the keys of AI and developer services, by their prefixes.
+    pub fn service_keys() -> &'static str {
+        crate::patterns::service_key_pattern()
+    }
+
+    /// Every rule of the kit's own (`cledion:…`) that finds a secret, by name, sorted.
+    pub fn rule_names() -> Vec<&'static str> {
+        let mut out: Vec<&'static str> = crate::patterns::SECRETS.iter().map(|d| d.rule).collect();
+        out.extend(crate::finders::EXTRA_RULES);
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Every span a rule of the kit's own or of gitleaks' takes in `text`, with the rule's name,
+    /// before overlapping spans are resolved.
+    pub fn rule_spans(text: &str) -> Vec<(usize, usize, &'static str)> {
+        crate::text::rule_spans(text)
+    }
+
+    /// The ids of gitleaks' default rules that read a secret in `text`, as the kit runs them (the
+    /// release check runs gitleaks itself over the exported tree).
+    pub fn gitleaks_rules_in(text: &str) -> Vec<&'static str> {
+        crate::gitleaks::find(text)
+            .into_iter()
+            .map(|f| f.rule.id.as_str())
+            .collect()
+    }
+}
 
 /// A workspace's privacy level: what personal data may stay in clear on the device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]

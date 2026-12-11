@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::map::bill::BillSource;
 use crate::map::estimates::SourceKind;
+use crate::map::facts::{in_money_month, month_words};
 use crate::map::rank::{Estimate, MappedOnly, RankedProcess};
 use crate::map::FlagKind;
 use crate::money::{AssumptionValue, Outcome, ProcessMoney};
@@ -274,32 +275,40 @@ fn partial(p: &ProcessSeen) -> bool {
     p.monthly_cost_usd.is_some() && p.cost_coverage < 1.0
 }
 
-/// The cost a month of the calls with a known price. The inventory takes each call without one at
-/// the average of those with one, so its figure times the share priced is the known part.
-fn known_cost(p: &ProcessSeen) -> Option<f64> {
-    p.monthly_cost_usd.map(|c| c * p.cost_coverage)
+/// The inventory's cost per 30 days in the money model's month of `hours_a_month` hours, the one
+/// month every cost a month in the report is given in.
+fn a_month(input: &Input, per_30_days: f64) -> f64 {
+    in_money_month(per_30_days, input.defaults.hours_a_month)
 }
 
-/// The inventory's figure for a partial cost: an extrapolation to the calls without a price.
-fn extrapolated_cost(p: &ProcessSeen) -> Option<f64> {
-    p.monthly_cost_usd.filter(|_| partial(p))
+/// The cost a month of the calls with a known price: the inventory counts those alone.
+fn known_cost(input: &Input, p: &ProcessSeen) -> Option<f64> {
+    p.monthly_cost_usd.map(|c| a_month(input, c))
+}
+
+/// The calls of `calls` with no known price, at a share `coverage` priced: they add nothing to a
+/// cost, and no figure prices them at the average of the others.
+pub(super) fn unpriced_calls(calls: u64, coverage: f64) -> u64 {
+    calls.saturating_sub((calls as f64 * coverage).round() as u64)
 }
 
 fn total_cost(input: &Input) -> Option<f64> {
-    let known: Vec<f64> = input.processes.iter().filter_map(known_cost).collect();
+    let known: Vec<f64> = input
+        .processes
+        .iter()
+        .filter_map(|p| known_cost(input, p))
+        .collect();
     (!known.is_empty()).then(|| known.iter().sum())
 }
 
-/// The total with each partial process's extrapolation in place of its known part; `None` when
-/// no cost is partial.
-fn total_extrapolated(input: &Input) -> Option<f64> {
-    input.processes.iter().any(partial).then(|| {
-        input
-            .processes
-            .iter()
-            .filter_map(|p| extrapolated_cost(p).or_else(|| known_cost(p)))
-            .sum()
-    })
+/// How the report names its month, once in each section that gives a cost a month.
+fn month_basis(input: &Input) -> String {
+    let hours = input.defaults.hours_a_month;
+    format!(
+        "a month of {} ({:.1} days), the money model's month",
+        month_words(hours),
+        hours / 24.0
+    )
 }
 
 fn proposal(input: &Input) -> Option<String> {
@@ -374,6 +383,96 @@ fn bill_lines(input: &Input) -> Vec<String> {
     lines
 }
 
+/// Section 9, when the folder holds a code scan: what it found, beside the traces and not joined
+/// to them, so the report never leaves out a process the scan found.
+pub(super) fn scan(input: &Input) -> Option<ScanSection> {
+    let found = input.scan.clone()?;
+    let decided = |d: &str| found.processes.iter().filter(|p| p.decision == d).count();
+    let mut lines =
+        vec![
+        format!(
+            "The code scan found {} and {} in the company's code, each process decided by the \
+             code alone by the move rules: {} can move, {} test first, {} keep.",
+            plural(found.processes.len(), "process", "processes"),
+            plural(found.call_sites as usize, "call to a model", "calls to a model"),
+            decided("can_move"),
+            decided("test_first"),
+            decided("keep")
+        ),
+        "This section is not joined to the traces: a process here may also be in the map, under \
+         the name its traces give it. A process with no trace has no cost and no measurement: put \
+         a tracer in each."
+            .to_owned(),
+    ];
+    if found.leads_not_explained > 0 {
+        let n = found.leads_not_explained as usize;
+        let (import, name, be) = if n == 1 {
+            ("imports", "names", "is")
+        } else {
+            ("import", "name", "are")
+        };
+        lines.push(format!(
+            "{} that {import} an AI library or {name} a provider's address {be} not explained by \
+             a call the scan found, so it may have missed calls there (kit/AGENTS.md, Checking a \
+             scan).",
+            plural(n, "place", "places")
+        ));
+    }
+    if !found.unpriced_libraries.is_empty() {
+        lines.push(format!(
+            "Libraries the kit cannot price yet: {}.",
+            found.unpriced_libraries.join(", ")
+        ));
+    }
+    if !found.warnings.is_empty() {
+        lines.push(format!(
+            "The scan's warnings: {}.",
+            found.warnings.join(", ")
+        ));
+    }
+    let ScanFound {
+        processes,
+        call_sites,
+        leads_not_explained,
+        unpriced_libraries,
+        warnings,
+    } = found;
+    Some(ScanSection {
+        title: "9. What the code scan found".to_owned(),
+        processes,
+        call_sites,
+        leads_not_explained,
+        unpriced_libraries,
+        warnings,
+        lines,
+    })
+}
+
+/// The most processes the scan found that the summary names one by one.
+const FOUND_LISTED: usize = 50;
+
+/// The processes a code scan found while no trace has been read: each named with its repository,
+/// as not measured yet.
+fn found_by_scan_line(found: &[ScanProcess]) -> String {
+    let named = found
+        .iter()
+        .take(FOUND_LISTED)
+        .map(ScanProcess::named)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = found.len().saturating_sub(FOUND_LISTED);
+    format!(
+        "{} found by the scan, not measured yet: {named}{}. Put a tracer in each, read its traces, \
+         then run map, money and report again.",
+        plural(found.len(), "process", "processes"),
+        if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        }
+    )
+}
+
 pub(super) fn summary(input: &Input) -> Summary {
     let processes: Vec<ProcessOutcome> = input
         .processes
@@ -388,8 +487,15 @@ pub(super) fn summary(input: &Input) -> Summary {
         .count();
     let partial_total =
         total.is_some() && (input.processes.iter().any(partial) || unpriced_processes > 0);
-    let extrapolated = total_extrapolated(input);
+    // The calls without a known price are counted, never priced at the average of the others.
+    let calls: u64 = input.processes.iter().map(|p| p.calls).sum();
+    let unpriced: u64 = input
+        .processes
+        .iter()
+        .map(|p| unpriced_calls(p.calls, p.cost_coverage))
+        .sum();
     let n = input.processes.len();
+    let month = month_words(input.defaults.hours_a_month);
     let mut lines = vec![format!(
         "{} found in the {} days to {}: {}.",
         plural(n, "AI process was", "AI processes were"),
@@ -397,14 +503,19 @@ pub(super) fn summary(input: &Input) -> Summary {
         day(&input.window.end),
         match total {
             Some(t) if partial_total => format!(
-                "{} a month at the window's rate, a partial cost: it counts only the calls with a \
-                 known price{}{}",
+                "{} a month ({month}) {}, a partial cost: it counts only the calls with a known \
+                 price{}{}",
                 usd(t),
-                extrapolated.map_or(String::new(), |e| format!(
-                    "; extrapolated to the calls without one at the average price of their \
-                     process's priced calls, {}",
-                    usd(e)
-                )),
+                rate_words(&input.window),
+                if unpriced > 0 {
+                    format!(
+                        "; {} of {} calls have no known price and add nothing",
+                        thousands(unpriced as i64),
+                        thousands(calls as i64)
+                    )
+                } else {
+                    String::new()
+                },
                 if unpriced_processes > 0 {
                     format!(
                         "; {} no priced call",
@@ -414,10 +525,33 @@ pub(super) fn summary(input: &Input) -> Summary {
                     String::new()
                 }
             ),
-            Some(t) => format!("{} a month at the window's rate", usd(t)),
+            Some(t) => format!("{} a month ({month}) {}", usd(t), rate_words(&input.window)),
             None => "no call recorded a cost, so their cost a month is not known".to_owned(),
         }
     )];
+    // No trace read at all: not "0 processes were found", which reads as an app with no AI.
+    let no_traces = n == 0 && input.sources.iter().all(|s| s.calls == 0);
+    if no_traces {
+        lines[0] = format!(
+            "No traces have been read yet, so no AI process was measured or priced in the {} days \
+             to {}.",
+            input.window.days,
+            day(&input.window.end)
+        );
+        if !input.found_by_scan.is_empty() {
+            lines.push(found_by_scan_line(&input.found_by_scan));
+        }
+    }
+    // What the code scan found is said beside what the traces show, never left out.
+    if let Some(scan) = &input.scan {
+        let found = scan.processes.len();
+        lines.push(format!(
+            "The code scan found {} in the company's code: section 9 lists {}, decided by the code \
+             alone.",
+            plural(found, "process", "processes"),
+            if found == 1 { "it" } else { "them" }
+        ));
+    }
     lines.extend(bill_lines(input));
     let measured = processes.iter().filter(|p| p.verdict.is_some()).count();
     let estimated = processes
@@ -474,7 +608,8 @@ pub(super) fn summary(input: &Input) -> Summary {
     } else {
         "No process has an outcome: the map made no estimate and nothing was measured.".to_owned()
     });
-    if let Some(p) = proposal(input) {
+    // A proposal made from no trace would say that nothing is worth measuring.
+    if let Some(p) = proposal(input).filter(|_| !no_traces) {
         lines.push(p);
     }
     if processes
@@ -492,7 +627,7 @@ pub(super) fn summary(input: &Input) -> Summary {
         processes_found: n,
         monthly_cost_usd: total,
         monthly_cost_partial: partial_total,
-        monthly_cost_extrapolated_usd: extrapolated,
+        monthly_cost_extrapolated_usd: None,
         bill: input.bill.clone(),
         processes,
         lines,
@@ -597,9 +732,9 @@ pub(super) fn map(input: &Input) -> MapSection {
             label: p.label.clone(),
             calls: p.calls,
             requests_per_day: p.requests_per_day,
-            monthly_cost_usd: known_cost(p),
+            monthly_cost_usd: known_cost(input, p),
             cost_coverage: p.cost_coverage,
-            extrapolated_cost_usd: extrapolated_cost(p),
+            extrapolated_cost_usd: None,
             models: p.models.clone(),
             latency_p50_ms: p.latency_p50_ms,
             latency_p95_ms: p.latency_p95_ms,
@@ -609,7 +744,11 @@ pub(super) fn map(input: &Input) -> MapSection {
             mapped_only: mapped_only_row(input, &p.process_key),
         })
         .collect();
-    let mut lines = Vec::new();
+    let mut lines = vec![format!(
+        "Every cost a month in this section, a flag's effect included, is {}, at the window's \
+         rate.",
+        month_basis(input)
+    )];
     if input.judgement.is_none() {
         lines.push(
             "The map made no flags and no estimated verdicts for this audit: its file holds none."
@@ -654,13 +793,6 @@ pub(super) fn map(input: &Input) -> MapSection {
             .collect();
         if flags.is_empty() {
             lines.push("No process crossed a flag's threshold.".to_owned());
-        }
-        if flags.iter().any(|(_, f)| f.effect_usd_month.is_some()) {
-            lines.push(format!(
-                "A flag's effect a month is on the money model's month of {} hours, not the 30 \
-                 days of the costs in the table above.",
-                input.defaults.hours_a_month
-            ));
         }
         for (row, f) in flags {
             let effect = f.effect_usd_month.map_or(String::new(), |e| {
@@ -772,21 +904,10 @@ pub(super) fn money(input: &Input) -> MoneySection {
             defaults.region,
         ),
         format!(
-            "A month in this section is {} hours ({:.1} days); the summary and the map count a \
-             month as 30 days at the window's rate, so {}.",
-            defaults.hours_a_month,
-            defaults.hours_a_month / 24.0,
-            match defaults.hours_a_month.total_cmp(&720.0) {
-                std::cmp::Ordering::Greater => format!(
-                    "the same cost reads {} higher here",
-                    share(defaults.hours_a_month / 720.0 - 1.0)
-                ),
-                std::cmp::Ordering::Less => format!(
-                    "the same cost reads {} lower here",
-                    share(1.0 - defaults.hours_a_month / 720.0)
-                ),
-                std::cmp::Ordering::Equal => "the two bases agree".to_owned(),
-            }
+            "Every cost and saving a month in this report, in the summary and the map as here, \
+             is {}: the window's rate a day times {:.1}.",
+            month_basis(input),
+            defaults.hours_a_month / 24.0
         ),
         "GPU prices and their sources:".to_owned(),
     ];
@@ -1223,18 +1344,43 @@ pub(super) fn method(input: &Input) -> Method {
     }
 }
 
+/// The days a cost a month is taken over, as the summary says them: the window's first and last
+/// call, which a report before 1.2.0 does not hold.
+fn rate_words(w: &Window) -> String {
+    match (&w.first_call_at, &w.last_call_at) {
+        (Some(first), Some(last)) => format!(
+            "at the rate of the calls observed from {} to {} ({:.1} days)",
+            day(first),
+            day(last),
+            w.covered_days
+        ),
+        _ => "at the window's rate".to_owned(),
+    }
+}
+
 const VOLUME_OR_PROMPT: &str =
     "a prompt change, a new model, or a doubling or halving of volume changes the costs and rates";
 
 pub(super) fn measured_when(input: &Input) -> MeasuredWhen {
     let mut items = vec![WhenItem {
         figure: "Costs, volumes, speeds and errors from the traces".to_owned(),
-        when: format!(
-            "the {} days to {} ({} days covered)",
-            input.window.days,
-            day(&input.window.end),
-            (input.window.covered_days * 10.0).round() / 10.0
-        ),
+        when: match (&input.window.first_call_at, &input.window.last_call_at) {
+            // Every rate is over the days from the first call to the last: said with them.
+            (Some(first), Some(last)) => format!(
+                "the {} days to {}, calls observed from {} to {} ({:.1} days)",
+                input.window.days,
+                day(&input.window.end),
+                day(first),
+                day(last),
+                input.window.covered_days
+            ),
+            _ => format!(
+                "the {} days to {} ({} days covered)",
+                input.window.days,
+                day(&input.window.end),
+                (input.window.covered_days * 10.0).round() / 10.0
+            ),
+        },
         would_change: VOLUME_OR_PROMPT.to_owned(),
         candidate: None,
     }];
@@ -1721,9 +1867,10 @@ pub(super) fn data_handling(input: &Input, not_printed: Vec<RecordNotPrinted>) -
             .collect();
         lines.push(format!(
             "These predictions files are in the folders where answers import keeps the measuring \
-             job's answers it checked, answers/<process>/<labelling id>/, and close keeps them \
-             too; this report names them by path and size and does not read them, so it does not \
-             show that answers import wrote each one: {}.",
+             job's answers it checked, answers/<process>/<labelling id>/, and close removes them \
+             and the copies verdict makes, as an answer may echo a secret (a verdict keeps their \
+             hash); this report names them by path and size and does not read them, so it does \
+             not show that answers import wrote each one: {}.",
             files.join("; ")
         ));
     }

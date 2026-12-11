@@ -289,7 +289,9 @@ fn the_front_half_runs_end_to_end_offline_and_close_keeps_only_what_is_kept() {
     }
     assert_files_codes_lowercase(&audit.dir);
     no_connection(&listener, "the offline front half");
-    audit.refused(&off(&["map"]), 2, "not_an_audit_folder");
+    let closed = audit.refused(&off(&["map"]), 2, "not_an_audit_folder");
+    let reason = closed.json["lines"][0].as_str().unwrap();
+    assert!(reason.contains("closed"), "{reason}");
 }
 
 #[test]
@@ -322,7 +324,20 @@ fn the_steps_refuse_what_is_not_ready_yet() {
         incomplete.stderr
     );
 
-    let again = audit.ok(&off(&["card", "draft", "--process", DOCS, "--template"]));
+    // The draft is there: only --replace writes it again.
+    audit.refused(
+        &off(&["card", "draft", "--process", DOCS, "--template"]),
+        1,
+        "card_exists",
+    );
+    let again = audit.ok(&off(&[
+        "card",
+        "draft",
+        "--process",
+        DOCS,
+        "--template",
+        "--replace",
+    ]));
     assert_eq!(
         again["existing_card"], true,
         "the stored card is written, not a blank"
@@ -595,6 +610,40 @@ fn a_wrong_call_is_a_usage_error_in_the_envelope() {
 }
 
 #[test]
+fn a_stops_error_message_is_its_reason_as_lines_gives_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = Audit::new(&tmp.path().join("audit"));
+    init(&audit);
+    // A refusal, a wrong call the command finds, and one the command line itself rejects.
+    for ran in [
+        audit.refused(&off(&["read"]), 1, "no_sources"),
+        Audit::new(&tmp.path().join("none")).refused(&["map"], 2, "not_an_audit_folder"),
+        audit.refused(&["map", "--bogus"], 2, "usage"),
+    ] {
+        let reason = ran.json["lines"][0].as_str().unwrap();
+        assert_eq!(ran.json["error"]["message"], reason, "{}", ran.json);
+        assert_eq!(ran.json["error"]["exit"], ran.json["exit"], "{}", ran.json);
+    }
+}
+
+#[test]
+fn a_missing_option_is_named_in_error_message() {
+    let tmp = tempfile::tempdir().unwrap();
+    // The command line is checked before the folder: none is needed.
+    let audit = Audit::new(tmp.path());
+    for (args, option) in [
+        (vec!["card", "draft", "--template"], "--process"),
+        (off(&["scan", ".", "--understand"]), "--provider"),
+    ] {
+        let ran = audit.refused(&args, 2, "usage");
+        let message = ran.json["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains(option), "{args:?}: {}", ran.json);
+        assert!(!message.contains("Usage:"), "{args:?}: {}", ran.json);
+        assert_eq!(ran.json["lines"], serde_json::json!([message]), "{args:?}");
+    }
+}
+
+#[test]
 fn a_margin_or_bar_that_is_not_finite_is_a_usage_error() {
     let tmp = tempfile::tempdir().unwrap();
     let audit = Audit::new(&tmp.path().join("audit"));
@@ -625,6 +674,20 @@ fn help_and_the_version_come_in_the_envelope_with_json() {
     let version = audit.run(&["--version"]);
     assert_eq!(version.exit, 0);
     assert_eq!(version.result()["version"], env!("CARGO_PKG_VERSION"));
+}
+
+/// The tool's own `--help` says what it does: it scans the company's code first, reads its traces
+/// when it has any, and maps and reports its AI processes; not that it works from traces alone.
+#[test]
+fn the_help_says_the_tool_scans_the_code_then_reads_traces_maps_and_reports() {
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = Audit::new(tmp.path());
+    let help = audit.printed(&["--help"]);
+    let about = help.lines().next().unwrap_or_default();
+    for said in ["scans", "code", "traces", "map", "report"] {
+        assert!(about.contains(said), "{said:?} is not in {about:?}");
+    }
+    assert!(!about.contains("from their traces"), "{about}");
 }
 
 #[cfg(unix)]
@@ -1458,6 +1521,48 @@ fn close_wipes_the_key_copy_or_second_name_a_stopped_write_left() {
         );
         assert!(deleted.contains(&("key", "overwritten_then_removed")));
     }
+}
+
+/// A `close` that cannot write its deletion record refuses with `write_failed`; its
+/// `error.details` give the system's error, a number and a kind (codes, never a path), and its
+/// reason says that running `close --yes` again is safe. Run again once the folder can be
+/// written, it finishes.
+#[cfg(unix)]
+#[test]
+fn a_close_that_cannot_write_its_record_gives_the_error_and_says_a_second_close_is_safe() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = Audit::new(&tmp.path().join("audit"));
+    init(&audit);
+    let set_mode = |mode: u32| {
+        std::fs::set_permissions(&audit.dir, std::fs::Permissions::from_mode(mode)).unwrap()
+    };
+    // The folder takes no new file: the lock file is there already, the record cannot be made.
+    set_mode(0o500);
+    if std::fs::write(audit.path("probe"), "").is_ok() {
+        // Run as root: a mode does not keep it out, so there is nothing to show.
+        set_mode(0o700);
+        return;
+    }
+    let ran = audit.refused(&["close", "--yes"], 1, "write_failed");
+    set_mode(0o700);
+    let error = &ran.json["error"];
+    assert_eq!(
+        error["details"],
+        serde_json::json!({"os_error": 13, "kind": "permission_denied"}),
+        "{}",
+        ran.json
+    );
+    let reason = error["message"].as_str().unwrap();
+    assert!(reason.contains("the deletion record"), "{reason}");
+    assert!(reason.contains("close --yes again is safe"), "{reason}");
+    assert!(
+        !reason.contains(&tmp.path().display().to_string()),
+        "{reason}"
+    );
+
+    let closed = audit.ok(&["close", "--yes"]);
+    assert_eq!(closed["all_verified"], true);
 }
 
 #[test]

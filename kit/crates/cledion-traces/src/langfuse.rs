@@ -11,7 +11,15 @@
 //! `output_reasoning_tokens`, and the cache buckets `cache_read_input_tokens` and
 //! `cache_creation_input_tokens`, which all add up) and the cost `totalCost`, else
 //! `costDetails.total`. `inputUsage` and `outputUsage` are read as the totals when present, and
-//! the cache buckets beside them are carried apart.
+//! the cache buckets beside them are carried apart. A generation that recorded no usage, as a
+//! failed call, comes with 0 in, 0 out and no usage details: its tokens are unknown, not 0, and
+//! a cost of 0 beside them is no cost.
+//!
+//! A call is keyed by its trace's name, else its own. A call that OpenTelemetry sends has no
+//! trace name and is named "{operation} {model}" (`chat mistral-large-4`), which names a model:
+//! it is keyed as the OpenTelemetry file reader keys it, by `gen_ai.agent.name` from its span's
+//! attributes, else `service.name` from its resource's, both in the `metadata` field group, else
+//! by its system prompt's template.
 
 use base64::Engine;
 use cledion_redact::PrivacyLevel;
@@ -22,7 +30,7 @@ use crate::normal::{count_sum, finish, message, millis, parse_time, recorded_ans
 use crate::{scrub, source_base, Pseudonymiser, TraceError, TraceRow};
 
 /// Every field group this reader uses (the API's default is `core,basic` alone).
-pub const FIELDS: &str = "core,basic,io,model,usage,prompt,metrics,trace_context";
+pub const FIELDS: &str = "core,basic,io,metadata,model,usage,prompt,metrics,trace_context";
 pub const MAX_PAGE: u32 = 1_000;
 
 pub struct LangfuseClient {
@@ -57,6 +65,10 @@ pub struct Observation {
     pub prompt_name: Option<String>,
     pub prompt_version: Option<Value>,
     pub trace_name: Option<String>,
+    /// What else the observation carries: for a call sent by OpenTelemetry, its span's attributes
+    /// (`attributes`) and its resource's (`resourceAttributes`); an object, or JSON text of one.
+    #[serde(default)]
+    pub metadata: Option<Value>,
 }
 
 /// The JSON a raw-string input holds, or the string itself when it is not JSON.
@@ -89,6 +101,40 @@ fn of_direction(key: &str, direction: &str) -> bool {
     key == direction
         || key.starts_with(&format!("{direction}_"))
         || key.ends_with(&format!("_{direction}_tokens"))
+}
+
+/// The GenAI conventions' operations that are a model call. A call that OpenTelemetry sends to
+/// Langfuse is named "{operation} {model}", as its span is.
+const GENAI_CALLS: [&str; 3] = ["chat", "text_completion", "generate_content"];
+
+/// Whether a name has the conventions' form "{operation} {model}", which names a model.
+fn genai_call_name(name: &str) -> bool {
+    name.trim().split_once(' ').is_some_and(|(op, model)| {
+        GENAI_CALLS.contains(&op) && !model.is_empty() && !model.contains(char::is_whitespace)
+    })
+}
+
+/// An object, or JSON text of one.
+fn object(v: &Value) -> Option<Value> {
+    match v {
+        Value::String(s) => serde_json::from_str::<Value>(s)
+            .ok()
+            .filter(Value::is_object),
+        Value::Object(_) => Some(v.clone()),
+        _ => None,
+    }
+}
+
+/// A text attribute of an observation's metadata, from its span's attributes (`group` is
+/// `attributes`) or its resource's (`resourceAttributes`).
+fn metadata_text(metadata: Option<&Value>, group: &str, key: &str) -> Option<String> {
+    let group = object(object(metadata?)?.get(group)?)?;
+    group
+        .get(key)?
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
 }
 
 /// An `inputUsage` or `outputUsage` below 0, which is left out.
@@ -265,6 +311,28 @@ pub fn to_row(o: &Observation, pseudo: &Pseudonymiser, level: PrivacyLevel) -> O
         }
     };
     let tokens_out = tokens(o.output_usage, "output")?;
+    // A generation that recorded no usage, as a failed call, comes with 0 in, 0 out and no usage
+    // details: no count, not 0, and a cost of 0 beside it is no cost.
+    let zero = |n: Option<f64>| n.is_none_or(|n| n == 0.0);
+    let no_usage = zero(o.input_usage)
+        && zero(o.output_usage)
+        && o.usage_details
+            .as_ref()
+            .is_none_or(|d| d.values().all(|v| v.is_null() || v.as_f64() == Some(0.0)));
+    let (tokens_in, tokens_out, cache_read_tokens, cache_write_tokens) = if no_usage {
+        (None, None, None, None)
+    } else {
+        (tokens_in, tokens_out, cache_read_tokens, cache_write_tokens)
+    };
+    let cost_usd = o
+        .total_cost
+        .or_else(|| {
+            o.cost_details
+                .as_ref()
+                .and_then(|c| c.get("total"))
+                .and_then(Value::as_f64)
+        })
+        .filter(|c| !(no_usage && *c == 0.0));
     let (messages, tools) = split_input(input_value(o.input.as_ref()));
     let output = match o.output.as_ref() {
         None | Some(Value::Null) => None,
@@ -273,7 +341,19 @@ pub fn to_row(o: &Observation, pseudo: &Pseudonymiser, level: PrivacyLevel) -> O
     };
     let nonblank = |s: &Option<String>| s.clone().filter(|s| !s.trim().is_empty());
     let trace_name = nonblank(&o.trace_name);
-    let named_by_trace = trace_name.is_some();
+    // A call sent by OpenTelemetry has no trace name and is named "{operation} {model}", which
+    // names a model, not a process: it is keyed as the OpenTelemetry reader keys it, by its agent,
+    // else its service, else (with no name) by its system prompt's template.
+    let named_by_model =
+        trace_name.is_none() && nonblank(&o.name).as_deref().is_some_and(genai_call_name);
+    let name = if named_by_model {
+        let md = o.metadata.as_ref();
+        metadata_text(md, "attributes", "gen_ai.agent.name")
+            .or_else(|| metadata_text(md, "resourceAttributes", "service.name"))
+    } else {
+        trace_name.or_else(|| o.name.clone())
+    };
+    let named_by_trace = nonblank(&o.trace_name).is_some() || named_by_model;
 
     let mut row = finish(
         Call {
@@ -285,7 +365,7 @@ pub fn to_row(o: &Observation, pseudo: &Pseudonymiser, level: PrivacyLevel) -> O
                 Value::String(s) => Some(s.clone()),
                 _ => None,
             }),
-            name: trace_name.or_else(|| o.name.clone()),
+            name,
             provider: None,
             model: o.model.clone(),
             system: None,
@@ -296,12 +376,7 @@ pub fn to_row(o: &Observation, pseudo: &Pseudonymiser, level: PrivacyLevel) -> O
             cache_read_tokens,
             cache_write_tokens,
             tokens_out,
-            cost_usd: o.total_cost.or_else(|| {
-                o.cost_details
-                    .as_ref()
-                    .and_then(|c| c.get("total"))
-                    .and_then(Value::as_f64)
-            }),
+            cost_usd,
             latency_ms,
             is_error: o.level.as_deref() == Some("ERROR"),
             user: o.user_id.clone(),
@@ -311,7 +386,8 @@ pub fn to_row(o: &Observation, pseudo: &Pseudonymiser, level: PrivacyLevel) -> O
         pseudo,
         level,
     )?;
-    // The trace's name keys the process; the row keeps the observation's own name.
+    // The trace's name (or the agent, service or template) keys the process; the row keeps the
+    // observation's own name.
     if named_by_trace {
         row.span_name = o
             .name
@@ -757,6 +833,81 @@ mod tests {
         assert!(row.is_error);
     }
 
+    /// Langfuse answers a generation that recorded no usage, as a failed call does, with
+    /// `inputUsage` 0, `outputUsage` 0, empty `usageDetails`, and a cost of 0 or none: its tokens
+    /// and its cost are unknown, not 0. A count or a cost the generation did record stays.
+    #[test]
+    fn zero_usage_without_details_is_unknown_not_zero() {
+        let p = Pseudonymiser::new([1; 32]);
+        for (total, details) in [
+            (json!(0), json!({"input": 0, "output": 0, "total": 0})),
+            (Value::Null, json!({})),
+        ] {
+            let mut g = generation();
+            g["level"] = json!("ERROR");
+            g["inputUsage"] = json!(0.0);
+            g["outputUsage"] = json!(0.0);
+            g["usageDetails"] = json!({});
+            g["totalCost"] = total.clone();
+            g["costDetails"] = details;
+            let row = to_row(&obs(g), &p, PrivacyLevel::Standard).unwrap();
+            assert_eq!(
+                (row.tokens_in, row.tokens_out, row.cost_usd),
+                (None, None, None),
+                "{total}"
+            );
+        }
+        let mut charged = generation();
+        charged["inputUsage"] = json!(0.0);
+        charged["outputUsage"] = json!(0.0);
+        charged["usageDetails"] = json!({});
+        charged["totalCost"] = json!(0.0004);
+        let row = to_row(&obs(charged), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!((row.tokens_in, row.cost_usd), (None, Some(0.0004)));
+        let mut counted = generation();
+        counted["outputUsage"] = json!(0.0);
+        counted["usageDetails"] = json!({"input": 812, "output": 0});
+        let row = to_row(&obs(counted), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!((row.tokens_in, row.tokens_out), (Some(812), Some(0)));
+    }
+
+    /// A call sent to Langfuse by OpenTelemetry has no trace name, and its own name is the
+    /// conventions' "{operation} {model}", which would make every model a process. Such a name
+    /// never keys the process: the call is keyed as the OpenTelemetry reader keys it, by
+    /// `gen_ai.agent.name`, else by the service, both kept in the observation's metadata, else by
+    /// its system prompt's template. It stays the row's span name.
+    #[test]
+    fn an_otel_generation_named_by_operation_and_model_is_keyed_by_its_service() {
+        let p = Pseudonymiser::new([1; 32]);
+        let mut g = generation();
+        g["promptName"] = Value::Null;
+        g["traceName"] = Value::Null;
+        g["name"] = json!("chat claude-sonnet-5-5");
+        let row = to_row(&obs(g.clone()), &p, PrivacyLevel::Standard).unwrap();
+        let key = row.process_key.as_deref().unwrap();
+        assert!(key.starts_with("template:"), "{key}");
+        assert_eq!(row.span_name.as_deref(), Some("chat claude-sonnet-5-5"));
+
+        g["metadata"] = json!({"resourceAttributes": {"service.name": "summarize-doc"},
+            "attributes": {"gen_ai.operation.name": "chat"}});
+        let row = to_row(&obs(g.clone()), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(row.process_key.as_deref(), Some("name:summarize-doc"));
+        assert_eq!(row.span_name.as_deref(), Some("chat claude-sonnet-5-5"));
+
+        g["metadata"]["attributes"]["gen_ai.agent.name"] = json!("doc-summarizer");
+        let row = to_row(&obs(g.clone()), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(row.process_key.as_deref(), Some("name:doc-summarizer"));
+
+        // A trace name still wins, and a name of another form still keys.
+        g["traceName"] = json!("summaries");
+        let row = to_row(&obs(g.clone()), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(row.process_key.as_deref(), Some("name:summaries"));
+        g["traceName"] = Value::Null;
+        g["name"] = json!("summarize");
+        let row = to_row(&obs(g), &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!(row.process_key.as_deref(), Some("name:summarize"));
+    }
+
     #[tokio::test]
     async fn pages_with_basic_auth_and_cursor() {
         let server = MockServer::start().await;
@@ -893,7 +1044,7 @@ mod tests {
         assert_eq!(failed.process_key.as_deref(), Some("name:invoice-intake"));
         assert!(failed.input_json.is_none() && failed.output_json.is_none());
         assert_eq!((failed.tokens_in, failed.tokens_out), (None, None));
-        assert_eq!(failed.cost_usd, Some(0.0));
+        assert_eq!(failed.cost_usd, None, "no usage: the cost of 0 is no cost");
         assert!(failed.split_group.is_none());
     }
 

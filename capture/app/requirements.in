@@ -1,5 +1,5 @@
-# The test app's own dependencies, kept out of the repository's uv.lock (whose telemetry check
-# refuses any OpenTelemetry SDK, exporter or instrumentation). Locked with hashes into
+# The test app's own dependencies, kept out of the repository's Python project (pyproject.toml),
+# which holds no OpenTelemetry SDK, exporter or instrumentation. Locked with hashes into
 # requirements.txt by the command written at its top. Its --exclude-newer date is the
 # repository's own ([tool.uv] in pyproject.toml), which uv also applies when it installs from the
 # repository's root; the two move together, on purpose.

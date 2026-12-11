@@ -1,18 +1,18 @@
 {
   "window_days": 30,
-  "covered_days": 28.166666666666668,
+  "covered_days": 26.69795138888889,
   "traces": 820,
-  "requests_per_day": 29.112426035502956,
-  "monthly_cost_usd": 1.5405656804733727,
+  "requests_per_day": 30.713967077686203,
+  "monthly_cost_usd": 1.4653933341223384,
   "processes": [
     {
       "key": "prompt:invoice-extract",
       "label": "invoice-extract",
       "requests": 700,
-      "requests_per_day": 24.852071005917157,
+      "requests_per_day": 26.21924018826871,
       "tokens_in_avg": 747.2142857142857,
       "tokens_out_avg": 54.357142857142854,
-      "monthly_cost_usd": 1.515834319526627,
+      "monthly_cost_usd": 1.4393014445292698,
       "cost_coverage": 0.9,
       "models": [
         {
@@ -43,10 +43,10 @@
       "key": "name:ticket-triage",
       "label": "ticket-triage",
       "requests": 120,
-      "requests_per_day": 4.260355029585798,
+      "requests_per_day": 4.494726889417493,
       "tokens_in_avg": 222.0,
       "tokens_out_avg": 6.0,
-      "monthly_cost_usd": 0.02473136094674556,
+      "monthly_cost_usd": 0.02609188959306855,
       "cost_coverage": 1.0,
       "models": [
         {

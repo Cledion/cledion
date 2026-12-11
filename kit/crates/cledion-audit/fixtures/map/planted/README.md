@@ -1,9 +1,7 @@
 # The map's planted cases
 
-Nothing here is real: `facts.json` and `planted.json` were written by the repository's own
-generator, under its option for the kit's map, from a seed:
-
-    uv run --locked python -m example.traces --seed 7 --anchor 2026-11-30 --map-planted --out runs/traces/map-planted
+Nothing here is real: `facts.json` and `planted.json` were written from a seed by a synthetic
+trace generator, which this repository does not hold.
 
 - `facts.json`: the per-process aggregates the map reads (`cledion.map_facts` 1.0.0), seventeen
   made-up processes, each built to raise exactly the flags it names and to rank as it says.
@@ -17,5 +15,4 @@ generator, under its option for the kit's map, from a seed:
   text), so that a change of wording in `money/` leaves it alone and a changed figure does not.
 
 `src/map/planted.rs` holds the map to them, and its output, cut that way, to `map.json` byte for
-byte; `example/traces/tests/test_map_planted.py` holds the first two equal to the generator's
-output.
+byte.

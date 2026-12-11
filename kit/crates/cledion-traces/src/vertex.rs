@@ -11,12 +11,13 @@
 //! they name a prompt, a user or a session; a partner model's raw request has none, but an
 //! Anthropic body's `metadata.user_id` is read. A failed call is logged without a response and
 //! without an error code, so it reads as a call without output. Logging may be sampled,
-//! so counts can be a share of the calls.
+//! so counts can be a share of the calls. A streamed call (`streamGenerateContent`,
+//! `streamRawPredict`) is logged as the list of its chunks or events, read as one response.
 
 use cledion_redact::PrivacyLevel;
 use serde_json::Value;
 
-use crate::bodies::{parsed, request, response};
+use crate::bodies::{folded, parsed, request, response};
 use crate::normal::{finish, parse_time, Call};
 use crate::{Pseudonymiser, TraceRow};
 
@@ -42,6 +43,15 @@ fn first_payload(v: Option<&Value>) -> Option<Value> {
     }
 }
 
+/// A response: one body, or a streamed call's list of chunks or events folded into one
+/// ([`folded`]).
+fn response_body(v: Option<&Value>) -> Option<Value> {
+    match v? {
+        Value::Array(items) => Some(folded(Value::Array(items.clone()))),
+        other => parsed(Some(other)).map(folded),
+    }
+}
+
 /// The model call in one exported row, redacted; `None` without a request id or time.
 pub fn row(r: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Option<TraceRow> {
     let id = match r.get("request_id")? {
@@ -58,7 +68,7 @@ pub fn row(r: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Option<Tra
     let req_body =
         parsed(r.get("full_request")).or_else(|| first_payload(r.get("request_payload")));
     let res_body =
-        parsed(r.get("full_response")).or_else(|| first_payload(r.get("response_payload")));
+        response_body(r.get("full_response")).or_else(|| response_body(r.get("response_payload")));
     let req = req_body.as_ref().map(request).unwrap_or_default();
     let res = res_body
         .as_ref()
@@ -275,6 +285,53 @@ mod tests {
         let mut answered = gemini(json!({}));
         answered["full_response"] = json!({"error": {"code": 429, "message": "x"}});
         assert!(row(&answered, &p, PrivacyLevel::Standard).unwrap().is_error);
+    }
+
+    /// A streamed call (Gemini's `streamGenerateContent`, Claude's `streamRawPredict`) is logged
+    /// as the list of its chunks or events: its answer is their text joined, its tokens the last
+    /// usage given, and its model and start the first chunk's.
+    #[test]
+    fn a_streamed_call_is_read_from_all_its_chunks() {
+        let p = Pseudonymiser::new([4; 32]);
+        let gemini = json!({"logging_time": "2026-11-30 12:00:03.539 UTC", "request_id": "81",
+            "model": "projects/p/locations/europe-west4/publishers/google/models/gemini-3.8-flash",
+            "api_method": "streamGenerateContent",
+            "full_request": {"contents": [{"role": "user", "parts": [{"text": "Invoice or offer?"}]}]},
+            "full_response": [
+                {"candidates": [{"content": {"role": "model", "parts": [{"text": "in"}]}}],
+                    "modelVersion": "gemini-3.8-flash", "createTime": "2026-11-30T12:00:01.000000Z"},
+                {"candidates": [{"content": {"role": "model", "parts": [{"text": "voice"}]}}]},
+                {"candidates": [{"content": {"role": "model", "parts": [{"text": ""}]},
+                    "finishReason": "STOP"}],
+                    "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 2}}]});
+        let r = row(&gemini, &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!((r.tokens_in, r.tokens_out), (Some(12), Some(2)));
+        assert_eq!(r.output_json.as_deref(), Some("\"invoice\""));
+        assert_eq!(r.model.as_deref(), Some("gemini-3.8-flash"));
+        assert_eq!(r.started_at, "2026-11-30T12:00:01Z");
+
+        let event = |e: Value| Value::String(e.to_string());
+        let claude = json!({"logging_time": "2026-11-30T12:00:01Z", "request_id": "82",
+            "model": "projects/p/locations/europe-west1/publishers/anthropic/models/claude-sonnet-5-5",
+            "api_method": "streamRawPredict",
+            "request_payload": ["{\"messages\":[{\"role\":\"user\",\"content\":\"Late parcel\"}]}"],
+            "response_payload": [
+                event(json!({"type": "message_start", "message": {"model": "claude-sonnet-5-5",
+                    "usage": {"input_tokens": 9, "output_tokens": 1}}})),
+                event(json!({"type": "content_block_start", "index": 0,
+                    "content_block": {"type": "text", "text": ""}})),
+                event(json!({"type": "content_block_delta", "index": 0,
+                    "delta": {"type": "text_delta", "text": "deli"}})),
+                Value::String(format!("event: content_block_delta\ndata: {}",
+                    json!({"type": "content_block_delta", "index": 0,
+                        "delta": {"type": "text_delta", "text": "very"}}))),
+                event(json!({"type": "content_block_stop", "index": 0})),
+                event(json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+                    "usage": {"output_tokens": 3}})),
+                event(json!({"type": "message_stop"}))]});
+        let r = row(&claude, &p, PrivacyLevel::Standard).unwrap();
+        assert_eq!((r.tokens_in, r.tokens_out), (Some(9), Some(3)));
+        assert_eq!(r.output_json.as_deref(), Some("\"delivery\""));
     }
 
     #[test]

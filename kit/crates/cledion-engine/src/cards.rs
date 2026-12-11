@@ -3,7 +3,7 @@
 //! model the caller passes in.
 
 use cledion_db::{CardDraftRow, CardPatch, ProcessCard, TraceSample};
-use cledion_llm::Provider;
+use cledion_llm::{JsonRequest, Provider};
 use cledion_redact::PrivacyLevel;
 use cledion_structure::{CardEstimate, CARD_SAMPLE};
 
@@ -16,6 +16,16 @@ const PROMPT_LEVEL: PrivacyLevel = PrivacyLevel::Strict;
 
 /// `drafted_with` of a card written from the empty template, not by a model.
 const TEMPLATE: &str = "template";
+
+/// A card draft before it is sent: the request exactly as it leaves, what it is expected to cost,
+/// what the one more request sent when the answer cannot be read adds to the request's user text,
+/// and the sample it was made from.
+pub struct CardPlan {
+    pub request: JsonRequest,
+    pub estimate: CardEstimate,
+    pub repair: &'static str,
+    samples: Vec<TraceSample>,
+}
 
 impl Engine {
     fn sample_or_refuse(&self, process_key: &str) -> Result<Vec<TraceSample>> {
@@ -58,6 +68,19 @@ impl Engine {
         ))
     }
 
+    /// What a draft of the card on `model` sends, exactly, and is expected to cost: for a
+    /// preview the person approves before anything is sent.
+    pub fn card_plan(&self, process_key: &str, model: &str) -> Result<CardPlan> {
+        let samples = self.sample_or_refuse(process_key)?;
+        let label = cledion_traces::process_label(process_key);
+        Ok(CardPlan {
+            request: cledion_structure::card_request(&label, &samples, PROMPT_LEVEL),
+            estimate: cledion_structure::estimate_card(model, &label, &samples, PROMPT_LEVEL),
+            repair: cledion_structure::REPAIR,
+            samples,
+        })
+    }
+
     /// Drafts the card with `provider` and stores it as a draft. A card drafted again keeps its
     /// data rights, which only a person sets.
     pub async fn draft_card(
@@ -65,19 +88,27 @@ impl Engine {
         process_key: &str,
         provider: &dyn Provider,
     ) -> Result<ProcessCard> {
-        let samples = self.sample_or_refuse(process_key)?;
+        let plan = self.card_plan(process_key, provider.model())?;
+        self.draft_card_planned(process_key, plan, provider).await
+    }
+
+    /// Drafts the card by sending `plan`'s request, as [`Engine::card_plan`] made it, and stores
+    /// it as a draft.
+    pub async fn draft_card_planned(
+        &self,
+        process_key: &str,
+        plan: CardPlan,
+        provider: &dyn Provider,
+    ) -> Result<ProcessCard> {
+        let samples = plan.samples;
         tracing::info!(target: "cledion::cards", samples = samples.len(), "card draft started");
-        let draft = cledion_structure::draft_card(
-            provider,
-            &cledion_traces::process_label(process_key),
-            &samples,
-            PROMPT_LEVEL,
-        )
-        .await
-        .map_err(|e| {
-            tracing::warn!(target: "cledion::cards", code = e.code(), "card draft failed");
-            EngineError::refused(e.code(), "the model could not draft the card")
-        })?;
+        let draft =
+            cledion_structure::draft_card_from(provider, plan.request, &samples, PROMPT_LEVEL)
+                .await
+                .map_err(|e| {
+                    tracing::warn!(target: "cledion::cards", code = e.code(), "card draft failed");
+                    EngineError::refused(e.code(), "the model could not draft the card")
+                })?;
         Ok(self.db.save_card_draft(process_key, &draft)?)
     }
 

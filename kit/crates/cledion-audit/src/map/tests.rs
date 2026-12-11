@@ -44,6 +44,7 @@ fn facts(processes: Vec<ProcessFacts>) -> MapFacts {
         schema_version: facts::SCHEMA_VERSION.into(),
         read_at: "2026-11-30T00:00:00Z".into(),
         covered_days: 30.0,
+        month_hours: None,
         processes,
     }
 }

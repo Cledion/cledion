@@ -2,8 +2,9 @@
 the collector writes the file; the file has the shape the kit's reader needs, no secret, and the
 same calls as the committed golden file.
 
-Needs Docker (``CLEDION_CAPTURE_DOCKER=1``, else skipped) and then fails without the app's own
-environment, installed from ``capture/app/requirements.txt`` with ``--require-hashes``:
+Needs Docker (``CLEDION_CAPTURE_DOCKER=1``) or the collector binary (``CLEDION_CAPTURE_COLLECTOR``),
+else skipped, and then fails without the app's own environment, installed from
+``capture/app/requirements.txt`` with ``--require-hashes``:
 ``CLEDION_CAPTURE_PYTHON`` names its Python. ``CLEDION_CAPTURE_WRITE_GOLDEN=1`` writes the
 run's file over the golden one, once the run has passed every other check.
 """
@@ -26,9 +27,10 @@ from capture.tests.harness import (
     EXPECTED_ERRORS,
     GOLDEN,
     REPO,
+    SKIPPED,
     WAIT_SECONDS,
     collector,
-    docker_enabled,
+    collector_enabled,
     read_lines,
     wait_until,
 )
@@ -37,9 +39,7 @@ from capture.tests.shape import calls, lines, problems, projection, secrets_left
 PYTHON_ENV: Final = "CLEDION_CAPTURE_PYTHON"
 APP_SECONDS: Final = 120
 
-pytestmark = pytest.mark.skipif(
-    not docker_enabled(), reason="needs Docker: CLEDION_CAPTURE_DOCKER=1"
-)
+pytestmark = pytest.mark.skipif(not collector_enabled(), reason=SKIPPED)
 
 
 def app_environment(process: str, otlp_http: str, base_url: str) -> dict[str, str]:
@@ -62,7 +62,7 @@ def app_environment(process: str, otlp_http: str, base_url: str) -> dict[str, st
 
 
 def _run_app(process: str, otlp_http: str, base_url: str) -> str:
-    assert os.environ.get(PYTHON_ENV), f"with Docker on, {PYTHON_ENV} must name the app's Python"
+    assert os.environ.get(PYTHON_ENV), f"{PYTHON_ENV} must name the app's Python"
     python = Path(os.environ[PYTHON_ENV])
     done = subprocess.run(
         [str(python.parent / "opentelemetry-instrument"), str(python), "-m", "capture.app.run"]

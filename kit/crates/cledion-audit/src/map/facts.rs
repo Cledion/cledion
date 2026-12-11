@@ -2,9 +2,11 @@
 //! from the inventory and its traces. Counts and lengths about processes and models only: no user,
 //! session or person appears in any of them.
 //!
-//! The facts count a month as 30 days, as the inventory does; the money model's month is
-//! `hours_a_month` hours (730 by default). `in_money_months` turns every 30-day figure into that
-//! month once, at the map's entry, so every figure the map states is a money model's month.
+//! Every figure a month the facts hold is in the month `month_hours` names: the money model's
+//! month (`hours_a_month` hours, 730 by default), as the kit counts them since 0.1.3. Facts that
+//! name no month count it as 30 days, as the store's inventory does; `in_money_months` turns them
+//! into the money model's month once, at the map's entry, so every figure the map states is that
+//! month, and every page gives the inventory's 30-day costs in it through [`in_money_month`].
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -37,6 +39,10 @@ pub struct MapFacts {
     pub read_at: String,
     /// The days the traces cover inside the window, which the per-week counts divide by.
     pub covered_days: f64,
+    /// The hours of the month every figure a month here is in: the money model's month. Absent,
+    /// a month is 30 days (720 hours), as the store's inventory counts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month_hours: Option<f64>,
     pub processes: Vec<ProcessFacts>,
 }
 
@@ -59,7 +65,8 @@ pub enum OutputKind {
 pub struct ModelUse {
     pub model: String,
     pub calls: u64,
-    /// Its cost per 30 days at the observed rate; `None` when no call has a known cost.
+    /// Its cost a month at the observed rate, in the facts' month; `None` when no call has a
+    /// known cost.
     #[serde(default)]
     pub monthly_cost_usd: Option<f64>,
 }
@@ -108,13 +115,14 @@ pub struct ProcessFacts {
     pub media_input: bool,
     /// Calls with input and output both recorded, the cases a test set could hold.
     pub usable_cases: u64,
-    /// Requests per 30 days at the observed rate.
+    /// Requests a month at the observed rate, in the facts' month.
     pub requests_month: f64,
     /// The busiest minute's requests, a second.
     pub peak_rps: f64,
     #[serde(default)]
     pub latency_p95_ms: Option<f64>,
-    /// Cost per 30 days at the observed rate; `None` when no call has a known cost.
+    /// Cost a month at the observed rate, in the facts' month; `None` when no call has a known
+    /// cost.
     #[serde(default)]
     pub monthly_cost_usd: Option<f64>,
     /// The input tokens' part of `monthly_cost_usd`, when the source tells it apart.
@@ -177,14 +185,28 @@ pub struct CallsLeftOut {
     pub reasons: Vec<LeftOutWhy>,
 }
 
-/// The facts with every 30-day figure (requests and costs a month) turned into the money model's
-/// month of `hours_a_month` hours.
-pub(crate) fn in_money_months(f: &MapFacts, hours_a_month: f64) -> MapFacts {
-    let per_30_days = hours_a_month / (30.0 * 24.0);
-    let scale = |x: Option<f64>| x.map(|usd| usd * per_30_days);
+/// A figure per 30 days at the window's rate (the store's month) in the money model's month of
+/// `hours_a_month` hours, the one month every page shows.
+pub fn in_money_month(per_30_days: f64, hours_a_month: f64) -> f64 {
+    per_30_days * (hours_a_month / (30.0 * 24.0))
+}
+
+/// The month every page names beside a cost a month: `730 hours`.
+pub fn month_words(hours_a_month: f64) -> String {
+    format!("{hours_a_month} hours")
+}
+
+/// The facts with every figure a month (requests and costs) in the money model's month of
+/// `hours_a_month` hours, from the month they name (30 days when they name none); facts in that
+/// month already come back as they are.
+pub fn in_money_months(f: &MapFacts, hours_a_month: f64) -> MapFacts {
+    let from = f.month_hours.unwrap_or(30.0 * 24.0);
+    let to = |x: f64| x * (hours_a_month / from);
+    let scale = |x: Option<f64>| x.map(to);
     let mut out = f.clone();
+    out.month_hours = Some(hours_a_month);
     for p in &mut out.processes {
-        p.requests_month *= per_30_days;
+        p.requests_month = to(p.requests_month);
         p.monthly_cost_usd = scale(p.monthly_cost_usd);
         p.monthly_input_cost_usd = scale(p.monthly_input_cost_usd);
         for m in &mut p.models {
@@ -202,6 +224,13 @@ pub(crate) fn rfc3339(s: &str) -> Option<time::OffsetDateTime> {
 pub fn check(f: &MapFacts) -> Result<(), MapError> {
     if f.kind != KIND || f.schema_version != SCHEMA_VERSION {
         return Err(bad(format!("the facts must be {KIND} {SCHEMA_VERSION}")));
+    }
+    if f.month_hours
+        .is_some_and(|h| !(h.is_finite() && h > 0.0 && h <= 744.0))
+    {
+        return Err(bad(
+            "the facts' month must be above 0 and at most 744 hours",
+        ));
     }
     if rfc3339(&f.read_at).is_none() {
         return Err(bad("read_at must be an RFC 3339 time"));

@@ -67,9 +67,9 @@
   ],
   "drafted_with": "anthropic:claude-sonnet-5-5",
   "prompt_sha": "c2e40385a6b0e87574929977a519852958c3cb0f20e8ad4a14ce8ae417a3b895",
-  "tokens_in": 2421,
-  "tokens_out": 175,
-  "cost_usd": 0.006592,
+  "tokens_in": 3031,
+  "tokens_out": 238,
+  "cost_usd": 0.008442,
   "drafted_at": "<store time>",
   "confirmed_at": null,
   "updated_at": "<store time>"

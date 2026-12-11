@@ -146,9 +146,12 @@ pub async fn run(audit: Audit, engine: Engine) -> Outcome<Done> {
 async fn run_for(listener: TcpListener, app: App) -> Outcome<Done> {
     let (port, minutes) = (app.port, app.idle.as_secs() / 60);
     let app = Arc::new(app);
+    // Each person's address, on stderr while the page runs and in the result when it stops.
+    let mut desks = Vec::new();
     for desk in &app.desks {
         if let Some(url) = app.url(desk) {
             eprintln!("the review page for {}: {url}", desk.person.name());
+            desks.push(json!({"person": desk.person.name(), "address": url}));
         }
     }
     eprintln!(
@@ -160,6 +163,7 @@ async fn run_for(listener: TcpListener, app: App) -> Outcome<Done> {
         result: json!({
             "address": "127.0.0.1",
             "port": port,
+            "desks": desks,
             "stopped": "idle_timeout",
             "idle_minutes": minutes,
         }),

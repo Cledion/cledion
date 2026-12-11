@@ -5,9 +5,11 @@ use std::path::Path;
 
 use cledion_db::TraceSourceRow;
 use cledion_engine::{ApiSource, Engine, EngineError, FileImport, ImportSummary, PullProgress};
+use cledion_traces::files::SkippedFile;
 use cledion_traces::SourceKind;
 use serde::Serialize;
 use serde_json::json;
+use time::format_description::well_known::Rfc3339;
 use zeroize::Zeroize;
 
 use crate::cli::ReadArgs;
@@ -54,6 +56,20 @@ struct FileCounts {
     calls: usize,
     inserted: usize,
     cleared: usize,
+    /// Each file that could not be read, with why.
+    skipped: Vec<SkippedFile>,
+    /// Links under the source's folder, not followed.
+    links: usize,
+    /// Folders past the depth limit, not entered.
+    too_deep: usize,
+    /// Calls left out for want of a usable start time or span id.
+    unusable_calls: usize,
+    /// Calls read whose start time is in seconds, milliseconds or microseconds.
+    other_time_units: usize,
+    /// Calls dated after the clock: stored, and kept out of the window until their time.
+    future_dated: usize,
+    /// Files passed over as unchanged since the source's last complete read.
+    unchanged_files: usize,
 }
 
 impl From<ImportSummary> for FileCounts {
@@ -65,8 +81,29 @@ impl From<ImportSummary> for FileCounts {
             calls: s.calls,
             inserted: s.inserted,
             cleared: s.cleared,
+            skipped: s.skipped,
+            links: s.links,
+            too_deep: s.too_deep,
+            unusable_calls: s.unusable_calls,
+            other_time_units: s.other_time_units,
+            future_dated: s.future_dated,
+            unchanged_files: s.unchanged_files,
         }
     }
+}
+
+/// The files a read skipped, the first few named with why.
+fn skipped_named(skipped: &[SkippedFile]) -> String {
+    const NAMED: usize = 5;
+    let mut named: Vec<String> = skipped
+        .iter()
+        .take(NAMED)
+        .map(|s| format!("{}: {}", s.path.display(), s.reason))
+        .collect();
+    if skipped.len() > NAMED {
+        named.push(format!("{} more", skipped.len() - NAMED));
+    }
+    named.join("; ")
 }
 
 #[derive(Debug, Serialize)]
@@ -91,16 +128,60 @@ impl Counts {
             Counts::Files(c) => {
                 let mut line =
                     format!("{} calls in {} files, {} new", c.calls, c.files, c.inserted);
-                if c.skipped_files > 0 || c.bad_lines > 0 {
+                if c.unchanged_files > 0 {
                     line.push_str(&format!(
-                        "; {} files skipped, {} lines unreadable",
-                        c.skipped_files, c.bad_lines
+                        "; {} files unchanged since the last read, passed over",
+                        c.unchanged_files
+                    ));
+                }
+                // The files and folders that could not be read, each named with why.
+                if !c.skipped.is_empty() {
+                    line.push_str(&format!(
+                        "; {} skipped ({})",
+                        c.skipped.len(),
+                        skipped_named(&c.skipped)
+                    ));
+                }
+                if c.bad_lines > 0 {
+                    line.push_str(&format!("; {} lines unreadable", c.bad_lines));
+                }
+                if c.unusable_calls > 0 {
+                    line.push_str(&format!(
+                        "; {} calls without a usable start time or span id, left out",
+                        c.unusable_calls
+                    ));
+                }
+                if c.other_time_units > 0 {
+                    line.push_str(&format!(
+                        "; {} calls stamped in seconds, milliseconds or microseconds, read as such",
+                        c.other_time_units
+                    ));
+                }
+                if c.links > 0 {
+                    line.push_str(&format!("; {} links not followed", c.links));
+                }
+                if c.too_deep > 0 {
+                    line.push_str(&format!(
+                        "; {} folders past the depth limit not entered",
+                        c.too_deep
+                    ));
+                }
+                if c.future_dated > 0 {
+                    line.push_str(&format!(
+                        "; {} dated after the window's end, kept out of it",
+                        c.future_dated
                     ));
                 }
                 line
             }
             Counts::Pulled(p) => {
                 let mut line = format!("{} fetched, {} new", p.fetched, p.inserted);
+                if p.experiments_left_out > 0 {
+                    line.push_str(&format!(
+                        "; {} experiment projects (a dataset's evaluation runs) left out",
+                        p.experiments_left_out
+                    ));
+                }
                 if p.future_dated > 0 {
                     line.push_str(&format!(
                         "; {} dated after the window's end, kept out of it",
@@ -142,16 +223,27 @@ impl Reset {
         }
     }
 
-    fn said(&self) -> Option<String> {
+    /// What the reset means for the pull after it, which reads the window from `window_start`:
+    /// the traces between the point it cleared and that start are not read when the point is
+    /// before it; otherwise nothing is missed.
+    fn said(&self, window_start: &str) -> Option<String> {
         let at = self.resume_reset_at.as_deref()?;
-        let from = self
-            .resume_reset_from
-            .as_deref()
-            .unwrap_or("no earlier pull");
-        Some(format!(
-            "its resume point was reset at {at}: traces from {from} to that pull's window start \
-             may not be read"
-        ))
+        let parse = |t: &str| time::OffsetDateTime::parse(t, &Rfc3339).ok();
+        let missed = self.resume_reset_from.as_deref().filter(|from| {
+            parse(from)
+                .zip(parse(window_start))
+                .is_some_and(|(f, w)| f < w)
+        });
+        Some(match missed {
+            Some(from) => format!(
+                "its resume point was reset at {at}: traces that started between {from} and \
+                 {window_start}, the window's start, are not read"
+            ),
+            None => format!(
+                "its resume point was reset at {at}: the next pull reads the window from its \
+                 start, {window_start}"
+            ),
+        })
     }
 }
 
@@ -174,8 +266,9 @@ fn reset_resume(engine: &Engine, sources: &[Source], number: usize) -> Outcome<O
     })?;
     let row = engine.reset_resume_point(&row.id)?;
     let reset = Reset::of(Some(&row));
+    let window_start = engine.window_start()?;
     Ok(reset
-        .said()
+        .said(&window_start)
         .map(|said| format!("source {number} ({}): {said}", source.kind().as_db())))
 }
 
@@ -186,9 +279,14 @@ fn with_note(failure: Failure, note: Option<&str>) -> Failure {
         return failure;
     };
     match failure {
-        Failure::Refused { code, message } => Failure::Refused {
+        Failure::Refused {
+            code,
+            message,
+            details,
+        } => Failure::Refused {
             code,
             message: format!("{message}; {note}"),
+            details,
         },
         Failure::Usage { code, message } => Failure::Usage {
             code,
@@ -223,7 +321,13 @@ fn content_held(engine: &Engine, content: Content, sources: &[Source]) -> Outcom
     }
     let mut named = Vec::new();
     for (i, source) in sources.iter().enumerate() {
-        if let Some(calls) = stored(engine, source)?.and_then(|row| held.remove(&row.id)) {
+        // A trace service whose address the tool may not call has no row: it was never read.
+        let row = match stored(engine, source) {
+            Ok(row) => row,
+            Err(e) if e.code() == "host_not_allowed" => None,
+            Err(e) => return Err(e),
+        };
+        if let Some(calls) = row.and_then(|row| held.remove(&row.id)) {
             named.push(format!(
                 "{calls} from source {} ({})",
                 i + 1,
@@ -251,8 +355,15 @@ fn stored(engine: &Engine, source: &Source) -> Outcome<Option<TraceSourceRow>> {
             .into_iter()
             .find(|s| s.kind == kind.as_db() && s.name == *name),
         Source::Api { kind, host, .. } => {
-            let base =
-                cledion_traces::source_base(host).map_err(cledion_engine::EngineError::from)?;
+            // The address is not quoted back: one that breaks the rule may hold a password.
+            let base = cledion_traces::source_base(host).map_err(|_| {
+                refused(
+                    "host_not_allowed",
+                    "its host in audit.toml is not one the tool may call: a trace service's \
+                     address starts with https:// (http:// only for 127.0.0.1 or localhost) and \
+                     holds no user name, password, path, query or fragment",
+                )
+            })?;
             let secret_ref = source.secret_ref();
             rows.into_iter().find(|s| {
                 s.kind == kind.as_db()
@@ -263,20 +374,52 @@ fn stored(engine: &Engine, source: &Source) -> Outcome<Option<TraceSourceRow>> {
     })
 }
 
+/// A file source's path as a refusal names it, with the Windows form of a path Git Bash wrote
+/// (`/c/Users/...` is `c:/Users/...`), which a Windows program cannot read as given.
+pub(crate) fn path_words(given: &str) -> String {
+    let mut said = format!("the path in audit.toml is {given}");
+    let bytes = given.as_bytes();
+    let git_bash =
+        bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b'/';
+    if git_bash {
+        said.push_str(&format!(
+            "; if that is Git Bash's way of writing a Windows path, write it as {}:{} instead",
+            given[1..2].to_ascii_lowercase(),
+            &given[2..]
+        ));
+    }
+    said
+}
+
 fn read_files(
     engine: &Engine,
     kind: SourceKind,
     name: &str,
-    path: &Path,
+    (path, given): (&Path, &str),
     id: Option<String>,
 ) -> Outcome<Counts> {
-    let summary = engine.import_trace_files(&FileImport {
-        kind: kind.as_db().to_string(),
-        source_id: id,
-        name: name.to_string(),
-        path: path.to_path_buf(),
-        consent: true,
-    })?;
+    let summary = engine
+        .import_trace_files(&FileImport {
+            kind: kind.as_db().to_string(),
+            source_id: id,
+            name: name.to_string(),
+            path: path.to_path_buf(),
+            consent: true,
+        })
+        .map_err(Failure::from)
+        .map_err(|e| match e {
+            // A path that cannot be read, or holds no trace file, is named.
+            Failure::Refused {
+                code,
+                message,
+                details,
+            } if code == "unreadable" || code == "no_files" => Failure::Refused {
+                message: format!("{message}: {}", path_words(given)),
+                code,
+                details,
+            },
+            other => other,
+        })?;
     Ok(Counts::Files(summary.into()))
 }
 
@@ -330,41 +473,78 @@ async fn pull(
     let finished = engine.finish_pull(&pull, pulled.as_ref().err().map(|e| e.code()));
     let progress = pulled?;
     finished?;
+    // A service that holds no call is "no traces yet", as a folder of files with none is: an
+    // empty project, or keys that reach another project.
+    if engine.trace_source(&row.id)?.trace_count == 0 {
+        return Err(refused(
+            "no_calls",
+            "the service holds no model call since the window's start: check that the keys \
+             reach the project that records the calls, or, if nothing is recorded yet, see \
+             Traces in the README",
+        ));
+    }
     Ok(Counts::Pulled(progress))
+}
+
+/// The refusal of `read` and `probe` when `audit.toml` names no source.
+pub fn no_sources() -> Failure {
+    refused(
+        "no_sources",
+        "audit.toml names no source: add a [[source]] (see its header)",
+    )
 }
 
 pub async fn run(audit: &Audit, engine: &Engine, offline: bool, args: &ReadArgs) -> Outcome<Done> {
     let sources = audit.config.sources(audit.folder.root())?;
     if sources.is_empty() {
-        return Err(refused(
-            "no_sources",
-            "audit.toml names no source: add a [[source]] (see its header)",
-        ));
+        return Err(no_sources());
     }
     let reset_now = match args.reset_resume {
         Some(number) => reset_resume(engine, &sources, number)?,
         None => None,
     };
-    if let Some(line) = &reset_now {
-        eprintln!("read: {line}");
-    }
     let mut results = Vec::new();
     let mut lines = Vec::new();
+    // Said once, on the read that resets; the result keeps recording it on every read.
+    if let Some(line) = &reset_now {
+        eprintln!("read: {line}");
+        lines.push(line.clone());
+    }
     let mut first_failure: Option<Failure> = None;
+    // A refusal names its source.
+    let named = |index: usize, kind: &str, e: Failure| match e {
+        Failure::Refused {
+            code,
+            message,
+            details,
+        } => Failure::Refused {
+            code: code_of(&code),
+            message: format!("source {index} ({kind}): {message}"),
+            details,
+        },
+        other => other,
+    };
     for (i, source) in sources.iter().enumerate() {
         let index = i + 1;
         let kind = source.kind().as_db();
         let row = match stored(engine, source) {
             Ok(row) => row,
+            // Under --offline a trace service is skipped below, its address never used: the
+            // check is for a run that calls it. Any other refusal (the store's) still stops it.
+            Err(e)
+                if offline
+                    && matches!(source, Source::Api { .. })
+                    && e.code() == "host_not_allowed" =>
+            {
+                None
+            }
             Err(e) => {
-                first_failure.get_or_insert(e);
+                eprintln!("read: source {index} ({kind}): refused: {}", e.code());
+                first_failure.get_or_insert(named(index, kind, e));
                 continue;
             }
         };
         let reset = Reset::of(row.as_ref());
-        if let Some(said) = reset.said() {
-            lines.push(format!("source {index} ({kind}): {said}"));
-        }
         // The store holds the consent audit.toml gives now, withdrawn as well as given.
         if let Some(row) = &row {
             if let Err(e) = engine.set_consent(&row.id, source.consent()) {
@@ -375,14 +555,26 @@ pub async fn run(audit: &Audit, engine: &Engine, offline: bool, args: &ReadArgs)
         let outcome = if !source.consent() {
             Err(refused(
                 "consent_required",
-                "audit.toml does not give this source's consent (consent = true)",
+                "audit.toml does not give this source's consent (consent = true); the calls \
+                 read from it before are deleted from the store",
             ))
         } else {
             match source {
                 Source::Files {
-                    kind, name, path, ..
-                } => no_link_in_path(path)
-                    .and_then(|()| read_files(engine, *kind, name, path, row.map(|r| r.id))),
+                    kind,
+                    name,
+                    path,
+                    given,
+                    ..
+                } => no_link_in_path(path).and_then(|()| {
+                    read_files(
+                        engine,
+                        *kind,
+                        name,
+                        (path.as_path(), given.as_str()),
+                        row.map(|r| r.id),
+                    )
+                }),
                 Source::Api { .. } if offline => {
                     results.push(SourceRead {
                         source: index,
@@ -415,13 +607,7 @@ pub async fn run(audit: &Audit, engine: &Engine, offline: bool, args: &ReadArgs)
             }
             Err(e) => {
                 eprintln!("read: source {index} ({kind}): refused: {}", e.code());
-                first_failure.get_or_insert(match e {
-                    Failure::Refused { code, message } => Failure::Refused {
-                        code: code_of(&code),
-                        message: format!("source {index} ({kind}): {message}"),
-                    },
-                    other => other,
-                });
+                first_failure.get_or_insert(named(index, kind, e));
             }
         }
     }
@@ -462,4 +648,42 @@ pub async fn run(audit: &Audit, engine: &Engine, offline: bool, args: &ReadArgs)
         }),
         lines,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cledion_traces::files::SkippedFile;
+
+    /// A file source's line names what the read could not read, and what it read in another
+    /// unit or keeps out of the window.
+    #[test]
+    fn a_file_read_names_what_it_could_not_read() {
+        let counts = Counts::Files(FileCounts {
+            files: 3,
+            skipped_files: 1,
+            bad_lines: 2,
+            calls: 20,
+            inserted: 20,
+            cleared: 0,
+            skipped: vec![SkippedFile {
+                path: "traces/broken.json.gz".into(),
+                reason: "a broken gzip stream".into(),
+            }],
+            links: 1,
+            too_deep: 0,
+            unusable_calls: 2,
+            other_time_units: 3,
+            future_dated: 1,
+            unchanged_files: 4,
+        });
+        assert_eq!(
+            counts.said(),
+            "20 calls in 3 files, 20 new; 4 files unchanged since the last read, passed over; \
+             1 skipped (traces/broken.json.gz: a broken gzip \
+             stream); 2 lines unreadable; 2 calls without a usable start time or span id, left \
+             out; 3 calls stamped in seconds, milliseconds or microseconds, read as such; 1 links \
+             not followed; 1 dated after the window's end, kept out of it"
+        );
+    }
 }

@@ -16,6 +16,63 @@ use time::{Duration, OffsetDateTime};
 use crate::types::{DbText as _, PrivacyLevel, ReadStatus, StoredContent};
 use crate::{new_id, now_iso, text_enum, Db, DbError};
 
+/// How far back from the newest trace of the last complete pull the next pull starts. A call
+/// reaches a trace service when it ends, or when its exporter flushes, so one that started before
+/// that trace can arrive after the pull; the store keeps each call once, so the calls read again
+/// are not stored twice. A call that arrives later still is read only after a resume reset.
+pub const PULL_OVERLAP: Duration = Duration::hours(1);
+
+/// What a file source's last complete read found of one of its files: a read again
+/// passes over a file whose size, modified time, content hash and read settings are the same.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileStamp {
+    pub path: String,
+    pub size: i64,
+    /// Nanoseconds since 1970.
+    pub modified_ns: i64,
+    pub sha256: String,
+    /// The settings the file was read with (the reader's version, privacy level and content).
+    pub settings: String,
+}
+
+/// The newest of these start times by time, not by text: RFC 3339 times with more or fewer
+/// fraction digits, or with an offset, do not sort as text in time order. A time that does not
+/// parse is passed over, unless none parses, when the greatest as text is kept as before.
+pub fn newest_start<'a>(times: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut by_time: Option<(OffsetDateTime, &'a str)> = None;
+    let mut by_text: Option<&'a str> = None;
+    for t in times {
+        by_text = by_text.max(Some(t));
+        if let Ok(at) = OffsetDateTime::parse(t, &Rfc3339) {
+            if by_time.is_none_or(|(newest, _)| at > newest) {
+                by_time = Some((at, t));
+            }
+        }
+    }
+    by_time.map(|(_, t)| t).or(by_text)
+}
+
+/// Where a pull starts after a complete one whose newest trace started at `until`:
+/// [`PULL_OVERLAP`] before it, but not before `window_start` unless `until` already is. Times
+/// that do not parse are left as they are.
+fn overlapped(until: &str, window_start: &str) -> String {
+    let parse = |t: &str| OffsetDateTime::parse(t, &Rfc3339).ok();
+    let Some(at) = parse(until) else {
+        return until.to_string();
+    };
+    let floor = parse(window_start).map_or(at, |w| w.min(at));
+    let from = (at - PULL_OVERLAP).max(floor);
+    if from == at {
+        return until.to_string();
+    }
+    if parse(window_start) == Some(from) {
+        return window_start.to_string();
+    }
+    from.to_offset(time::UtcOffset::UTC)
+        .format(&Rfc3339)
+        .unwrap_or_else(|_| until.to_string())
+}
+
 /// SQL for a trace's process: the prompt name (every version is one process), else the key
 /// stored at intake. Rows from before prompt versions were folded together group the same.
 pub(crate) const PROCESS: &str = "CASE WHEN prompt_name IS NOT NULL AND prompt_name != '' \
@@ -31,7 +88,10 @@ pub struct ProcessRow {
     pub requests_per_day: f64,
     pub tokens_in_avg: Option<f64>,
     pub tokens_out_avg: Option<f64>,
-    /// Cost per 30 days at the observed rate; `None` when no call has a known cost.
+    /// Cost a month at the observed rate, of the calls with a known cost only: a call without one
+    /// adds nothing. The store counts a month as 30 days; `map.json` gives it in the money model's
+    /// month (`hours_a_month` hours, 730 by default), as every page does. `None` when no call has
+    /// a known cost.
     pub monthly_cost_usd: Option<f64>,
     /// Share of calls whose cost is known (from the source or the price table).
     pub cost_coverage: f64,
@@ -64,6 +124,8 @@ pub struct Inventory {
     pub covered_days: f64,
     pub traces: i64,
     pub requests_per_day: f64,
+    /// The processes' costs a month, summed: per 30 days in the store, in the money model's month
+    /// in `map.json`.
     pub monthly_cost_usd: Option<f64>,
     pub processes: Vec<ProcessRow>,
 }
@@ -146,6 +208,67 @@ pub struct Written {
     pub inserted: usize,
     /// Stored rows whose content it cleared (content = none).
     pub cleared: usize,
+    /// Stored rows it filled in ([`FILLED`]): not new, and not counted in `inserted`.
+    pub filled: usize,
+}
+
+/// The columns a later read of a stored call fills when they are empty: one call's spans can
+/// reach the store in two reads (an inner span written before its outer one), and the second read
+/// has what the first lacked. A stored value is never changed. Fills come only from a row of an
+/// `otel` source with the same trace id, whose span ids are the tracers' own: another source's
+/// ids may be a company's own column, and two of its calls could share one.
+const FILLED: [&str; 14] = [
+    "provider",
+    "model",
+    "tokens_in",
+    "tokens_out",
+    "cost_usd",
+    "prompt_name",
+    "prompt_version",
+    "user_group",
+    "session_group",
+    "system_text",
+    "input_json",
+    "tools_json",
+    "output_json",
+    "input_hmac",
+];
+
+/// The content columns among them: a filled one brings its row's redactions with it.
+const FILLED_CONTENT: [&str; 4] = ["system_text", "input_json", "tools_json", "output_json"];
+
+/// The insert of one trace row, `?1` to `?29`. A row already stored (the same trace and span of
+/// the same source, the store's key) is filled in ([`FILLED`]) only when `?30` (an `otel` source) holds, its trace id is the
+/// new row's, and one of its columns is empty where the new row's is not; otherwise it is left as
+/// it is. The new row's values are those the read stores: redacted at the read's level, and
+/// without content under `content = "none"`. `RETURNING id` gives the row's id when the row was
+/// inserted or filled, and nothing when it was left: the id is the new one only for an insert.
+fn insert_sql() -> String {
+    let gap = |c: &&str| format!("(trace.{c} IS NULL AND excluded.{c} IS NOT NULL)");
+    let set: Vec<String> = FILLED
+        .iter()
+        .map(|c| format!("{c} = COALESCE(trace.{c}, excluded.{c})"))
+        .collect();
+    let content_gaps: Vec<String> = FILLED_CONTENT.iter().map(gap).collect();
+    let gaps: Vec<String> = FILLED.iter().map(gap).collect();
+    format!(
+        "INSERT INTO trace (id, schema_version, source_id, workspace_id, \
+         external_trace_id, external_span_id, process_key, prompt_name, prompt_version, \
+         span_name, provider, model, system_text, input_json, tools_json, output_json, \
+         tokens_in, tokens_out, cost_usd, latency_ms, status, split_group, \
+         redaction_count, started_at, created_at, user_group, session_group, \
+         input_hmac, read_id) VALUES \
+         (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
+         ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29) \
+         ON CONFLICT (source_id, external_trace_id, external_span_id) DO UPDATE SET {}, \
+         redaction_count = trace.redaction_count \
+         + CASE WHEN {} THEN excluded.redaction_count ELSE 0 END \
+         WHERE ?30 AND trace.external_trace_id = excluded.external_trace_id AND ({}) \
+         RETURNING id",
+        set.join(", "),
+        content_gaps.join(" OR "),
+        gaps.join(" OR "),
+    )
 }
 
 /// Rows the input fingerprint backfill reads and writes in one transaction.
@@ -312,7 +435,9 @@ impl Db {
 
     /// Stores one page of traces for a source, with or without their content. Rows already
     /// stored (same span id) are skipped. Moves `pulled_until` to the newest start time seen and
-    /// refreshes the count. Returns how many rows were new.
+    /// adds the new rows to the count, which a read's end counts again (counting every call
+    /// after each batch made a read's time grow with the square of its calls). Returns how
+    /// many rows were new.
     pub fn insert_traces(
         &self,
         source_id: &str,
@@ -405,7 +530,61 @@ impl Db {
         status: ReadStatus,
         pull_owner: Option<&str>,
     ) -> Result<bool, DbError> {
-        Ok(end_read_in(&self.conn(), id, status, pull_owner)?)
+        let mut conn = self.conn();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let ended = end_read_in(&tx, id, status, pull_owner)?;
+        tx.commit()?;
+        Ok(ended)
+    }
+
+    /// The files `source_id`'s complete reads found, by path.
+    pub fn file_stamps(&self, source_id: &str) -> Result<BTreeMap<String, FileStamp>, DbError> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT path, size, modified_ns, sha256, settings FROM read_file \
+             WHERE source_id = ?1",
+        )?;
+        let rows = stmt.query_map([source_id], |r| {
+            Ok(FileStamp {
+                path: r.get(0)?,
+                size: r.get(1)?,
+                modified_ns: r.get(2)?,
+                sha256: r.get(3)?,
+                settings: r.get(4)?,
+            })
+        })?;
+        rows.map(|row| {
+            let stamp = row?;
+            Ok((stamp.path.clone(), stamp))
+        })
+        .collect()
+    }
+
+    /// Keeps what a complete read of `source_id` found of the files it read, in place of what an
+    /// earlier read found of them.
+    pub fn record_file_stamps(&self, source_id: &str, stamps: &[FileStamp]) -> Result<(), DbError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR REPLACE INTO read_file (source_id, path, size, modified_ns, sha256, \
+                 settings, read_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )?;
+            let now = now_iso();
+            for s in stamps {
+                stmt.execute(params![
+                    source_id,
+                    s.path,
+                    s.size,
+                    s.modified_ns,
+                    s.sha256,
+                    s.settings,
+                    now
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Gives each row stored before the input fingerprint existed its fingerprint, at most
@@ -526,78 +705,100 @@ impl Db {
                 )?;
             }
         }
-        let ws: Option<String> = tx.query_row(
-            "SELECT workspace_id FROM trace_source WHERE id = ?1",
+        let (ws, kind): (Option<String>, String) = tx.query_row(
+            "SELECT workspace_id, kind FROM trace_source WHERE id = ?1",
             [source_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
+        let fills = kind == "otel";
         let now = now_iso();
-        let mut inserted = 0;
+        let (mut inserted, mut filled) = (0, 0);
         {
-            let mut stmt = tx.prepare(
-                "INSERT OR IGNORE INTO trace (id, schema_version, source_id, workspace_id, \
-                 external_trace_id, external_span_id, process_key, prompt_name, prompt_version, \
-                 span_name, provider, model, system_text, input_json, tools_json, output_json, \
-                 tokens_in, tokens_out, cost_usd, latency_ms, status, split_group, \
-                 redaction_count, started_at, created_at, user_group, session_group, \
-                 input_hmac, read_id) VALUES \
-                 (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-                 ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)",
-            )?;
+            let mut stmt = tx.prepare(&insert_sql())?;
             for t in rows {
-                inserted += stmt.execute(params![
-                    new_id(),
-                    SCHEMA_VERSION,
-                    source_id,
-                    ws,
-                    t.external_trace_id,
-                    t.external_span_id,
-                    t.process_key,
-                    t.prompt_name,
-                    t.prompt_version,
-                    t.span_name,
-                    t.provider,
-                    t.model,
-                    kept(&t.system_text),
-                    kept(&t.input_json),
-                    kept(&t.tools_json),
-                    kept(&t.output_json),
-                    t.tokens_in,
-                    t.tokens_out,
-                    t.cost_usd,
-                    t.latency_ms,
-                    if t.is_error { "error" } else { "ok" },
-                    t.split_group,
-                    t.redaction_count,
-                    t.started_at,
-                    now,
-                    t.user_group,
-                    t.session_group,
-                    t.input_json.as_deref().map(writer.fingerprint),
-                    writer.read_id,
-                ])?;
+                let id = new_id();
+                let written = stmt.query_map(
+                    params![
+                        id,
+                        SCHEMA_VERSION,
+                        source_id,
+                        ws,
+                        t.external_trace_id,
+                        t.external_span_id,
+                        t.process_key,
+                        t.prompt_name,
+                        t.prompt_version,
+                        t.span_name,
+                        t.provider,
+                        t.model,
+                        kept(&t.system_text),
+                        kept(&t.input_json),
+                        kept(&t.tools_json),
+                        kept(&t.output_json),
+                        t.tokens_in,
+                        t.tokens_out,
+                        t.cost_usd,
+                        t.latency_ms,
+                        if t.is_error { "error" } else { "ok" },
+                        t.split_group,
+                        t.redaction_count,
+                        t.started_at,
+                        now,
+                        t.user_group,
+                        t.session_group,
+                        t.input_json.as_deref().map(writer.fingerprint),
+                        writer.read_id,
+                        fills,
+                    ],
+                    |r| r.get::<_, String>(0),
+                )?;
+                // Read to the end, so the statement runs to completion.
+                let returned = written.collect::<Result<Vec<String>, _>>()?;
+                match returned.first() {
+                    Some(got) if *got == id => inserted += 1,
+                    Some(_) => filled += 1,
+                    None => {}
+                }
             }
         }
-        tx.execute(
-            if pull_owner.is_none() {
-                "UPDATE trace_source SET \
-                 trace_count = (SELECT count(*) FROM trace WHERE source_id = ?1), \
-                 pulled_until = (SELECT max(started_at) FROM trace WHERE source_id = ?1), \
-                 updated_at = ?2 WHERE id = ?1"
-            } else {
-                "UPDATE trace_source SET \
-                 trace_count = (SELECT count(*) FROM trace WHERE source_id = ?1), \
-                 updated_at = ?2 WHERE id = ?1"
-            },
-            params![source_id, now],
-        )?;
+        if pull_owner.is_none() {
+            // The newest start by time ([`newest_start`]): the one stored before, or this batch's.
+            let before: Option<String> = tx.query_row(
+                "SELECT pulled_until FROM trace_source WHERE id = ?1",
+                [source_id],
+                |r| r.get(0),
+            )?;
+            let newest = newest_start(
+                before
+                    .as_deref()
+                    .into_iter()
+                    .chain(rows.iter().map(|r| r.started_at.as_str())),
+            )
+            .map(str::to_string);
+            tx.execute(
+                "UPDATE trace_source SET trace_count = trace_count + ?4, \
+                 pulled_until = ?3, updated_at = ?2 WHERE id = ?1",
+                params![source_id, now, newest, count_of(inserted)],
+            )?;
+        } else {
+            tx.execute(
+                "UPDATE trace_source SET trace_count = trace_count + ?3, \
+                 updated_at = ?2 WHERE id = ?1",
+                params![source_id, now, count_of(inserted)],
+            )?;
+        }
         tx.commit()?;
-        Ok(Some(Written { inserted, cleared }))
+        Ok(Some(Written {
+            inserted,
+            cleared,
+            filled,
+        }))
     }
 
     /// Where a pull of the source starts, kept in `pull_cursor` until the pull completes: the
-    /// start of a pull already under way, else the newest trace of the last complete pull, else
-    /// `window_start`. A pull cut short and run again later reads from the same point. A stored
+    /// start of a pull already under way, else [`PULL_OVERLAP`] before the newest trace of the
+    /// last complete pull (never past `window_start`, unless that trace is already before it),
+    /// else `window_start`. A pull cut short and run again later reads from the same point. A stored
     /// point later than `now` (written by an older version, or before the clock moved back) is
     /// passed over, so a pull never starts in the future and misses the traces up to now.
     /// The last complete pull's point wins over the window, however short the window is.
@@ -622,12 +823,13 @@ impl Db {
         let Some((cursor, until, true)) = found else {
             return Ok(None);
         };
-        let not_after_now = |t: &String| OffsetDateTime::parse(t, &Rfc3339).is_ok_and(|t| t <= now);
-        let from = [cursor, until]
-            .into_iter()
-            .flatten()
-            .find(not_after_now)
-            .unwrap_or_else(|| window_start.to_string());
+        let parse = |t: &str| OffsetDateTime::parse(t, &Rfc3339).ok();
+        let not_after_now = |t: &String| parse(t).is_some_and(|t| t <= now);
+        let from = match (cursor.filter(not_after_now), until.filter(not_after_now)) {
+            (Some(kept), _) => kept,
+            (None, Some(until)) => overlapped(&until, window_start),
+            (None, None) => window_start.to_string(),
+        };
         tx.execute(
             "UPDATE trace_source SET pull_cursor = ?2 WHERE id = ?1",
             params![source_id, from],
@@ -704,6 +906,23 @@ impl Db {
             params![source_id, at, now_iso()],
         )?;
         Ok(changed > 0)
+    }
+
+    /// Deletes every call stored for a source, as when its consent is withdrawn, its resume
+    /// point and what its reads found of its files, so a consent given again reads its window
+    /// and its files whole. Returns how many were deleted.
+    pub fn delete_source_traces(&self, source_id: &str) -> Result<usize, DbError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let deleted = tx.execute("DELETE FROM trace WHERE source_id = ?1", [source_id])?;
+        tx.execute("DELETE FROM read_file WHERE source_id = ?1", [source_id])?;
+        tx.execute(
+            "UPDATE trace_source SET pull_cursor = NULL, pulled_until = NULL, trace_count = 0 \
+             WHERE id = ?1",
+            [source_id],
+        )?;
+        tx.commit()?;
+        Ok(deleted)
     }
 
     /// Removes a source and its traces. Returns its Keychain account so the caller can delete
@@ -803,13 +1022,51 @@ impl Db {
     }
 }
 
-/// The inventory's rows: the active workspace's traces from `?2` to `?3`.
-const IN_WINDOW: &str = "workspace_id IS ?1 AND started_at >= ?2 AND started_at <= ?3";
+/// A trace's start in Unix nanoseconds. The store writes RFC 3339 with only the fraction digits a
+/// time needs and the source's offset, so its text does not sort as time does ("09:00:00.1Z"
+/// sorts before "09:00:00Z"): the whole seconds come from SQLite's date functions without the
+/// fraction, which they would round to a millisecond, and the fraction from its digits.
+const START_NS: &str = "(CAST(strftime('%s', substr(started_at, 1, 19) \
+    || ltrim(substr(started_at, 20), '.0123456789')) AS INTEGER) * 1000000000 \
+    + CASE WHEN substr(started_at, 20, 1) = '.' THEN CAST(substr(substr(started_at, 21, \
+    length(started_at) - 20 - length(ltrim(substr(started_at, 21), '0123456789'))) \
+    || '000000000', 1, 9) AS INTEGER) ELSE 0 END)";
+
+/// The inventory's rows: the active workspace's traces that started from `?2` to `?3`, Unix
+/// nanoseconds, both included, compared as times.
+fn in_window() -> String {
+    format!("workspace_id IS ?1 AND {START_NS} BETWEEN ?2 AND ?3")
+}
+
+/// A call the map's facts can count: its token counts, cost and latency within the bounds
+/// `cledion_audit::map::facts::caps` sets (ten million tokens, $1e9, an hour). Only such a call's
+/// cost adds to a process's cost, so a counter gone wrong never sets the audit's spend.
+const COUNTABLE: &str = "(tokens_in IS NULL OR tokens_in BETWEEN 0 AND 10000000) \
+    AND (tokens_out IS NULL OR tokens_out BETWEEN 0 AND 10000000) \
+    AND (cost_usd IS NULL OR cost_usd BETWEEN 0 AND 1000000000) \
+    AND (latency_ms IS NULL OR latency_ms BETWEEN 0 AND 3600000)";
+
+/// A process key or model name the map's facts can count: 1 to 200 characters, not all spaces,
+/// with no control character. The same rule as `cledion_audit::map::plain_name`, which leaves a
+/// call out of the counts; applied here before the costs are summed, so such a call adds nothing
+/// to any cost either.
+fn countable_name(name: &str) -> bool {
+    !name.trim().is_empty() && name.chars().count() <= 200 && !name.chars().any(char::is_control)
+}
+
+/// Unix nanoseconds as RFC 3339, in UTC.
+fn iso_of_ns(ns: i64) -> String {
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(ns))
+        .ok()
+        .and_then(|t| t.format(&Rfc3339).ok())
+        .unwrap_or_default()
+}
 
 impl Db {
     /// The active workspace's AI processes over the last `window_days`, most expensive first
-    /// (then busiest). Rates are per covered day, so a source pulled for a week is not read
-    /// as a quiet month.
+    /// (then busiest). Rates are per observed day, the days from the window's first call to its
+    /// last (at least one), so a source pulled for a week, or a recording that stopped before the
+    /// window's end, is not read as a quiet month.
     pub fn process_inventory(&self, window_days: i64) -> Result<Inventory, DbError> {
         self.process_inventory_at(window_days, OffsetDateTime::now_utc())
     }
@@ -822,48 +1079,79 @@ impl Db {
         now: OffsetDateTime,
     ) -> Result<Inventory, DbError> {
         let ws = self.settings()?.active_workspace_id;
-        // The store writes times in UTC and compares them as text, so the bounds must be UTC too.
-        let now = now.to_offset(time::UtcOffset::UTC);
-        let since = (now - Duration::days(window_days))
-            .format(&Rfc3339)
-            .unwrap_or_default();
-        let until = now
-            .replace_nanosecond(0)
-            .unwrap_or(now)
-            .format(&Rfc3339)
-            .unwrap_or_default();
+        // The bounds as Unix nanoseconds, compared with each call's start as times, the same
+        // bounds the map's facts use.
+        let ns = |t: OffsetDateTime| i64::try_from(t.unix_timestamp_nanos()).unwrap_or(i64::MAX);
+        let since = ns(now - Duration::days(window_days));
+        let until = ns(now);
         let conn = self.conn();
+        let in_window = in_window();
 
-        let (first, total): (Option<String>, i64) = conn.query_row(
-            &format!("SELECT min(started_at), count(*) FROM trace WHERE {IN_WINDOW}"),
+        let (first, last, total): (Option<i64>, Option<i64>, i64) = conn.query_row(
+            &format!(
+                "SELECT min({START_NS}), max({START_NS}), count(*) FROM trace WHERE {in_window}"
+            ),
             params![ws, since, until],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
-        let covered_days = first
-            .as_deref()
-            .and_then(|f| OffsetDateTime::parse(f, &Rfc3339).ok())
-            .map(|f| ((now - f).as_seconds_f64() / 86_400.0).clamp(1.0, window_days as f64))
-            .unwrap_or(1.0);
+        // The observed days: from the first call to the last, at least one, at most the window.
+        let covered_days = match (first, last) {
+            (Some(f), Some(l)) => {
+                ((l - f) as f64 / 86_400e9).clamp(1.0, (window_days as f64).max(1.0))
+            }
+            _ => 1.0,
+        };
         let per_month = 30.0 / covered_days;
+
+        // The known costs by process and model: a call the map's counts leave out for its
+        // numbers (COUNTABLE) or for its process's or model's name (`countable_name`, applied
+        // here) adds nothing.
+        let mut known: BTreeMap<String, (f64, i64)> = BTreeMap::new();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {PROCESS} AS k, model, sum(CASE WHEN {COUNTABLE} THEN cost_usd END), \
+             count(CASE WHEN {COUNTABLE} THEN cost_usd END) \
+             FROM trace WHERE {in_window} GROUP BY k, model"
+        ))?;
+        for row in stmt.query_map(params![ws, since, until], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<f64>>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })? {
+            let (k, model, sum, count) = row?;
+            // The facts name a call without a model `unknown`, a plain name.
+            let model = model.filter(|m| !m.trim().is_empty());
+            if count == 0
+                || !countable_name(&k)
+                || !countable_name(model.as_deref().unwrap_or("unknown"))
+            {
+                continue;
+            }
+            let entry = known.entry(k).or_insert((0.0, 0));
+            entry.0 += sum.unwrap_or(0.0);
+            entry.1 += count;
+        }
 
         // Repeats are counted by the input's keyed fingerprint, kept with or without content.
         let mut stmt = conn.prepare(&format!(
-            "SELECT {PROCESS} AS k, count(*), avg(tokens_in), avg(tokens_out), sum(cost_usd), \
-             count(cost_usd), sum(status = 'error'), \
-             count(input_hmac) - count(DISTINCT input_hmac), min(started_at), max(started_at) \
-             FROM trace WHERE {IN_WINDOW} GROUP BY k"
+            "SELECT {PROCESS} AS k, count(*), avg(tokens_in), avg(tokens_out), \
+             sum(status = 'error'), \
+             count(input_hmac) - count(DISTINCT input_hmac), min({START_NS}), max({START_NS}) \
+             FROM trace WHERE {in_window} GROUP BY k"
         ))?;
         let mut processes: Vec<ProcessRow> = stmt
             .query_map(params![ws, since, until], |r| {
                 let key: String = r.get(0)?;
                 let requests: i64 = r.get(1)?;
-                let cost_sum: Option<f64> = r.get(4)?;
-                let costed: i64 = r.get(5)?;
+                let (cost_sum, costed) = known.get(&key).copied().unwrap_or((0.0, 0));
                 let n = requests.max(1) as f64;
-                // Calls without a cost are priced at the average of those with one.
-                let monthly = cost_sum
-                    .filter(|_| costed > 0)
-                    .map(|c| c / costed as f64 * n * per_month);
+                // Only the calls with a known cost count: a call without one (a call that records
+                // no token counts, a local model the price list leaves out, a failed call with no
+                // tokens, a model it does not hold) adds nothing, never the average of the
+                // others, and `cost_coverage` says how many calls have one.
+                let monthly = (costed > 0).then_some(cost_sum * per_month);
                 Ok(ProcessRow {
                     label: cledion_traces::process_label(&key),
                     key,
@@ -876,13 +1164,13 @@ impl Db {
                     models: Vec::new(),
                     latency_p50_ms: None,
                     latency_p95_ms: None,
-                    error_rate: r.get::<_, i64>(6)? as f64 / n,
-                    duplicate_rate: r.get::<_, i64>(7)? as f64 / n,
+                    error_rate: r.get::<_, i64>(4)? as f64 / n,
+                    duplicate_rate: r.get::<_, i64>(5)? as f64 / n,
                     prompt_versions: Vec::new(),
                     card_status: None,
                     verdict: None,
-                    first_seen: r.get(8)?,
-                    last_seen: r.get(9)?,
+                    first_seen: iso_of_ns(r.get(6)?),
+                    last_seen: iso_of_ns(r.get(7)?),
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -890,7 +1178,7 @@ impl Db {
         let mut models: BTreeMap<String, Vec<ModelShare>> = BTreeMap::new();
         let mut stmt = conn.prepare(&format!(
             "SELECT {PROCESS} AS k, coalesce(model, 'unknown'), max(provider), count(*) \
-             FROM trace WHERE {IN_WINDOW} GROUP BY k, 2 \
+             FROM trace WHERE {in_window} GROUP BY k, 2 \
              ORDER BY k, 4 DESC"
         ))?;
         for row in stmt.query_map(params![ws, since, until], |r| {
@@ -912,7 +1200,7 @@ impl Db {
         let mut versions: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut stmt = conn.prepare(&format!(
             "SELECT DISTINCT {PROCESS} AS k, prompt_version FROM trace \
-             WHERE {IN_WINDOW} AND prompt_version IS NOT NULL \
+             WHERE {in_window} AND prompt_version IS NOT NULL \
              ORDER BY k, CAST(prompt_version AS INTEGER), prompt_version"
         ))?;
         for row in stmt.query_map(params![ws, since, until], |r| {
@@ -924,7 +1212,7 @@ impl Db {
 
         let mut latencies: BTreeMap<String, Vec<i64>> = BTreeMap::new();
         let mut stmt = conn.prepare(&format!(
-            "SELECT {PROCESS} AS k, latency_ms FROM trace WHERE {IN_WINDOW} \
+            "SELECT {PROCESS} AS k, latency_ms FROM trace WHERE {in_window} \
              AND latency_ms IS NOT NULL ORDER BY k, latency_ms"
         ))?;
         for row in stmt.query_map(params![ws, since, until], |r| {
@@ -1026,7 +1314,13 @@ fn abandon_reads_in(conn: &rusqlite::Connection, source: &str) -> rusqlite::Resu
     Ok(())
 }
 
-/// [`Db::end_read_record`] on `conn`.
+/// A count of rows as the store keeps it.
+fn count_of(rows: usize) -> i64 {
+    i64::try_from(rows).unwrap_or(i64::MAX)
+}
+
+/// [`Db::end_read_record`] on `conn`. A read that ends counts its source's calls again, once: the
+/// batches only added theirs, and anything that removed calls since is caught up.
 fn end_read_in(
     conn: &rusqlite::Connection,
     id: &str,
@@ -1045,6 +1339,14 @@ fn end_read_in(
             pull_owner
         ],
     )?;
+    if changed > 0 {
+        conn.execute(
+            "UPDATE trace_source SET trace_count = \
+             (SELECT count(*) FROM trace WHERE source_id = trace_source.id) \
+             WHERE id = (SELECT source_id FROM read_record WHERE id = ?1)",
+            [id],
+        )?;
+    }
     Ok(changed > 0)
 }
 
@@ -1559,6 +1861,129 @@ mod tests {
         );
     }
 
+    /// A source of `kind` read from files.
+    fn file_source(db: &Db, kind: &str) -> String {
+        db.insert_trace_source(&NewTraceSource {
+            workspace_id: None,
+            kind,
+            name: "export",
+            base_url: None,
+            keychain_ref: None,
+            consent_sha256: "ab",
+        })
+        .unwrap()
+    }
+
+    /// A call as a read that saw only its inner span stores it: the input count, and no output
+    /// count, no cost and no content.
+    fn inner_only(span: &str) -> TraceRow {
+        TraceRow {
+            tokens_out: None,
+            cost_usd: None,
+            system_text: None,
+            input_json: None,
+            output_json: None,
+            redaction_count: 0,
+            ..row(span, "2026-11-20T09:00:00Z")
+        }
+    }
+
+    /// The same call read later with its outer span: every field, two redactions, and an input
+    /// count that differs from the one stored.
+    fn with_outer(span: &str) -> TraceRow {
+        TraceRow {
+            tokens_in: Some(900),
+            redaction_count: 2,
+            ..row(span, "2026-11-20T09:00:00Z")
+        }
+    }
+
+    #[test]
+    fn a_later_read_fills_only_what_the_stored_call_lacks() {
+        let db = Db::open_in_memory(&"47".repeat(32)).unwrap();
+        let src = file_source(&db, "otel");
+        let store = |rows: &[TraceRow]| {
+            db.insert_traces(&src, rows, StoredContent::Redacted, &plain())
+                .unwrap()
+        };
+        assert_eq!(store(&[inner_only("n1")]), 1);
+        let later = with_outer("n1");
+        assert_eq!(
+            store(std::slice::from_ref(&later)),
+            0,
+            "a filled call is not new"
+        );
+        let stored = db.source_traces(&src).unwrap();
+        assert_eq!(stored.len(), 1);
+        let s = &stored[0];
+        assert_eq!(s.tokens_in, Some(800), "a stored count is kept");
+        assert_eq!((s.tokens_out, s.cost_usd), (Some(60), Some(0.003)));
+        assert_eq!(
+            (&s.system_text, &s.input_json, &s.output_json),
+            (&later.system_text, &later.input_json, &later.output_json)
+        );
+        assert_eq!(s.redaction_count, 2, "the filled content's redactions");
+        assert_eq!(store(&[later]), 0, "a plain read again is not new");
+        assert_eq!(
+            db.source_traces(&src).unwrap(),
+            stored,
+            "and changes nothing"
+        );
+    }
+
+    #[test]
+    fn a_fill_stays_inside_one_trace_of_an_otel_source() {
+        let db = Db::open_in_memory(&"48".repeat(32)).unwrap();
+        let other_trace = |span: &str| TraceRow {
+            external_trace_id: "tr-another".into(),
+            ..with_outer(span)
+        };
+        // The same span id in another trace, from an OpenTelemetry source and from a log source
+        // whose ids are the company's own; and the same trace from the log source. A call is
+        // keyed by its trace and its span, so another trace's span of the same id is a call of
+        // its own, stored beside the first, which is left as it was.
+        for (kind, later, calls) in [
+            ("otel", other_trace("j1"), 2),
+            ("bedrock", other_trace("j1"), 2),
+            ("bedrock", with_outer("j1"), 1),
+        ] {
+            let src = file_source(&db, kind);
+            db.insert_traces(&src, &[inner_only("j1")], StoredContent::Redacted, &plain())
+                .unwrap();
+            db.insert_traces(&src, &[later], StoredContent::Redacted, &plain())
+                .unwrap();
+            let stored = db.source_traces(&src).unwrap();
+            assert!(stored.contains(&inner_only("j1")), "{kind}: nothing filled");
+            assert_eq!(stored.len(), calls, "{kind}: {stored:?}");
+        }
+    }
+
+    #[test]
+    fn a_fill_is_counted_apart_from_the_new_calls() {
+        use crate::types::PrivacyLevel;
+        let db = Db::open_in_memory(&"49".repeat(32)).unwrap();
+        let src = file_source(&db, "otel");
+        let read = |id: &str, rows: &[TraceRow]| {
+            let new = super::NewRead {
+                id,
+                level: PrivacyLevel::Standard,
+                content: StoredContent::Redacted,
+            };
+            db.begin_read(&src, &new, rows, None, &same)
+                .unwrap()
+                .unwrap()
+        };
+        let written = |inserted, filled| super::Written {
+            inserted,
+            cleared: 0,
+            filled,
+        };
+        assert_eq!(read("r1", &[inner_only("k1")]), written(1, 0));
+        let both = [with_outer("k1"), inner_only("k2")];
+        assert_eq!(read("r2", &both), written(1, 1));
+        assert_eq!(read("r3", &both), written(0, 0), "a plain read again");
+    }
+
     #[test]
     fn a_read_record_keeps_the_level_and_the_content_it_was_written_with() {
         use crate::types::{PrivacyLevel, SettingsPatch};
@@ -1785,12 +2210,24 @@ mod tests {
             .is_err());
     }
 
+    /// The crate's timed tests, the two below, each hold this lock for their whole body, so that
+    /// neither runs beside the other: one's load would count in the other's time.
+    static TIMED: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Takes the timed tests' lock, also when a timed test failed while holding it.
+    fn timed_alone() -> std::sync::MutexGuard<'static, ()> {
+        TIMED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// How long migration 0017 may take over 50,000 linked traces (in memory, a debug build).
     const LINKED_TRACES: usize = 50_000;
     const MIGRATION_0017_BOUND: std::time::Duration = std::time::Duration::from_secs(5);
 
     #[test]
     fn migration_0017_restores_50_000_links_within_its_bound() {
+        let _alone = timed_alone();
         let mut conn = store_at_16();
         conn.execute(
             "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < 5) \
@@ -1828,6 +2265,299 @@ mod tests {
             took < MIGRATION_0017_BOUND,
             "{LINKED_TRACES} linked traces took {took:?}"
         );
+    }
+
+    /// Storing a batch must not cost more as the store grows: each batch a read stored counted
+    /// every call of its source again, so a read of n calls cost about n² / 2,000. A store on
+    /// disk, as a read uses it, with random trace ids and start times, as exports have them:
+    /// storing again 500 calls already stored, which adds nothing, may take at most 1.5
+    /// times as long with 100,000 calls stored as with 10,000 (the best of seven tries each).
+    #[test]
+    fn a_batch_already_stored_costs_the_same_at_10k_and_100k() {
+        let _alone = timed_alone();
+        let dir = std::env::temp_dir();
+        let dir = dir.join(format!("cledion-db-again-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        /// Removes the test's folder on every way out.
+        struct Gone(std::path::PathBuf);
+        impl Drop for Gone {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _gone = Gone(dir.clone());
+        let db = Db::open(&dir.join("store.db"), &"1b".repeat(32)).unwrap();
+        let source = db
+            .insert_trace_source(&NewTraceSource {
+                workspace_id: None,
+                kind: "otel",
+                name: "otel export",
+                base_url: None,
+                keychain_ref: None,
+                consent_sha256: "ab",
+            })
+            .unwrap();
+        let mix = |i: u64| {
+            let mut z = i.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        };
+        let calls = |from: u64, to: u64| -> Vec<TraceRow> {
+            (from..to)
+                .map(|i| {
+                    let (a, b) = (mix(2 * i), mix(2 * i + 1));
+                    let at = format!("2026-11-{:02}T{:02}:00:00Z", 1 + b % 28, b % 24);
+                    let mut r = row(&format!("{a:016x}"), &at);
+                    r.external_trace_id = format!("{a:016x}{b:016x}");
+                    r
+                })
+                .collect()
+        };
+        let store = |from: u64, to: u64| {
+            for start in (from..to).step_by(10_000) {
+                db.insert_traces(
+                    &source,
+                    &calls(start, start + 10_000),
+                    StoredContent::Redacted,
+                    &plain(),
+                )
+                .unwrap();
+            }
+        };
+        let again = calls(0, 500);
+        let best_of_seven = || {
+            (0..7)
+                .map(|_| {
+                    let started = std::time::Instant::now();
+                    let added = db
+                        .insert_traces(&source, &again, StoredContent::Redacted, &plain())
+                        .unwrap();
+                    assert_eq!(added, 0, "every call stored already");
+                    started.elapsed()
+                })
+                .min()
+                .unwrap()
+        };
+        store(0, 10_000);
+        let at_10k = best_of_seven();
+        store(10_000, 100_000);
+        let at_100k = best_of_seven();
+        assert!(
+            at_100k.as_secs_f64() <= 1.5 * at_10k.as_secs_f64(),
+            "500 calls stored again took {at_10k:?} with 10,000 stored, {at_100k:?} with 100,000"
+        );
+        assert_eq!(db.trace_sources().unwrap()[0].trace_count, 100_000);
+    }
+
+    /// OpenTelemetry span ids are unique only within a trace, and some generators number their
+    /// spans from 1 in every trace: a call is keyed by its trace id and its span id, so two
+    /// traces' calls that share a span id are two calls, and a call sent twice is one.
+    #[test]
+    fn a_call_is_keyed_by_its_trace_and_its_span() {
+        let db = Db::open_in_memory(&"18".repeat(32)).unwrap();
+        let source = db
+            .insert_trace_source(&NewTraceSource {
+                workspace_id: None,
+                kind: "otel",
+                name: "otel export",
+                base_url: None,
+                keychain_ref: None,
+                consent_sha256: "ab",
+            })
+            .unwrap();
+        let in_trace = |trace: &str| {
+            let mut r = row("cdcdcdcdcdcdcdcd", "2026-11-20T09:00:00Z");
+            r.external_trace_id = trace.repeat(16);
+            r
+        };
+        let write = |rows: &[TraceRow]| {
+            db.insert_traces(&source, rows, StoredContent::Redacted, &plain())
+                .unwrap()
+        };
+        assert_eq!(
+            write(&[in_trace("ab"), in_trace("ab"), in_trace("ef")]),
+            2,
+            "a re-export is one call, another trace's span another"
+        );
+        assert_eq!(write(&[in_trace("ef")]), 0);
+        let mut traces: Vec<String> = db
+            .source_traces(&source)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.external_trace_id)
+            .collect();
+        traces.sort();
+        assert_eq!(traces, ["ab".repeat(16), "ef".repeat(16)]);
+    }
+
+    /// A source's resume point is its newest start by time, not by text: start times come with
+    /// as many fraction digits as they need, or with an offset, and text order is not time order
+    /// then ("…T10:00:00+01:00" sorts after "…T09:00:00.5Z", which is later).
+    #[test]
+    fn the_resume_point_is_the_newest_start_by_time_not_by_text() {
+        let db = Db::open_in_memory(&"19".repeat(32)).unwrap();
+        let source = db
+            .insert_trace_source(&NewTraceSource {
+                workspace_id: None,
+                kind: "otel",
+                name: "otel export",
+                base_url: None,
+                keychain_ref: None,
+                consent_sha256: "ab",
+            })
+            .unwrap();
+        db.insert_traces(
+            &source,
+            &[
+                row("t1", "2026-11-30T09:00:00.5Z"),
+                row("t2", "2026-11-30T09:00:00Z"),
+                row("t3", "2026-11-30T10:00:00+01:00"),
+            ],
+            StoredContent::Redacted,
+            &plain(),
+        )
+        .unwrap();
+        let until = |db: &Db| db.trace_sources().unwrap()[0].pulled_until.clone();
+        assert_eq!(until(&db).as_deref(), Some("2026-11-30T09:00:00.5Z"));
+        db.insert_traces(
+            &source,
+            &[row("t4", "2026-11-30T09:00:00.25Z")],
+            StoredContent::Redacted,
+            &plain(),
+        )
+        .unwrap();
+        assert_eq!(
+            until(&db).as_deref(),
+            Some("2026-11-30T09:00:00.5Z"),
+            "an older start does not move it back"
+        );
+        assert_eq!(
+            super::newest_start(["2026-11-30T09:00:00Z", "2026-11-30T09:00:00.5Z"]),
+            Some("2026-11-30T09:00:00.5Z")
+        );
+    }
+
+    /// A store at migration 0017, as v0.1.2 left it, with one source.
+    fn store_at_17() -> rusqlite::Connection {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        migrations_up_to(17).to_latest(&mut conn).unwrap();
+        conn
+    }
+
+    /// What migration 0018 must keep: every row of the tables it touches, with their rowids, and
+    /// trace's columns, foreign keys and indexes other than its key.
+    fn kept_by_0018(conn: &rusqlite::Connection) -> Vec<Vec<String>> {
+        [
+            "SELECT rowid, * FROM trace ORDER BY rowid",
+            "SELECT rowid, * FROM example ORDER BY rowid",
+            "SELECT rowid, * FROM read_record ORDER BY rowid",
+            "SELECT rowid, * FROM trace_source ORDER BY rowid",
+            "SELECT * FROM pragma_table_xinfo('trace')",
+            "SELECT * FROM pragma_foreign_key_list('trace')",
+            "SELECT * FROM pragma_foreign_key_list('example')",
+            "SELECT name, \"unique\", origin, partial FROM pragma_index_list('trace') \
+             WHERE origin = 'c' ORDER BY name",
+            "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'trace' \
+             AND sql IS NOT NULL ORDER BY name",
+        ]
+        .iter()
+        .map(|sql| dump(conn, sql))
+        .collect()
+    }
+
+    /// A store at 0017 with traces of two sources, with and without a read, in rowid order other
+    /// than their id order, and examples that point at some of them.
+    fn store_of_linked_traces_at_17() -> rusqlite::Connection {
+        let conn = store_at_17();
+        conn.execute_batch(
+            "INSERT INTO workspace (id, schema_version, name, created_at, updated_at) \
+             VALUES ('w', '1', 'Synthetic', 't', 't'); \
+             INSERT INTO trace_source (id, schema_version, workspace_id, kind, name, created_at, \
+             updated_at) VALUES ('s', '1', 'w', 'otel', 'otel export', 't', 't'), \
+             ('s2', '1', NULL, 'langfuse', 'langfuse', 't', 't'); \
+             INSERT INTO read_record (id, schema_version, workspace_id, source_id, privacy_level, \
+             content, status, cleared, read_at) VALUES \
+             ('r1', '1', 'w', 's', 'standard', 'redacted', 'done', 0, 't'); \
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12) \
+             INSERT INTO trace (id, schema_version, source_id, workspace_id, external_trace_id, \
+             external_span_id, tokens_in, started_at, created_at, input_json, input_hmac, \
+             read_id) \
+             SELECT 't' || (13 - i), '1', CASE WHEN i > 10 THEN 's2' ELSE 's' END, 'w', \
+             'tr' || i, 'sp' || i, 100 + i, '2026-11-0' || (i % 9 + 1) || 'T00:00:00Z', 't', \
+             CASE WHEN i % 3 = 0 THEN NULL ELSE '{}' END, \
+             CASE WHEN i % 4 = 0 THEN NULL ELSE 'h' || i END, \
+             CASE WHEN i % 2 = 0 THEN 'r1' ELSE NULL END FROM n; \
+             INSERT INTO task (id, schema_version, title, created_at, updated_at) \
+             VALUES ('task', '1', 'Synthetic task', 't', 't'); \
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5) \
+             INSERT INTO example (id, schema_version, task_id, input, expected_output, origin, \
+             sha256, created_at, trace_id) \
+             SELECT 'e' || i, '1', 'task', 'in', 'out', 'trace', 'x', 't', \
+             CASE WHEN i = 5 THEN NULL ELSE 't' || (i * 2) END FROM n;",
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn migration_0018_keys_a_call_by_its_trace_and_keeps_every_row_and_link() {
+        let mut conn = store_of_linked_traces_at_17();
+        let before = kept_by_0018(&conn);
+        migrations_up_to(18).to_latest(&mut conn).unwrap();
+        assert_eq!(kept_by_0018(&conn), before);
+        assert!(dump(&conn, "PRAGMA foreign_key_check").is_empty());
+        assert_eq!(dump(&conn, "PRAGMA integrity_check"), ["Text(\"ok\")"]);
+        assert!(dump(
+            &conn,
+            "SELECT name FROM sqlite_master WHERE name IN ('trace_new', 'example_trace_links')"
+        )
+        .is_empty());
+        // The key: one span id in two traces is two calls; the same trace and span is refused.
+        let key: Vec<String> = dump(
+            &conn,
+            "SELECT ii.name FROM pragma_index_list('trace') il, pragma_index_info(il.name) ii \
+             WHERE il.origin = 'u' ORDER BY ii.seqno",
+        );
+        assert_eq!(
+            key,
+            [
+                "Text(\"source_id\")",
+                "Text(\"external_trace_id\")",
+                "Text(\"external_span_id\")"
+            ]
+        );
+        conn.execute(
+            "INSERT INTO trace (id, schema_version, source_id, external_trace_id, \
+             external_span_id, started_at, created_at) VALUES ('n1', '1', 's', 'other', 'sp1', \
+             't', 't')",
+            [],
+        )
+        .unwrap();
+        assert!(conn
+            .execute(
+                "INSERT INTO trace (id, schema_version, source_id, external_trace_id, \
+                 external_span_id, started_at, created_at) VALUES ('n2', '1', 's', 'tr1', \
+                 'sp1', 't', 't')",
+                [],
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn a_migration_0018_that_fails_part_way_leaves_the_store_at_0017() {
+        let mut conn = store_of_linked_traces_at_17();
+        // A view on trace makes the rename fail after the old table is dropped.
+        conn.execute_batch("CREATE VIEW planted AS SELECT id FROM trace;")
+            .unwrap();
+        let before = kept_by_0018(&conn);
+        assert!(migrations_up_to(18).to_latest(&mut conn).is_err());
+        assert_eq!(kept_by_0018(&conn), before);
+        let version: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 17);
     }
 
     #[test]
@@ -1935,8 +2665,55 @@ mod tests {
             db.pull_start(&src, "me", "2026-11-06T12:00:00Z", now)
                 .unwrap()
                 .as_deref(),
-            Some("2026-11-30T09:00:00Z"),
-            "the next pull starts at the newest trace"
+            Some("2026-11-30T08:00:00Z"),
+            "the next pull starts an hour before the newest trace"
+        );
+    }
+
+    /// A call reaches a service when it ends, or when its exporter flushes, so it can arrive
+    /// after a pull that read calls which started later. The next pull reads an hour back from
+    /// the newest call the last complete pull read, and the store keeps each call once; never
+    /// back past the window's start, unless the last pull's point was already before it.
+    #[test]
+    fn the_next_pull_reads_an_hour_back_but_not_past_the_window() {
+        let db = Db::open_in_memory(&"8b".repeat(32)).unwrap();
+        let src = db
+            .insert_trace_source(&NewTraceSource {
+                workspace_id: None,
+                kind: "langfuse",
+                name: "Langfuse",
+                base_url: Some("https://cloud.langfuse.com"),
+                keychain_ref: None,
+                consent_sha256: "ab",
+            })
+            .unwrap();
+        let now = at("2026-12-01T12:00:00Z");
+        let window = "2026-11-01T12:00:00Z";
+        db.claim_pull(&src, "me").unwrap();
+        let start_after = |until: &str| {
+            db.conn()
+                .execute(
+                    "UPDATE trace_source SET pull_cursor = NULL, pulled_until = ?2 \
+                     WHERE id = ?1",
+                    rusqlite::params![src, until],
+                )
+                .unwrap();
+            db.pull_start(&src, "me", window, now).unwrap().unwrap()
+        };
+        assert_eq!(start_after("2026-11-30T09:00:00Z"), "2026-11-30T08:00:00Z");
+        assert_eq!(
+            start_after("2026-11-30T09:00:00.25Z"),
+            "2026-11-30T08:00:00.25Z"
+        );
+        assert_eq!(
+            start_after("2026-11-01T12:30:00Z"),
+            window,
+            "not past the window's start"
+        );
+        assert_eq!(
+            start_after("2026-10-20T09:00:00Z"),
+            "2026-10-20T09:00:00Z",
+            "a point already before the window stays where it was"
         );
     }
 
@@ -2202,8 +2979,8 @@ mod tests {
         store(Some(future), Some("2026-11-30T09:00:00Z"));
         assert_eq!(
             start(),
-            "2026-11-30T09:00:00Z",
-            "the last complete pull's point, when it is not after the clock"
+            "2026-11-30T08:00:00Z",
+            "an hour before the last complete pull's point, when it is not after the clock"
         );
         store(Some("2026-11-20T09:00:00Z"), Some(future));
         assert_eq!(

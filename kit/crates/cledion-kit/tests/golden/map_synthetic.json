@@ -2,7 +2,7 @@
   "flags": [],
   "mapped_only": [
     {
-      "monthly_cost_usd": 0.02613177838512974,
+      "monthly_cost_usd": 0.026396769032558564,
       "output": "json",
       "process_key": "prompt:ticket-fields",
       "reasons": [
@@ -11,7 +11,7 @@
       "verdict": "out_of_scope"
     },
     {
-      "monthly_cost_usd": 0.02033808032601083,
+      "monthly_cost_usd": 0.02054431967924658,
       "output": "json",
       "process_key": "template:6ef8c350b0b2",
       "reasons": [
@@ -28,9 +28,9 @@
       ],
       "chosen": 0,
       "expected_saving_usd_month": [
-        -1971.697664005483
+        -1971.9421831724896
       ],
-      "monthly_cost_usd": 23.92330104686008,
+      "monthly_cost_usd": 23.665912450010854,
       "outcome": "unlikely_to_pay",
       "output": "label",
       "people_settle_expected": 41,

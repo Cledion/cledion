@@ -1,4 +1,5 @@
-//! Writes the JSON Schema of every record to shared/schemas/json. Commit the result; CI checks drift.
+//! Writes the JSON Schema of every record to shared/schemas/json. Commit the result. With `CHECK`
+//! set, it writes nothing and fails on a schema that differs from the committed one.
 
 use std::{fs, path::PathBuf};
 

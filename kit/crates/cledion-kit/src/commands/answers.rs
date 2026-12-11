@@ -6,7 +6,7 @@ use cledion_engine::{Engine, LabellingView};
 use serde_json::{json, Value};
 
 use crate::cli::AnswersImportArgs;
-use crate::commands::{process, read_given, Audit, Process};
+use crate::commands::{process, read_json_given, Audit, Process};
 use crate::failure::{cannot_read, cannot_write, refused, Outcome};
 use crate::folder::{size_and_sha256, AuditDir, Write, JOB_RECORD, PREDICTIONS_FILES};
 use crate::records::major_1;
@@ -20,7 +20,7 @@ const FILES: [(&str, u64); 2] = [
 
 /// The measuring job's deletion record (1.x), checked before anything is imported.
 fn job_record(folder: &AuditDir, from: &Path) -> Outcome<Vec<u8>> {
-    let bytes = read_given(from, MAX_RECORD_BYTES, "the deletion record")?;
+    let bytes = read_json_given(from, MAX_RECORD_BYTES, "the deletion record")?;
     let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     let shaped = v["schema_version"].as_str().is_some_and(major_1)
         && v["job_id"].is_string()
@@ -51,7 +51,17 @@ fn import_copy(
     p: &Process,
     from: &Path,
 ) -> Outcome<(LabellingView, PathBuf)> {
-    let base = folder.path(&format!("answers/{}", p.slug));
+    // The files are read before any folder is made, so a refusal for a missing or unreadable
+    // file writes nothing.
+    let mut given = Vec::new();
+    for (name, cap) in FILES {
+        given.push((name, read_json_given(&from.join(name), cap, name)?));
+    }
+    let answers = folder.path("answers");
+    let base = answers.join(&p.slug);
+    // What this import makes, it removes again when refused: nothing is left behind.
+    let made_answers = std::fs::symlink_metadata(&answers).is_err();
+    let made_base = std::fs::symlink_metadata(&base).is_err();
     let staging_name = format!(".{}.staging", cledion_db::new_id());
     let staging = base.join(&staging_name);
     folder.make_dirs(&staging)?;
@@ -61,9 +71,8 @@ fn import_copy(
         .held_at(&base)?
         .ok_or_else(|| cannot_write("the answers")(std::io::ErrorKind::NotFound.into()))?;
     let imported = (|| {
-        for (name, cap) in FILES {
-            let bytes = read_given(&from.join(name), cap, name)?;
-            folder.write(&staging.join(name), &bytes, Write::New, "the answers")?;
+        for (name, bytes) in &given {
+            folder.write(&staging.join(name), bytes, Write::New, "the answers")?;
         }
         let view = engine.import_predictions(&p.key, &staging)?;
         let dest = folder.answers(&p.slug, &view.id);
@@ -87,6 +96,17 @@ fn import_copy(
     })();
     if imported.is_err() {
         let _ = held.remove_dir_all(&staging_name);
+        drop(held);
+        if made_base {
+            if let Ok(Some(parent)) = folder.held_at(&answers) {
+                let _ = parent.remove_dir(&p.slug);
+            }
+        }
+        if made_answers {
+            if let Ok(root) = folder.held_root() {
+                let _ = root.remove_dir("answers");
+            }
+        }
     }
     imported
 }

@@ -7,6 +7,7 @@ mod facts;
 mod freeze;
 mod init;
 mod map;
+mod model;
 mod money;
 mod outbox;
 mod probe;
@@ -14,6 +15,7 @@ mod read;
 mod report;
 mod review;
 mod scan;
+mod scanned;
 mod settle;
 mod verdict;
 
@@ -136,7 +138,7 @@ pub fn content_needed(config: &AuditConfig, why: &str) -> Outcome<()> {
 pub fn money_defaults(folder: &AuditDir) -> Outcome<(MoneyDefaults, String)> {
     let (read, name) = match optional(folder, MONEY_DEFAULTS_FILE, MONEY_DEFAULTS_FILE)? {
         Some(bytes) => (
-            cledion_audit::money::defaults::parse(&bytes),
+            cledion_audit::money::defaults::parse(&utf8_json(bytes)),
             MONEY_DEFAULTS_FILE.to_owned(),
         ),
         None => (
@@ -285,6 +287,41 @@ pub fn read_given(path: &Path, cap: u64, what: &str) -> Outcome<Vec<u8>> {
     Ok(bytes)
 }
 
+/// A JSON file's bytes as UTF-8, as Windows PowerShell 5.1 may have saved them: a UTF-8
+/// byte-order mark (`Set-Content -Encoding utf8`) is dropped, and UTF-16 with its mark
+/// (`Out-File`) is converted. Any other bytes come back as they are, for the reader's own check.
+pub fn utf8_json(bytes: Vec<u8>) -> Vec<u8> {
+    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        return rest.to_vec();
+    }
+    let big_endian = match bytes.get(..2) {
+        Some([0xFF, 0xFE]) => false,
+        Some([0xFE, 0xFF]) => true,
+        _ => return bytes,
+    };
+    let units: Vec<u16> = bytes[2..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| {
+            if big_endian {
+                u16::from_be_bytes(pair)
+            } else {
+                u16::from_le_bytes(pair)
+            }
+        })
+        .collect();
+    match String::from_utf16(&units) {
+        Ok(text) if bytes.len().is_multiple_of(2) => text.into_bytes(),
+        _ => bytes,
+    }
+}
+
+/// A JSON file the person gives, as [`read_given`] reads it, in UTF-8 ([`utf8_json`]).
+pub fn read_json_given(path: &Path, cap: u64, what: &str) -> Outcome<Vec<u8>> {
+    read_given(path, cap, what).map(utf8_json)
+}
+
 /// `word` as one word of this platform's shell, quoted when it needs to be.
 pub fn quoted(word: &str) -> String {
     quoted_for(word, cfg!(windows))
@@ -336,6 +373,25 @@ pub fn usd(v: Option<f64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_saved_with_a_byte_order_mark_or_as_utf16_reads_as_utf8() {
+        let text = "{\"task\": \"Prüfe\"}";
+        let with_mark = [&[0xEF, 0xBB, 0xBF][..], text.as_bytes()].concat();
+        assert_eq!(utf8_json(with_mark), text.as_bytes());
+        let mut le = vec![0xFF, 0xFE];
+        let mut be = vec![0xFE, 0xFF];
+        for unit in text.encode_utf16() {
+            le.extend(unit.to_le_bytes());
+            be.extend(unit.to_be_bytes());
+        }
+        assert_eq!(utf8_json(le.clone()), text.as_bytes());
+        assert_eq!(utf8_json(be), text.as_bytes());
+        // Bytes that are not whole UTF-16 come back as they are, for the reader to refuse.
+        le.push(0x00);
+        assert_eq!(utf8_json(le.clone()), le);
+        assert_eq!(utf8_json(text.as_bytes().to_vec()), text.as_bytes());
+    }
 
     #[test]
     fn processes_whose_labels_read_alike_get_their_own_names() {

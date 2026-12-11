@@ -6,11 +6,13 @@ use crate::commands::Audit;
 use crate::config::{Content, Source, CONTENT_NONE_SETTING};
 use crate::failure::{code_of, Outcome};
 use crate::folder::no_link_in_path;
-use crate::probe::{files_probe, FIELDS};
+use crate::probe::{files_probe, probe_line, FIELDS};
 use crate::Done;
 
 pub fn run(audit: &Audit, offline: bool) -> Outcome<Done> {
     let content = audit.config.content;
+    // The memory free now: a folder that needs more is not probed, as `read` refuses it.
+    let available = crate::memory::available();
     let mut results = Vec::new();
     let mut lines = Vec::new();
     if content == Content::None {
@@ -18,12 +20,11 @@ pub fn run(audit: &Audit, offline: bool) -> Outcome<Done> {
             "{CONTENT_NONE_SETTING}: the audit reads counts, models, costs, times and status"
         ));
     }
-    for (i, source) in audit
-        .config
-        .sources(audit.folder.root())?
-        .iter()
-        .enumerate()
-    {
+    let sources = audit.config.sources(audit.folder.root())?;
+    if sources.is_empty() {
+        return Err(crate::commands::read::no_sources());
+    }
+    for (i, source) in sources.iter().enumerate() {
         let index = i + 1;
         let kind = source.kind().as_db();
         let not_probed = |code: &str, lines: &mut Vec<String>| {
@@ -48,16 +49,18 @@ pub fn run(audit: &Audit, offline: bool) -> Outcome<Done> {
                 results.push(json!({"source": index, "kind": kind, "status": "refused",
                     "code": "link_in_path"}));
             }
-            Source::Files { kind: k, path, .. } => match files_probe(*k, path, content) {
+            Source::Files {
+                kind: k,
+                path,
+                given,
+                ..
+            } => match files_probe(*k, path, content, available) {
                 Ok(p) => {
-                    lines.push(format!(
-                        "source {index} ({kind}): {} calls in {} files",
-                        p.calls, p.files
-                    ));
+                    lines.push(probe_line(index, kind, &p));
                     for f in &p.fields {
                         let mut line =
                             format!("  {:<10} {} of {}", f.field.as_str(), f.present, p.calls);
-                        if let Some(fix) = f.fix {
+                        if let Some(fix) = &f.fix {
                             line.push_str(&format!("; to fill it: {fix}"));
                         }
                         if let Some(why) = f.not_stored {
@@ -65,13 +68,28 @@ pub fn run(audit: &Audit, offline: bool) -> Outcome<Done> {
                         }
                         lines.push(line);
                     }
+                    if let Some(twice) = &p.recorded_twice {
+                        lines.push(format!(
+                            "  warning: {} calls look recorded twice, by {} (same process, model \
+                             and tokens, one inside the other's time): each call is counted \
+                             twice; keep one tracer, as capture/guides/ in the kit's repository \
+                             says",
+                            twice.calls,
+                            twice.scopes.join(" and ")
+                        ));
+                    }
                     results.push(
                         json!({"source": index, "kind": kind, "status": "probed", "probe": p}),
                     );
                 }
                 Err(e) => {
+                    // The reader's reason (a path that does not exist, the memory the files
+                    // need), then the path as audit.toml writes it, as `read` names them.
                     let code = code_of(e.code());
-                    lines.push(format!("source {index} ({kind}): cannot be read ({code})"));
+                    lines.push(format!(
+                        "source {index} ({kind}): cannot be read ({code}): {e}: {}",
+                        super::read::path_words(given)
+                    ));
                     results.push(
                         json!({"source": index, "kind": kind, "status": "unreadable", "code": code}),
                     );

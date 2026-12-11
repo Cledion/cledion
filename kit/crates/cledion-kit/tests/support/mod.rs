@@ -119,6 +119,10 @@ impl Audit {
                 !reason.is_empty(),
                 "a refusal gives its reason in lines: {json}"
             );
+            assert_eq!(
+                json["error"]["message"], reason,
+                "error.message is the reason lines gives: {json}"
+            );
         }
         Ran { exit, json, stderr }
     }

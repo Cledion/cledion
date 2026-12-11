@@ -1,1 +1,1 @@
-"""The harder invoices: the task the example trains on (README.md, the train stage)."""
+"""The harder invoices' generator, whose seeded random numbers the capture tests use."""

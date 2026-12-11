@@ -1,5 +1,6 @@
 //! The request and response bodies that cloud logs keep as they were sent: Bedrock Converse,
-//! Anthropic Messages, OpenAI Chat Completions and Gemini `generateContent`. Each reader takes
+//! Anthropic Messages, OpenAI Chat Completions and Responses, and Gemini `generateContent`, and a
+//! streamed call's chunks or events, folded into one response ([`folded`]). Each reader takes
 //! what a model call needs (system, messages, tools, the answer, token counts) and leaves the
 //! rest. Content blocks that are all text become one string.
 
@@ -7,7 +8,7 @@ use serde_json::Value;
 
 use crate::normal::{
     count, count_sum, flatten, input_with_cache, message, message_answer, strict_count, text_of,
-    with_tool_links,
+    tool_call, tool_calls_output, with_tool_links,
 };
 
 /// What a request body says.
@@ -52,7 +53,54 @@ fn chat(messages: Option<&Value>) -> Vec<Value> {
         .collect()
 }
 
-/// A request in any of the four formats, told apart by its keys.
+/// Responses API content: a string, or parts whose `input_text` / `output_text` are text.
+fn responses_content(v: Option<&Value>) -> Value {
+    match v {
+        Some(Value::Array(parts)) => flatten(&Value::Array(
+            parts
+                .iter()
+                .map(|p| match p.get("type").and_then(Value::as_str) {
+                    Some("input_text" | "output_text") => {
+                        serde_json::json!({"type": "text", "text": p.get("text").cloned()})
+                    }
+                    _ => p.clone(),
+                })
+                .collect(),
+        )),
+        Some(other) => other.clone(),
+        None => Value::Null,
+    }
+}
+
+/// One item of a Responses API `input`: a message (a role and content), a tool's result
+/// (`function_call_output`), or an assistant's tool call (`function_call`); others are left out.
+fn responses_item(item: &Value) -> Option<Value> {
+    match item.get("type").and_then(Value::as_str) {
+        Some("function_call_output") => {
+            let mut m = message("tool", item.get("output").cloned().unwrap_or(Value::Null));
+            if let Some(id) = item.get("call_id").filter(|v| !v.is_null()) {
+                m["tool_call_id"] = id.clone();
+            }
+            Some(m)
+        }
+        Some("function_call") => {
+            let name = item.get("name").and_then(Value::as_str)?;
+            let mut m = message("assistant", Value::Null);
+            m["tool_calls"] = Value::Array(vec![tool_call(
+                item.get("call_id"),
+                name,
+                item.get("arguments"),
+            )]);
+            Some(m)
+        }
+        _ => {
+            let role = item.get("role").and_then(Value::as_str)?;
+            Some(message(role, responses_content(item.get("content"))))
+        }
+    }
+}
+
+/// A request in any of the five formats, told apart by its keys.
 pub fn request(body: &Value) -> Request {
     if let Some(contents) = body.get("contents") {
         // Gemini: contents[{role: user|model, parts[{text}|{functionCall}…]}].
@@ -79,6 +127,19 @@ pub fn request(body: &Value) -> Request {
             system,
             messages,
             tools,
+        };
+    }
+    // OpenAI's Responses API: `instructions`, and `input` as text or as a list of items.
+    if body.get("messages").is_none() && body.get("input").is_some() {
+        let messages = match body.get("input") {
+            Some(Value::String(s)) => vec![message("user", Value::String(s.clone()))],
+            Some(Value::Array(items)) => items.iter().filter_map(responses_item).collect(),
+            _ => Vec::new(),
+        };
+        return Request {
+            system: system_text(body.get("instructions")),
+            messages,
+            tools: body.get("tools").filter(|t| !t.is_null()).cloned(),
         };
     }
     // Converse keeps tools in toolConfig.tools; Anthropic and OpenAI in tools.
@@ -115,6 +176,46 @@ pub fn response(body: &Value) -> Option<Response> {
             tokens_out: count(usage.and_then(|u| u.get("outputTokens"))),
             latency_ms: count(body.get("metrics").and_then(|m| m.get("latencyMs"))),
             is_error: false,
+        });
+    }
+    // OpenAI's Responses API: output[] of message items (output_text parts) and function_call
+    // items; usage.input_tokens holds its cached tokens (input_tokens_details.cached_tokens).
+    if let Some(items) = body.get("output").and_then(Value::as_array) {
+        let mut text = String::new();
+        let mut calls = Vec::new();
+        for item in items {
+            match item.get("type").and_then(Value::as_str) {
+                Some("function_call") => {
+                    if let Some(name) = item.get("name").and_then(Value::as_str) {
+                        calls.push(tool_call(item.get("call_id"), name, item.get("arguments")));
+                    }
+                }
+                Some("message") => {
+                    let parts = item.get("content").and_then(Value::as_array);
+                    for part in parts.into_iter().flatten() {
+                        if let Some(t) = part.get("text").and_then(Value::as_str) {
+                            text.push_str(t);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let usage = body.get("usage");
+        let said = (!text.is_empty()).then_some(Value::String(text));
+        return Some(Response {
+            output: tool_calls_output(calls).or(said),
+            tokens_in: count(usage.and_then(|u| u.get("input_tokens"))),
+            // Already inside input_tokens.
+            cache_read_tokens: usage
+                .and_then(|u| u.get("input_tokens_details"))
+                .and_then(|d| d.get("cached_tokens"))
+                .and_then(strict_count),
+            cache_write_tokens: None,
+            tokens_out: count(usage.and_then(|u| u.get("output_tokens"))),
+            latency_ms: None,
+            is_error: body.get("status").and_then(Value::as_str) == Some("failed")
+                || body.get("error").is_some_and(Value::is_object),
         });
     }
     // Gemini: candidates[0].content.parts, usageMetadata. A model that reasons counts its
@@ -196,6 +297,177 @@ pub fn parsed(v: Option<&Value>) -> Option<Value> {
         Value::Null => None,
         other => Some(other.clone()),
     }
+}
+
+/// One item of a logged stream: a JSON value, JSON text, or a server-sent event whose `data:`
+/// line holds the JSON.
+fn stream_item(v: &Value) -> Option<Value> {
+    let Value::String(s) = v else {
+        return (!v.is_null()).then(|| v.clone());
+    };
+    serde_json::from_str(s).ok().or_else(|| {
+        s.lines()
+            .find_map(|l| l.trim().strip_prefix("data:"))
+            .and_then(|d| serde_json::from_str(d.trim()).ok())
+    })
+}
+
+/// A response logged as the list of its stream's items, as one response: Gemini's chunks
+/// (`streamGenerateContent`) or Anthropic's events (`message_start`, `content_block_delta`, …)
+/// folded as their SDKs fold them, the text joined and the usage the last given. A list of one
+/// item is that item; anything else stays as it is.
+pub fn folded(body: Value) -> Value {
+    let Value::Array(raw) = &body else {
+        return body;
+    };
+    let items: Vec<Value> = raw.iter().filter_map(stream_item).collect();
+    let anthropic = |i: &Value| {
+        i.get("type")
+            .and_then(Value::as_str)
+            .is_some_and(|t| t.starts_with("message_") || t.starts_with("content_block_"))
+    };
+    let gemini = |i: &Value| i.get("candidates").is_some() || i.get("usageMetadata").is_some();
+    if !items.is_empty() && items.iter().all(anthropic) {
+        return fold_anthropic(&items);
+    }
+    if !items.is_empty() && items.iter().all(gemini) {
+        return fold_gemini(&items);
+    }
+    match <[Value; 1]>::try_from(items) {
+        Ok([one]) => one,
+        Err(_) => body,
+    }
+}
+
+/// Anthropic's stream events as one Messages response.
+fn fold_anthropic(events: &[Value]) -> Value {
+    let mut model = Value::Null;
+    let mut usage = serde_json::Map::new();
+    let mut stop = Value::Null;
+    let mut blocks: Vec<Value> = Vec::new();
+    let mut inputs: Vec<String> = Vec::new();
+    // Bedrock adds its own metrics (the latency) to the last event of a stream.
+    let metrics = events
+        .iter()
+        .rev()
+        .find_map(|e| e.get(BEDROCK_METRICS).filter(|m| m.is_object()))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let reach = |blocks: &mut Vec<Value>, inputs: &mut Vec<String>, i: usize| {
+        while blocks.len() <= i {
+            blocks.push(serde_json::json!({"type": "text", "text": ""}));
+            inputs.push(String::new());
+        }
+    };
+    for e in events {
+        let index = e
+            .get("index")
+            .and_then(Value::as_u64)
+            .and_then(|i| usize::try_from(i).ok())
+            .unwrap_or(0)
+            .min(1_000);
+        match e.get("type").and_then(Value::as_str) {
+            Some("message_start") => {
+                let m = e.get("message");
+                model = m
+                    .and_then(|m| m.get("model"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                if let Some(u) = m.and_then(|m| m.get("usage")).and_then(Value::as_object) {
+                    usage.extend(u.clone());
+                }
+            }
+            Some("content_block_start") => {
+                reach(&mut blocks, &mut inputs, index);
+                if let Some(b) = e.get("content_block").filter(|b| b.is_object()) {
+                    blocks[index] = b.clone();
+                }
+            }
+            Some("content_block_delta") => {
+                reach(&mut blocks, &mut inputs, index);
+                let delta = e.get("delta");
+                if let Some(t) = delta.and_then(|d| d.get("text")).and_then(Value::as_str) {
+                    let text = blocks[index]
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    blocks[index]["text"] = Value::String(format!("{text}{t}"));
+                }
+                if let Some(j) = delta
+                    .and_then(|d| d.get("partial_json"))
+                    .and_then(Value::as_str)
+                {
+                    inputs[index].push_str(j);
+                }
+            }
+            Some("message_delta") => {
+                if let Some(s) = e.get("delta").and_then(|d| d.get("stop_reason")) {
+                    stop = s.clone();
+                }
+                if let Some(u) = e.get("usage").and_then(Value::as_object) {
+                    usage.extend(u.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    for (block, input) in blocks.iter_mut().zip(&inputs) {
+        if !input.is_empty() {
+            block["input"] = serde_json::from_str(input).unwrap_or(Value::String(input.clone()));
+        }
+    }
+    let mut out = serde_json::json!({"type": "message", "role": "assistant", "model": model,
+        "content": blocks, "usage": usage, "stop_reason": stop});
+    if !metrics.is_null() {
+        out[BEDROCK_METRICS] = metrics;
+    }
+    out
+}
+
+/// The key under which Bedrock adds its metrics (`invocationLatency`, …) to a stream's last event.
+pub const BEDROCK_METRICS: &str = "amazon-bedrock-invocationMetrics";
+
+/// Gemini's stream chunks as one response: the first candidate's text joined, its other parts
+/// kept, the last usage and finish reason, the first model version and create time.
+fn fold_gemini(chunks: &[Value]) -> Value {
+    let mut text = String::new();
+    let mut others: Vec<Value> = Vec::new();
+    let mut usage = Value::Null;
+    let mut finish = Value::Null;
+    let first = |k: &str| {
+        chunks
+            .iter()
+            .find_map(|c| c.get(k).filter(|v| !v.is_null()).cloned())
+            .unwrap_or(Value::Null)
+    };
+    for c in chunks {
+        if let Some(cand) = c.get("candidates").and_then(|c| c.get(0)) {
+            let parts = cand.get("content").and_then(|c| c.get("parts"));
+            for part in parts.and_then(Value::as_array).into_iter().flatten() {
+                match part.get("text").and_then(Value::as_str) {
+                    Some(t) => text.push_str(t),
+                    None => others.push(part.clone()),
+                }
+            }
+            if let Some(f) = cand.get("finishReason").filter(|f| !f.is_null()) {
+                finish = f.clone();
+            }
+        }
+        if let Some(u) = c.get("usageMetadata").filter(|u| u.is_object()) {
+            usage = u.clone();
+        }
+    }
+    let mut parts = Vec::new();
+    if !text.is_empty() {
+        parts.push(serde_json::json!({"text": text}));
+    }
+    parts.extend(others);
+    serde_json::json!({
+        "candidates": [{"content": {"role": "model", "parts": parts}, "finishReason": finish}],
+        "usageMetadata": usage,
+        "modelVersion": first("modelVersion"),
+        "createTime": first("createTime"),
+    })
 }
 
 #[cfg(test)]

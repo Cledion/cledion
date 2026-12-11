@@ -2,6 +2,7 @@
 //! schema. The slice is sent and dropped; only the answers, the tokens and the cost are kept.
 
 use cledion_llm::{JsonRequest, LlmError, Provider, Usage};
+use cledion_redact::PrivacyLevel;
 use serde_json::{json, Value};
 
 use crate::model::{CallSite, Reading};
@@ -98,7 +99,7 @@ pub fn schema() -> Value {
 }
 
 /// The request for one process: its key, what the code shows of its calls, and the slice.
-pub fn request(key: &str, sites: &[&CallSite], slice: &Slice) -> JsonRequest {
+pub fn request(key: &str, sites: &[&CallSite], slice: &Slice, level: PrivacyLevel) -> JsonRequest {
     let mut user = format!("Process: {key}\n\nThe calls it makes:\n");
     for s in sites {
         let shape = serde_json::to_value(s.answer.shape)
@@ -117,6 +118,9 @@ pub fn request(key: &str, sites: &[&CallSite], slice: &Slice) -> JsonRequest {
         user.push_str("\nSome code was cut to keep the request short.\n");
     }
     user.push_str("\nThe code:\n");
+    // The process key and the call lines come from the code: a secret in them is masked too. The
+    // slice is masked already, piece by piece.
+    let mut user = cledion_redact::redact_text(&user, level).text;
     user.push_str(&slice.text);
     JsonRequest {
         schema_name: SCHEMA_NAME.to_string(),
@@ -125,6 +129,8 @@ pub fn request(key: &str, sites: &[&CallSite], slice: &Slice) -> JsonRequest {
         schema: schema(),
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.0,
+        // Set for ollama, as the plan states it, before the person's yes.
+        context: None,
     }
 }
 
@@ -150,13 +156,14 @@ pub async fn read(
     provider: &dyn Provider,
     req: &JsonRequest,
     shown: &[(String, u32, u32)],
+    level: PrivacyLevel,
 ) -> (Outcome, Usage) {
     let mut used = Usage::default();
     for attempt in 0..2 {
         match provider.complete_json(req).await {
             Ok(resp) => {
                 used += resp.usage;
-                match reading(resp.value, shown) {
+                match reading(resp.value, shown, level) {
                     Some(r) => return (Outcome::Read(r), used),
                     None if attempt == 0 => continue,
                     None => return (Outcome::Invalid, used),
@@ -172,7 +179,7 @@ pub async fn read(
 
 /// The answer, when it holds every rule the schema states (the validator does not check
 /// lengths or extra fields) and each problem's line is one the slice showed.
-fn reading(value: Value, shown: &[(String, u32, u32)]) -> Option<Reading> {
+fn reading(value: Value, shown: &[(String, u32, u32)], level: PrivacyLevel) -> Option<Reading> {
     let r: Reading = serde_json::from_value(value).ok()?;
     let one_line = |s: &str| !s.chars().any(char::is_control);
     let in_slice = |line: u32| {
@@ -180,11 +187,18 @@ fn reading(value: Value, shown: &[(String, u32, u32)]) -> Option<Reading> {
             .iter()
             .any(|(_, from, to)| *from <= line && line <= *to)
     };
-    (r.purpose.chars().count() <= MAX_PURPOSE_CHARS
+    let valid = r.purpose.chars().count() <= MAX_PURPOSE_CHARS
         && one_line(&r.purpose)
         && r.wrong_answer_why.chars().count() <= 1_000
-        && r.problems.iter().all(|p| in_slice(p.line)))
-    .then_some(r)
+        && r.problems.iter().all(|p| in_slice(p.line));
+    // The answer is kept in the scan file: its texts are cleaned first, at the audit's level, as
+    // the card a model drafts is.
+    let clean = |s: &str| cledion_redact::redact_text(s, level).text;
+    valid.then(|| Reading {
+        purpose: clean(&r.purpose),
+        wrong_answer_why: clean(&r.wrong_answer_why),
+        ..r
+    })
 }
 
 #[cfg(test)]
@@ -210,13 +224,18 @@ mod tests {
     }
 
     fn req() -> JsonRequest {
-        request("code:a.py::f", &[], &Slice::default())
+        request(
+            "code:a.py::f",
+            &[],
+            &Slice::default(),
+            PrivacyLevel::Standard,
+        )
     }
 
     #[tokio::test]
     async fn a_good_answer_is_read() {
         let stub = StubProvider::new().with_response(SCHEMA_NAME, good());
-        let (out, usage) = read(&stub, &req(), &shown()).await;
+        let (out, usage) = read(&stub, &req(), &shown(), PrivacyLevel::Standard).await;
         assert!(matches!(out, Outcome::Read(r) if r.purpose.starts_with("Sorts")));
         assert!(usage.input_tokens > 0);
         assert_eq!(stub.requests().len(), 1);
@@ -227,7 +246,7 @@ mod tests {
         let mut bad = good();
         bad["task"] = json!("dance");
         let stub = StubProvider::new().with_response(SCHEMA_NAME, bad);
-        let (out, _) = read(&stub, &req(), &shown()).await;
+        let (out, _) = read(&stub, &req(), &shown(), PrivacyLevel::Standard).await;
         assert_eq!(out, Outcome::Invalid);
         assert_eq!(stub.requests().len(), 2);
     }
@@ -237,7 +256,7 @@ mod tests {
         let mut bad = good();
         bad["purpose"] = json!("x".repeat(201));
         let stub = StubProvider::new().with_response(SCHEMA_NAME, bad);
-        let (out, _) = read(&stub, &req(), &shown()).await;
+        let (out, _) = read(&stub, &req(), &shown(), PrivacyLevel::Standard).await;
         assert_eq!(out, Outcome::Invalid);
         assert_eq!(stub.requests().len(), 2);
     }
@@ -246,7 +265,7 @@ mod tests {
     async fn a_retry_that_succeeds_is_read() {
         let stub = StubProvider::new().with_response(SCHEMA_NAME, good());
         stub.invalid_json_once();
-        let (out, _) = read(&stub, &req(), &shown()).await;
+        let (out, _) = read(&stub, &req(), &shown(), PrivacyLevel::Standard).await;
         assert!(matches!(out, Outcome::Read(_)));
         assert_eq!(stub.requests().len(), 2);
     }
@@ -255,7 +274,7 @@ mod tests {
     async fn a_failed_call_keeps_its_code() {
         let stub = StubProvider::new().with_response(SCHEMA_NAME, good());
         stub.fail_times(1, LlmError::Auth);
-        let (out, _) = read(&stub, &req(), &shown()).await;
+        let (out, _) = read(&stub, &req(), &shown(), PrivacyLevel::Standard).await;
         assert_eq!(out, Outcome::Failed("auth"));
     }
 }

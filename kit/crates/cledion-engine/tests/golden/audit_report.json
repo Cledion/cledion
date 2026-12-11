@@ -1,17 +1,19 @@
 {
   "kind": "cledion.audit_report",
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "audit": "Synthetic audit",
   "generated_at": "2026-12-06T12:00:00Z",
   "window": {
     "end": "2026-11-30T00:00:00Z",
     "days": 30,
-    "covered_days": 30.0
+    "covered_days": 30.0,
+    "first_call_at": "2026-10-31T00:00:00Z",
+    "last_call_at": "2026-11-30T00:00:00Z"
   },
   "summary": {
     "title": "1. Summary",
     "processes_found": 5,
-    "monthly_cost_usd": 9750.0,
+    "monthly_cost_usd": 9885.416666666666,
     "monthly_cost_partial": false,
     "monthly_cost_extrapolated_usd": null,
     "bill": {
@@ -112,7 +114,8 @@
       }
     ],
     "lines": [
-      "5 AI processes were found in the 30 days to 30 Nov 2026: $9,750 a month at the window's rate.",
+      "5 AI processes were found in the 30 days to 30 Nov 2026: $9,885 a month (730 hours) at the rate of the calls observed from 31 Oct 2026 to 30 Nov 2026 (30.0 days).",
+      "The code scan found 1 process in the company's code: section 9 lists it, decided by the code alone.",
       "The traces explain 93.3% of anthropic's bill from 31 Oct 2026 to 30 Nov 2026 ($8,550 of $9,160), within its tolerance of 10%.",
       "The calls to openai were not checked against a bill.",
       "Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the company's own cases, 4 are the map's estimates.",
@@ -128,7 +131,7 @@
         "label": "invoice-extract",
         "calls": 60000,
         "requests_per_day": 2000.0,
-        "monthly_cost_usd": 2700.0,
+        "monthly_cost_usd": 2737.5,
         "cost_coverage": 1.0,
         "extrapolated_cost_usd": null,
         "models": [
@@ -194,7 +197,7 @@
         "label": "doc-type-classify",
         "calls": 30000,
         "requests_per_day": 1000.0,
-        "monthly_cost_usd": 4800.0,
+        "monthly_cost_usd": 4866.666666666666,
         "cost_coverage": 1.0,
         "extrapolated_cost_usd": null,
         "models": [
@@ -335,7 +338,7 @@
         "label": "ticket-fields",
         "calls": 4320,
         "requests_per_day": 133.33333333333334,
-        "monthly_cost_usd": 150.0,
+        "monthly_cost_usd": 152.08333333333331,
         "cost_coverage": 1.0,
         "extrapolated_cost_usd": null,
         "models": [
@@ -436,7 +439,7 @@
         "label": "order-change-agent",
         "calls": 4000,
         "requests_per_day": 33.333333333333336,
-        "monthly_cost_usd": 900.0,
+        "monthly_cost_usd": 912.5,
         "cost_coverage": 1.0,
         "extrapolated_cost_usd": null,
         "models": [
@@ -497,7 +500,7 @@
         "label": "supplier-date-extract",
         "calls": 12000,
         "requests_per_day": 400.0,
-        "monthly_cost_usd": 1200.0,
+        "monthly_cost_usd": 1216.6666666666665,
         "cost_coverage": 1.0,
         "extrapolated_cost_usd": null,
         "models": [
@@ -531,13 +534,13 @@
       "prompt:invoice-extract"
     ],
     "lines": [
+      "Every cost a month in this section, a flag's effect included, is a month of 730 hours (30.4 days), the money model's month, at the window's rate.",
       "Every verdict in this section is estimated, not measured: it rests on the candidate models' sources and the money model's speed table, never on the company's own cases, and its saving holds only if the candidate's quality holds. A process mapped only has no estimate.",
       "invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth measuring.",
       "doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs: worth measuring.",
       "ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar needs: unlikely to pay.",
       "order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.",
       "supplier-date-extract: No candidate is priced at this process's goal, and one is not estimated at it: measure it.",
-      "A flag's effect a month is on the money model's month of 730 hours, not the 30 days of the costs in the table above.",
       "Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.",
       "Flag on doc-type-classify: repeated identical requests. The process's cost a month times the share of its calls that repeat an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.",
       "Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9. Effect: $2,433 to $4,380 a month.",
@@ -1947,7 +1950,7 @@
     ],
     "lines": [
       "Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on demand in eu-central-1. The company may edit this file and run the money model again.",
-      "A month in this section is 730 hours (30.4 days); the summary and the map count a month as 30 days at the window's rate, so the same cost reads 1.4% higher here.",
+      "Every cost and saving a month in this report, in the summary and the map as here, is a month of 730 hours (30.4 days), the money model's month: the window's rate a day times 30.4.",
       "GPU prices and their sources:",
       "L4 (NVIDIA L4, g6.xlarge): $1.0064 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.",
       "L40S (NVIDIA L40S, g6e.xlarge): $2.327 a GPU-hour, checked 5 Dec 2026, from b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Frankfurt)/Linux/index.json.",
@@ -2071,7 +2074,7 @@
     "items": [
       {
         "figure": "Costs, volumes, speeds and errors from the traces",
-        "when": "the 30 days to 30 Nov 2026 (30 days covered)",
+        "when": "the 30 days to 30 Nov 2026, calls observed from 31 Oct 2026 to 30 Nov 2026 (30.0 days)",
         "would_change": "a prompt change, a new model, or a doubling or halving of volume changes the costs and rates"
       },
       {
@@ -2168,6 +2171,30 @@
       "Kept: the record says the job brought 1 file (2,048 bytes) back to the audit folder, named with its SHA-256 in report.json.",
       "No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the record shows only what it says the job made and deleted.",
       "Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report."
+    ]
+  },
+  "scan": {
+    "title": "9. What the code scan found",
+    "processes": [
+      {
+        "process_key": "code:app/tickets.py::route",
+        "repository": "helpdesk",
+        "decision": "test_first",
+        "reasons": [
+          "not_read_by_a_model"
+        ],
+        "candidate": null,
+        "problems": []
+      }
+    ],
+    "call_sites": 3,
+    "leads_not_explained": 1,
+    "unpriced_libraries": [],
+    "warnings": [],
+    "lines": [
+      "The code scan found 1 process and 3 calls to a model in the company's code, each process decided by the code alone by the move rules: 0 can move, 1 test first, 0 keep.",
+      "This section is not joined to the traces: a process here may also be in the map, under the name its traces give it. A process with no trace has no cost and no measurement: put a tracer in each.",
+      "1 place that imports an AI library or names a provider's address is not explained by a call the scan found, so it may have missed calls there (kit/AGENTS.md, Checking a scan)."
     ]
   }
 }

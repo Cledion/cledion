@@ -29,6 +29,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use zeroize::Zeroizing;
 
+pub use cards::CardPlan;
 pub use cledion_db::StoredContent;
 pub use error::{db_code, EngineError};
 pub use http::http_client;
@@ -95,6 +96,9 @@ pub struct Engine {
     claims: Arc<Mutex<HashMap<String, String>>>,
     /// Whether a read stores the calls' prompt and answer content (`audit.toml`'s `content`).
     content: StoredContent,
+    /// The memory free for a read of files, in bytes, when the caller knows it: a read that
+    /// needs more is refused before it reads (`NOT_ENOUGH_MEMORY`).
+    available_memory: Option<u64>,
 }
 
 impl std::fmt::Debug for Engine {
@@ -129,6 +133,7 @@ impl Engine {
             max_pages: sources::MAX_PAGES_PER_PULL,
             claims: Arc::default(),
             content,
+            available_memory: None,
         };
         engine
             .db
@@ -152,6 +157,14 @@ impl Engine {
 
     pub fn with_clock(mut self, clock: Clock) -> Engine {
         self.clock = clock;
+        self
+    }
+
+    /// The memory free for a read of files, in bytes (`None`: unknown, nothing refused). A read
+    /// whose files need more, by [`cledion_traces::files::memory_needed`], is refused before it
+    /// reads with `NOT_ENOUGH_MEMORY`.
+    pub fn with_available_memory(mut self, bytes: Option<u64>) -> Engine {
+        self.available_memory = bytes;
         self
     }
 

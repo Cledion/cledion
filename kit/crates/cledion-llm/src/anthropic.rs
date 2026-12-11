@@ -27,6 +27,7 @@ const FALLBACK_MODELS: [&str; 2] = ["claude-sonnet-5-5", "claude-opus-5-5"];
 pub(crate) struct Anthropic {
     pub(crate) http: reqwest::Client,
     pub(crate) url: String,
+    pub(crate) timeout: std::time::Duration,
     pub(crate) api_key: String,
     pub(crate) model: String,
 }
@@ -120,7 +121,7 @@ impl Provider for Anthropic {
         if with_fallback {
             headers.push(("anthropic-beta", FALLBACK_BETA));
         }
-        let reply: Reply = post_json(&self.http, &self.url, &headers, &body).await?;
+        let reply: Reply = post_json(&self.http, &self.url, &headers, &body, self.timeout).await?;
 
         match reply.stop_reason.as_deref() {
             Some("refusal") => return Err(LlmError::Refused),

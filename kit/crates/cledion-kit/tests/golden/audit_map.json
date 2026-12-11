@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "kind": "cledion.audit_map",
   "audit": "Fixture audit",
   "generated_at": "2026-12-05T12:00:00Z",
@@ -54,5 +54,6 @@
         "tokens_out_of_range"
       ]
     }
-  ]
+  ],
+  "month_hours": 730.0
 }

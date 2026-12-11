@@ -49,7 +49,20 @@ pub struct LangSmithClient {
     tenant: Option<String>,
 }
 
+/// Projects asked for a page of the project list, the most the API gives.
+pub const PROJECT_PAGE: usize = 100;
+/// Pages of projects read at most: 100,000 projects.
+const MAX_PROJECT_PAGES: usize = 1_000;
+
+/// A workspace's tracing projects: the ids read, and the experiment projects left out.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Projects {
+    pub ids: Vec<String>,
+    pub experiments: usize,
+}
+
 /// One page of runs as rows, how many runs it held, and the cursor for the next.
+#[derive(Debug)]
 pub struct ApiPage {
     pub fetched: usize,
     pub rows: Vec<TraceRow>,
@@ -91,21 +104,44 @@ impl LangSmithClient {
         }
     }
 
-    /// The ids of the workspace's tracing projects.
+    /// The ids of the workspace's tracing projects, experiments left out ([`Self::project_list`]).
     pub async fn projects(&self) -> Result<Vec<String>, TraceError> {
-        let response = self
-            .with_auth(self.http.get(format!("{}/api/v1/sessions", self.base)))
-            .query(&[("limit", "100")])
-            .send()
-            .await
-            .map_err(|_| TraceError::Network)?;
-        status_error(response.status().as_u16())?;
-        let body: Value = response.json().await.map_err(|_| TraceError::Decode)?;
-        let list = body.as_array().ok_or(TraceError::Decode)?;
-        Ok(list
-            .iter()
-            .filter_map(|p| p.get("id").and_then(Value::as_str).map(str::to_string))
-            .collect())
+        self.project_list().await.map(|p| p.ids)
+    }
+
+    /// The workspace's tracing projects, read page by page (`offset`, [`PROJECT_PAGE`] a page,
+    /// the most the API gives) up to a short page. A project with a `reference_dataset_id` holds
+    /// a dataset's experiment (evaluation runs), not the company's traffic: it is left out and
+    /// counted.
+    pub async fn project_list(&self) -> Result<Projects, TraceError> {
+        let mut out = Projects::default();
+        for page in 0..MAX_PROJECT_PAGES {
+            let offset = (page * PROJECT_PAGE).to_string();
+            let limit = PROJECT_PAGE.to_string();
+            let response = self
+                .with_auth(self.http.get(format!("{}/api/v1/sessions", self.base)))
+                .query(&[("limit", limit.as_str()), ("offset", offset.as_str())])
+                .send()
+                .await
+                .map_err(|_| TraceError::Network)?;
+            status_error(response.status().as_u16())?;
+            let body: Value = response.json().await.map_err(|_| TraceError::Decode)?;
+            let list = body.as_array().ok_or(TraceError::Decode)?;
+            for p in list {
+                let Some(id) = p.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
+                if p.get("reference_dataset_id").is_some_and(|d| !d.is_null()) {
+                    out.experiments += 1;
+                } else {
+                    out.ids.push(id.to_string());
+                }
+            }
+            if list.len() < PROJECT_PAGE {
+                return Ok(out);
+            }
+        }
+        Err(TraceError::TooManyProjects)
     }
 
     /// Checks the key can list projects, without keeping anything.
@@ -545,5 +581,34 @@ mod tests {
             .mount(&server)
             .await;
         assert!(matches!(bad.check().await, Err(TraceError::Unauthorized)));
+    }
+
+    /// The workspace's projects are listed page by page (`offset`, 100 a page, as the API
+    /// documents) up to a short page, and an experiment project (one with a
+    /// `reference_dataset_id`: a dataset's evaluation runs, not the company's traffic) is left out
+    /// and counted.
+    #[tokio::test]
+    async fn every_project_is_listed_and_experiments_are_left_out() {
+        let server = MockServer::start().await;
+        let project = |i: usize| {
+            let dataset = (i == 7).then_some("ds-1");
+            json!({"id": format!("p-{i}"), "name": format!("app-{i}"),
+                "reference_dataset_id": dataset})
+        };
+        for (offset, range) in [("0", 0..100), ("100", 100..132)] {
+            let page: Vec<Value> = range.map(project).collect();
+            Mock::given(method("GET"))
+                .and(path("/api/v1/sessions"))
+                .and(wiremock::matchers::query_param("offset", offset))
+                .respond_with(ResponseTemplate::new(200).set_body_json(page))
+                .mount(&server)
+                .await;
+        }
+        let c = LangSmithClient::new(reqwest::Client::new(), &server.uri(), "key", None).unwrap();
+        let listed = c.project_list().await.unwrap();
+        assert_eq!(listed.ids.len(), 131);
+        assert!(listed.ids.contains(&"p-131".to_string()), "the second page");
+        assert!(!listed.ids.contains(&"p-7".to_string()), "the experiment");
+        assert_eq!(listed.experiments, 1);
     }
 }

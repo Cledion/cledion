@@ -55,6 +55,54 @@ fn summary_of(row: &TestSetRow) -> TestSetSummary {
     }
 }
 
+/// The key names a set's folder and stands in its manifest, which leave the device: a key an
+/// earlier version stored with a secret in it is refused, never written.
+fn no_secret_in(process_key: &str) -> Result<()> {
+    let standard = cledion_redact::PrivacyLevel::Standard;
+    if cledion_redact::redact_text(process_key, standard).text == process_key {
+        return Ok(());
+    }
+    Err(EngineError::refused(
+        "PROCESS_KEY_SECRET",
+        "the process key holds a secret an earlier version did not redact: read the source into \
+         a new audit folder to freeze it",
+    ))
+}
+/// Redacts one trace's input, tools and output again, and its model, provider and prompt
+/// version, with the rules `read` applies now: a store an earlier version filled may hold a
+/// secret its rules missed, and a frozen set leaves the device. A field stays as stored when
+/// nothing in it is found.
+fn redact_trace(t: &mut CaseTrace, level: cledion_redact::PrivacyLevel) {
+    for field in [&mut t.model, &mut t.provider, &mut t.prompt_version] {
+        if let Some(text) = field.as_deref() {
+            let r = cledion_redact::redact_text(text, level);
+            if !r.counts.is_empty() {
+                *field = Some(r.text);
+            }
+        }
+    }
+    for field in [&mut t.input_json, &mut t.tools_json, &mut t.output_json] {
+        let Some(text) = field.as_deref() else {
+            continue;
+        };
+        let redacted = match serde_json::from_str::<Value>(text.trim()) {
+            Ok(mut value) => {
+                if cledion_redact::redact_json(&mut value, level).is_empty() {
+                    continue;
+                }
+                value.to_string()
+            }
+            Err(_) => {
+                let r = cledion_redact::redact_text(text, level);
+                if r.counts.is_empty() {
+                    continue;
+                }
+                r.text
+            }
+        };
+        *field = Some(redacted);
+    }
+}
 /// Replaces the email addresses, phone numbers and names in one trace's input, tools and
 /// output with their fakes. A field stays as stored when nothing in the trace is replaced.
 fn pseudonymise_trace(t: &mut CaseTrace, fakes: &mut Fakes<'_>) -> usize {
@@ -151,6 +199,7 @@ impl Engine {
 
     /// Where a new set would be cut. `weeks` overrides the automatic window.
     pub fn plan_test_set(&self, process_key: &str, weeks: Option<u32>) -> Result<TestSetPlan> {
+        no_secret_in(process_key)?;
         let traces = self.db.process_traces(process_key)?;
         let card = self.card_facts(process_key)?;
         let by_user = card.as_ref().is_ok_and(|c| c.by_user);
@@ -242,8 +291,14 @@ impl Engine {
     /// Cuts and stores a new version of the process's set, the personal data of its cases
     /// replaced by fakes before its lines are hashed. It never changes afterwards.
     pub fn freeze_test_set(&self, process_key: &str, weeks: Option<u32>) -> Result<TestSetSummary> {
+        no_secret_in(process_key)?;
         let card = self.card_facts(process_key)?.map_err(NoCard::refusal)?;
+
         let mut traces = self.db.process_traces(process_key)?;
+        let level = self.privacy()?;
+        for t in &mut traces {
+            redact_trace(t, level);
+        }
         let cut = testset::cut(&traces, weeks, card.by_user)?;
         let version = self.db.next_test_set_version(process_key)?;
         let (id, created_at) = cledion_db::new_test_set_id();
@@ -1138,5 +1193,74 @@ pub(crate) mod tests {
 "
             )
             .contains("Jane"));
+    }
+
+    /// Every text value the store at `path` holds, in any table.
+    fn store_text(path: &Path, key_hex: &str) -> String {
+        let store = rusqlite::Connection::open(path).unwrap();
+        let db_key = crate::master_key(key_hex).unwrap().db_key_hex();
+        store
+            .execute_batch(&format!("PRAGMA key = \"x'{}'\";", db_key.as_str()))
+            .unwrap();
+        let tables: Vec<String> = store
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        let mut out = String::new();
+        for table in tables {
+            let mut stmt = store
+                .prepare(&format!("SELECT * FROM \"{table}\""))
+                .unwrap();
+            let columns = stmt.column_count();
+            let mut rows = stmt.query([]).unwrap();
+            while let Some(r) = rows.next().unwrap() {
+                for i in 0..columns {
+                    if let rusqlite::types::Value::Text(t) =
+                        r.get::<_, rusqlite::types::Value>(i).unwrap()
+                    {
+                        out.push_str(&t);
+                        out.push('\n');
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn imported_answers_are_stored_redacted() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = engine_with_golden_set(dir.path());
+        let secret = ["sk_live_", &"Ab3Cd4Ef5".repeat(4)].concat();
+        let folder = answers(dir.path(), "job", |_| {});
+        // the first answer echoes a key, as a process whose instructions hold one may
+        let body = std::fs::read_to_string(folder.join("predictions.jsonl")).unwrap();
+        let mut lines: Vec<String> = body.lines().map(str::to_string).collect();
+        let mut first: Value = serde_json::from_str(&lines[0]).unwrap();
+        first["answer"]["vendor"] = json!(format!("Example Supplier A, paid with {secret}"));
+        lines[0] = first.to_string();
+        let body = format!("{}\n", lines.join("\n"));
+        std::fs::write(folder.join("predictions.jsonl"), &body).unwrap();
+        let mut head: Value =
+            serde_json::from_slice(&std::fs::read(folder.join("predictions.json")).unwrap())
+                .unwrap();
+        for f in head["files"].as_array_mut().unwrap() {
+            if f["name"] == "predictions.jsonl" {
+                f["sha256"] = json!(cledion_audit::sha_hex(body.as_bytes()));
+                f["bytes"] = json!(body.len());
+            }
+        }
+        std::fs::write(folder.join("predictions.json"), head.to_string()).unwrap();
+
+        engine.import_predictions(INVOICES, &folder).unwrap();
+        let stored = store_text(&dir.path().join("store.db"), &"12".repeat(32));
+        assert!(
+            stored.contains("Example Supplier A, paid with"),
+            "the answer is stored"
+        );
+        assert!(!stored.contains(&secret), "the key is stored in clear");
     }
 }

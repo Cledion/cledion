@@ -127,6 +127,8 @@ pub enum Source {
         kind: SourceKind,
         name: String,
         path: PathBuf,
+        /// The path as `audit.toml` writes it, which a refusal names.
+        given: String,
         consent: bool,
     },
 }
@@ -192,6 +194,99 @@ fn env_name(value: &Option<String>, field: &str) -> Outcome<String> {
     }
 }
 
+/// Where the fields of `audit.toml` are described, as a path in the kit's repository.
+const FIELDS_DOC: &str = "kit/crates/cledion-kit/SKILL.md (step 2) and kit/README.md \
+                          (Connecting traces) in the kit's repository";
+
+/// The parser's reason (its first line, control characters dropped) without any value from the
+/// file: a value may be a key pasted in the wrong place. Serde's "invalid type: string \"…\",
+/// expected a boolean" becomes "a string is there, where a boolean belongs"; any other quoted
+/// span is cut. What a field expects comes from the tool, never from the file, so it stays.
+fn without_values(message: &str) -> String {
+    let first: String = message
+        .lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
+    let expected = first
+        .rsplit_once(", expected ")
+        .map(|(_, e)| e.to_owned())
+        .unwrap_or_else(|| "another value".to_owned());
+    let kind = |rest: &str| {
+        rest.split(|c: char| c.is_whitespace() || c == ',')
+            .next()
+            .filter(|k| k.chars().all(|c| c.is_ascii_alphabetic()) && !k.is_empty())
+            .unwrap_or("value")
+            .to_owned()
+    };
+    if let Some(rest) = first.strip_prefix("invalid type: ") {
+        return format!("a {} is there, where {expected} belongs", kind(rest));
+    }
+    if let Some(rest) = first.strip_prefix("invalid value: ") {
+        return format!(
+            "the {} there is not one it takes: expected {expected}",
+            kind(rest)
+        );
+    }
+    if first.starts_with("unknown variant") {
+        return format!("the value there is not one it takes: expected {expected}");
+    }
+    if let Some(rest) = first.strip_prefix("invalid length ") {
+        return format!("a list of the wrong length is there: expected {}", {
+            rest.rsplit_once(", expected ")
+                .map_or("another length", |(_, e)| e)
+        });
+    }
+    // Anything else: every quoted span cut, so no value can pass.
+    let mut out = String::new();
+    let mut quoted = false;
+    for c in first.chars() {
+        match c {
+            '"' if quoted => {
+                quoted = false;
+                out.push_str("\"…\"");
+            }
+            '"' => quoted = true,
+            _ if !quoted => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Why `audit.toml` does not parse, for a person: the line, the field on it, the parser's
+/// reason without any value ([`without_values`]), and where the fields are described. A
+/// backslash on that line is the Windows path the README warns of. The value is never quoted.
+fn toml_problem(text: &str, e: &toml::de::Error) -> String {
+    let at = e.span().map_or(0, |s| s.start).min(text.len());
+    let number = text
+        .get(..at)
+        .map_or(1, |before| before.matches('\n').count() + 1);
+    let line = text.lines().nth(number - 1).unwrap_or("");
+    let field = line
+        .split_once('=')
+        .map(|(key, _)| key.trim())
+        .filter(|k| {
+            !k.is_empty()
+                && k.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        })
+        .map_or(String::new(), |k| format!(" (`{k}`)"));
+    let reason = without_values(e.message());
+    let windows = if line.contains('\\') {
+        "; in a double-quoted string a backslash starts an escape: write a Windows path with / \
+         or in single quotes ('C:\\Users\\...')"
+    } else {
+        ""
+    };
+    format!(
+        "{CONFIG_FILE} is not valid at line {number}{field}: {reason}{windows}; its fields are \
+         described in {FIELDS_DOC}"
+    )
+}
+
 impl AuditConfig {
     pub fn new(
         name: &str,
@@ -215,12 +310,8 @@ impl AuditConfig {
     pub fn read(dir: &Path) -> Outcome<AuditConfig> {
         let text = std::fs::read_to_string(dir.join(CONFIG_FILE))
             .map_err(|_| usage("config_invalid", format!("{CONFIG_FILE} cannot be read")))?;
-        let config: AuditConfig = toml::from_str(&text).map_err(|_| {
-            usage(
-                "config_invalid",
-                format!("{CONFIG_FILE} is not valid: see SKILL.md for its fields"),
-            )
-        })?;
+        let config: AuditConfig =
+            toml::from_str(&text).map_err(|e| usage("config_invalid", toml_problem(&text, &e)))?;
         config.check()?;
         Ok(config)
     }
@@ -278,6 +369,28 @@ fn key(name: &'static str, env: String, required: bool) -> SourceKey {
     }
 }
 
+/// The person's home folder, from `HOME` (or `USERPROFILE` on Windows).
+fn home_folder() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
+}
+
+/// A file source's path: absolute as it is, `~` or `~/…` under the home folder (as a shell reads
+/// it), anything else under the audit folder `dir`.
+fn source_path(dir: &Path, path: &str, home: Option<&Path>) -> PathBuf {
+    if let Some(home) = home {
+        if path == "~" {
+            return home.to_path_buf();
+        }
+        if let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
+            return home.join(rest);
+        }
+    }
+    dir.join(path)
+}
+
 impl SourceEntry {
     fn source(&self, dir: &Path) -> Outcome<Source> {
         let kind = SourceKind::from_db(&self.kind).ok_or_else(|| bad("source kind"))?;
@@ -300,7 +413,8 @@ impl SourceEntry {
             return Ok(Source::Files {
                 kind,
                 name,
-                path: dir.join(path),
+                path: source_path(dir, path, home_folder().as_deref()),
+                given: path.to_owned(),
                 consent: self.consent,
             });
         }
@@ -344,11 +458,13 @@ impl SourceEntry {
                     env_name(&self.api_key_env, "api_key_env")?,
                     true,
                 )];
+                // Named, the tenant is required: a key scoped to an organisation is refused
+                // without it, and the refusal would blame a key that is right.
                 if self.tenant_id_env.is_some() {
                     keys.push(key(
                         "tenant_id",
                         env_name(&self.tenant_id_env, "tenant_id_env")?,
-                        false,
+                        true,
                     ));
                 }
                 keys
@@ -501,6 +617,48 @@ mod tests {
             assert!(e.to_string().contains(field), "{e} / {field}");
             assert!(!e.to_string().contains("pk-lf-1234"));
         }
+    }
+
+    /// A source's `path` that starts with `~` is under the home folder, as a shell reads it, not a
+    /// folder named `~` in the audit folder.
+    #[test]
+    fn a_path_from_the_home_folder_is_read_from_it() {
+        let home = Path::new("/home/someone");
+        let audit = Path::new("/audit");
+        assert_eq!(
+            source_path(audit, "~/traces/otel", Some(home)),
+            home.join("traces/otel")
+        );
+        assert_eq!(source_path(audit, "~", Some(home)), home.to_path_buf());
+        assert_eq!(
+            source_path(audit, "exports", Some(home)),
+            audit.join("exports")
+        );
+        assert_eq!(
+            source_path(audit, "/data/x", Some(home)),
+            Path::new("/data/x")
+        );
+        assert_eq!(source_path(audit, "~/t", None), audit.join("~/t"));
+    }
+
+    /// A LangSmith source that names `tenant_id_env` needs that variable set: a key scoped to an
+    /// organisation is refused without it, and "the source refused the keys" would send the
+    /// person to check a key that is right. `read` refuses an unset required variable with
+    /// `source_key_missing`, naming it.
+    #[test]
+    fn a_tenant_variable_named_is_required() {
+        let c = parse(&format!(
+            "{HEAD}[[source]]\nkind = \"langsmith\"\nhost = \"https://api.smith.langchain.com\"\n\
+             api_key_env = \"LS_KEY\"\ntenant_id_env = \"LS_TENANT\"\nconsent = true\n"
+        ))
+        .unwrap();
+        let sources = c.sources(Path::new("/audit")).unwrap();
+        let Source::Api { keys, .. } = &sources[0] else {
+            panic!("{:?}", sources[0]);
+        };
+        let tenant = keys.iter().find(|k| k.name == "tenant_id").unwrap();
+        assert_eq!(tenant.env, "LS_TENANT");
+        assert!(tenant.required);
     }
 
     #[test]

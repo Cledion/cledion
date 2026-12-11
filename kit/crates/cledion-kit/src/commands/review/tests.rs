@@ -640,6 +640,8 @@ fn saving_the_card_rewrites_its_draft_file_as_card_draft_does() {
         "--process",
         DOCS,
         "--template",
+        // The page's draft is there: only --replace writes it again.
+        "--replace",
     ])
     .unwrap();
     assert_eq!(
@@ -2444,6 +2446,37 @@ fn the_page_stops_after_its_idle_timeout_and_says_so() {
 }
 
 #[test]
+fn the_result_gives_each_persons_address_as_stderr_did() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = init(tmp.path());
+    let done = runtime()
+        .block_on(async {
+            let listener = server::listen().await.unwrap();
+            let app = served_app(&dir, &listener, Duration::from_millis(300));
+            tokio::time::timeout(Duration::from_secs(20), run_for(listener, app)).await
+        })
+        .expect("the page stops by itself")
+        .expect("an idle stop is done, exit 0");
+    let port = done.result["port"].as_u64().unwrap();
+    let desks = done.result["desks"]
+        .as_array()
+        .expect("each person's address");
+    let people: Vec<&str> = desks
+        .iter()
+        .map(|d| d["person"].as_str().unwrap())
+        .collect();
+    assert_eq!(people, ["Person A", "Person B"]);
+    for d in desks {
+        let address = d["address"].as_str().unwrap();
+        assert!(
+            address.starts_with(&format!("http://127.0.0.1:{port}/"))
+                && address.contains("?token="),
+            "{address}"
+        );
+    }
+}
+
+#[test]
 fn the_page_reports_its_stop_only_once_every_connection_has_ended() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = init(tmp.path());
@@ -2500,7 +2533,7 @@ fn a_client_that_stops_reading_a_reply_is_cut_at_the_drain_deadline() {
 
     // Kept until the lock is checked: dropping it would drop a connection still holding the app.
     let rt = runtime();
-    let (stopped, took, mut client) = rt.block_on(async {
+    let (stopped, ended, client, begun) = rt.block_on(async {
         let listener = server::listen().await.unwrap();
         let socket = tokio::net::TcpSocket::new_v4().unwrap();
         socket.set_recv_buffer_size(4096).unwrap();
@@ -2508,28 +2541,44 @@ fn a_client_that_stops_reading_a_reply_is_cut_at_the_drain_deadline() {
             .connect(listener.local_addr().unwrap())
             .await
             .unwrap();
-        // A client of its own, outside the runtime: it sends the request and reads nothing.
+        // A client of its own, outside the runtime: it sends the request, reads the reply's first
+        // bytes, then nothing more.
         let mut client = client.into_std().unwrap();
         client.set_nonblocking(false).unwrap();
         client.write_all(head.as_bytes()).unwrap();
+        // The reply's first bytes come once the page is rendered, which takes a debug build
+        // seconds under load: the window timed below starts there, so it holds the idle stop and
+        // the drain, the part this test is about, and not the render.
+        let mut reader = client.try_clone().unwrap();
+        let begun = std::thread::spawn(move || {
+            let mut status = [0u8; 12];
+            reader
+                .read_exact(&mut status)
+                .map(|()| (Instant::now(), status))
+        });
         // The idle budget starts here, so the setup above never spends it.
         *app.last.lock().unwrap() = Instant::now();
-        let began = Instant::now();
         let stopped = tokio::time::timeout(Duration::from_secs(20), run_for(listener, app)).await;
-        (stopped, began.elapsed(), client)
+        (stopped, Instant::now(), client, begun)
     });
     stopped
         .expect("the page stops though a client holds a reply unread")
         .expect("an idle stop is done, exit 0");
+    let (began, status) = begun
+        .join()
+        .unwrap()
+        .expect("the reply's first bytes reached the client");
+    assert_eq!(&status, b"HTTP/1.1 200", "the reply had begun");
+    // From the reply's start to the stop: the idle stop (300 ms) and the drain (500 ms), never
+    // a client that keeps the page open by not reading.
+    let took = ended.saturating_duration_since(began);
     assert!(took < Duration::from_secs(10), "{took:?}");
     assert!(
         Audit::open(&dir).is_ok(),
         "the audit folder's lock is free once the stop is reported"
     );
     drop(rt);
-    let mut status = [0u8; 12];
-    client.read_exact(&mut status).unwrap();
-    assert_eq!(&status, b"HTTP/1.1 200", "the reply had begun");
+    drop(client);
 }
 
 #[test]

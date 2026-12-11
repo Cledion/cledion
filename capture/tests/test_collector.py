@@ -1,7 +1,8 @@
 """The collector's redaction, on OTLP requests with planted fake secrets in every place a value
 can sit: resource, scope, span and span event attributes, arrays and maps, span names and status
 messages, credential headers on spans with and without events, and log records' bodies and
-attributes. Needs Docker (``CLEDION_CAPTURE_DOCKER=1``)."""
+attributes. Needs Docker (``CLEDION_CAPTURE_DOCKER=1``) or the collector binary
+(``CLEDION_CAPTURE_COLLECTOR``)."""
 
 from __future__ import annotations
 
@@ -15,10 +16,13 @@ import pytest
 
 from capture.app.planted import API_KEY, PASSWORD, Planted, planted
 from capture.tests.harness import (
+    CONFIG,
+    SKIPPED,
     WAIT_SECONDS,
     Collector,
     collector,
-    docker_enabled,
+    collector_enabled,
+    collector_log,
     read_lines,
     wait_until,
 )
@@ -32,11 +36,9 @@ from capture.tests.shape import (
     strings,
 )
 from example.hard.generate import Rng
-from example.traces.secrets import DIGITS, LOWER, chars, grouped, iban, luhn
+from example.traces.secrets import ALNUM, DIGITS, LOWER, UPPER, chars, grouped, iban, luhn
 
-pytestmark = pytest.mark.skipif(
-    not docker_enabled(), reason="needs Docker: CLEDION_CAPTURE_DOCKER=1"
-)
+pytestmark = pytest.mark.skipif(not collector_enabled(), reason=SKIPPED)
 
 HEADER_NAMES = (
     "authorization",
@@ -460,6 +462,463 @@ def test_credential_headers_on_instrumentation_scopes_are_deleted(tmp_path: Path
     assert attributes(trace_scope["attributes"]) == {"scope.note": "kept"}
     assert attributes(log_scope["attributes"]) == {"scope.note": "kept"}
     assert cookie not in json.dumps([trace_doc, log_doc])
+
+
+def _campaign_shapes() -> list[tuple[str, str]]:
+    """The shapes a test campaign found the collector writing in clear, each with the value that
+    must go: thirteen kinds of provider key (labelled, assigned and bare), a URL's ``?token=``, a
+    Redis URL's password with no user, and a whole ``Passwort:`` line. Every value is made up
+    here; each prefix is split so that no scanner reads a whole key in this file."""
+    rng = Rng(13, "campaign")
+    hexa = DIGITS + "abcdef"
+    keys = {
+        "stripe_key": "sk_" + "live_" + chars(rng, ALNUM, 24),
+        "stripe_rk_live": "rk_" + "live_" + chars(rng, ALNUM, 24),
+        "stripe_sk_test": "sk_" + "test_" + chars(rng, ALNUM, 24),
+        "stripe_whsec": "wh" + "sec_" + chars(rng, ALNUM, 32),
+        "hf_token": "hf" + "_" + chars(rng, UPPER + LOWER, 34),
+        "langsmith_key": "lsv2" + "_pt_" + chars(rng, hexa, 32) + "_" + chars(rng, hexa, 10),
+        "groq_key": "gs" + "k_" + chars(rng, ALNUM, 52),
+        "xai_key": "xa" + "i-" + chars(rng, ALNUM, 80),
+        "replicate_key": "r8" + "_" + chars(rng, ALNUM, 37),
+        "gitlab_token": "gl" + "pat-" + chars(rng, ALNUM, 20),
+        "npm_token": "np" + "m_" + chars(rng, ALNUM, 36),
+        "sendgrid_key": "S" + "G." + chars(rng, ALNUM, 22) + "." + chars(rng, ALNUM, 43),
+    }
+    azure = chars(rng, ALNUM + "+/", 86) + "=="
+    url_token = chars(rng, ALNUM, 32)
+    redis = "Rd" + chars(rng, ALNUM, 14)
+    passwort = "Hx" + chars(rng, ALNUM, 12)
+    shapes: list[tuple[str, str]] = []
+    for name, key in keys.items():
+        shapes += [(f"{name}: {key}", key), (f"{name} = {key}", key)]
+        shapes.append((f"Please check item 3: {key} and tell me if it looks right.", key))
+    account = "DefaultEndpointsProtocol=https;AccountName=acmestore01;Account" + "Key="
+    report = "https://files.example.net/export/report.csv?to" + "ken="
+    shapes += [
+        (f"azure_storage_conn: {account}{azure};EndpointSuffix=core.windows.net", azure),
+        (f"azure_storage_key: {azure}", azure),
+        (f"url_with_token: {report}{url_token}", url_token),
+        (f"url_token: {url_token}", url_token),
+        (f"redis_conn: redis://:{redis}@cache.example:6379/0", redis),
+        ("passwort_line: Pass" + f"wort: {passwort}", passwort),
+        (f"passwort_de: {passwort}", passwort),
+    ]
+    return shapes
+
+
+def test_the_keys_a_campaign_found_in_clear_never_reach_the_files(tmp_path: Path) -> None:
+    shapes = _campaign_shapes()
+    text = "\n".join(s for s, _ in shapes)
+    messages = [{"role": "user", "parts": [{"type": "text", "content": s}]} for s, _ in shapes]
+    attrs = [
+        kv("note", text),
+        kv("gen_ai.input.messages", json.dumps(messages)),
+        kv("gen_ai.output.messages", json.dumps(messages[:1])),
+    ]
+    request = _traces({"attributes": [kv("service.name", "t")]}, _span("b7ad6b7169203335", attrs))
+    record = {"timeUnixNano": "1764500000500000000", "body": _tree(text)}
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": [record]}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data") as c:
+        traces = _post_traces(c, [request])
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+    written = [*traces, log_doc]
+    found = "\n".join(strings(written)) + json.dumps(written)
+    assert [shape for shape, value in shapes if value in found] == []
+    # The traces file's lines are read as spans; the logs file's line holds the one log record.
+    assert problems(traces) == []
+    (rl,) = log_doc["resourceLogs"]
+    (sl,) = rl["scopeLogs"]
+    (record,) = sl["logRecords"]
+    assert isinstance(any_value(record["body"]), str)
+
+
+def _long_keys() -> list[tuple[str, str]]:
+    """Made-up keys in the shapes a test campaign found the collector cutting in two, a shorter
+    rule taking their start, at the lengths it found: each under a name, assigned to an
+    environment variable and bare in a sentence. Each prefix is split so that no scanner reads a
+    whole key in this file."""
+    rng = Rng(17, "long-keys")
+    hexa = DIGITS + "abcdef"
+    keys = [("groq_key", "gs" + "k_" + chars(rng, ALNUM, n)) for n in (40, 52, 60)]
+    routable = "gl" + "pat-" + chars(rng, ALNUM, 13) + "-" + chars(rng, ALNUM, 13) + ".01"
+    keys += [
+        ("langsmith_key", "lsv2" + "_sk_" + chars(rng, hexa, 32) + "_" + chars(rng, hexa, 10)),
+        ("langsmith_key", "lsv2" + "_sk_" + chars(rng, ALNUM, 40)),
+        ("pinecone_key", "pc" + "sk_" + chars(rng, ALNUM, 30) + "_" + chars(rng, ALNUM, 39)),
+        ("pinecone_key", "pc" + "sk_" + chars(rng, ALNUM, 5) + "_" + chars(rng, ALNUM, 64)),
+        ("gitlab_token", routable + chars(rng, LOWER + DIGITS, 7)),
+        ("gitlab_token", "gl" + "pat-" + chars(rng, ALNUM, 40)),
+        ("stripe_key", "sk_" + "live_" + chars(rng, ALNUM, 120)),
+        ("stripe_key", "rk_" + "live_" + chars(rng, ALNUM, 120)),
+    ]
+    shapes: list[tuple[str, str]] = []
+    for name, key in keys:
+        shapes += [(f"{name}: {key}", key), (f"{name.upper()}={key}", key)]
+        shapes.append((f"Please check item 3: {key} and tell me if it looks right.", key))
+    return shapes
+
+
+def _piece_left(value: str, text: str) -> str | None:
+    """A run of eight characters of ``value`` that ``text`` still holds, if any."""
+    return next((value[i : i + 8] for i in range(len(value) - 7) if value[i : i + 8] in text), None)
+
+
+def test_no_part_of_a_key_reaches_the_files(tmp_path: Path) -> None:
+    shapes = _long_keys()
+    text = "\n".join(s for s, _ in shapes)
+    messages = [{"role": "user", "parts": [{"type": "text", "content": s}]} for s, _ in shapes]
+    attrs = [
+        kv("note", text),
+        kv("gen_ai.input.messages", json.dumps(messages)),
+        kv("gen_ai.output.messages", json.dumps(messages[:1])),
+    ]
+    request = _traces({"attributes": [kv("service.name", "t")]}, _span("b7ad6b7169203336", attrs))
+    records = [
+        {"timeUnixNano": "1764500000500000000", "body": _tree(text)},
+        {"timeUnixNano": "1764500000600000000", "body": _tree({"content": text})},
+    ]
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": records}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data") as c:
+        traces = _post_traces(c, [request])
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+    written = [*traces, log_doc]
+    found = "\n".join(strings(written)) + json.dumps(written)
+    left = [(shape, piece) for shape, value in shapes if (piece := _piece_left(value, found))]
+    assert left == []
+    assert problems(traces) == []
+
+
+# Ordinary text that holds a key's prefix inside a word, or a word the rules key on near a number
+# or another word: a test campaign found the collector cutting the first four. Then look-alikes of
+# a prefix its rule reads in lower case only, and a password word before a value with no capital,
+# which a flag one joined pattern set for itself made the collector read in either case.
+ORDINARY = (
+    "Call ask_the_customer_for_the_invoice_number(order_id) first.",
+    "TASK_SCHEDULER_ENDPOINT=https://scheduler.internal/api/v2/jobs",
+    "Read /mnt/disk_usage_reports/2026/november/summary.csv please.",
+    "The field risk_assessment_score_for_the_supplier is empty.",
+    "max_tokens: 1024",
+    "List the key points of the contract in 5 bullets.",
+    "le mot de passe a3 lettres",
+    "mot de passe abc1def",
+    "SK_PROD_DEPLOYMENTWINDOW2026",
+    "RK_LIVE_ENDPOINTCONFIG01",
+    "HF_HUBCACHEDIRECTORYFORMODELS2026",
+    "<S.DashboardHeaderContainerWrapper>",
+    "U.S.DepartmentOfLaborStatistics2026",
+    "Eyewitness2026ReportForTheBoard.eyeTrackingStudyResults2026.v2",
+)
+
+
+def test_ordinary_words_holding_a_key_prefix_reach_the_files_whole(tmp_path: Path) -> None:
+    messages = [{"role": "user", "parts": [{"type": "text", "content": t}]} for t in ORDINARY]
+    lines = {f"line.{n}": t for n, t in enumerate(ORDINARY)}
+    attrs = [kv(k, t) for k, t in lines.items()]
+    attrs.append(kv("gen_ai.input.messages", json.dumps(messages)))
+    request = _traces({"attributes": [kv("service.name", "t")]}, _span("b7ad6b7169203337", attrs))
+    records = [
+        {"timeUnixNano": "1764500000500000000", "body": _tree(t), "attributes": [kv("n", n)]}
+        for n, t in enumerate(ORDINARY)
+    ]
+    records.append({"timeUnixNano": "1764500000600000000", "body": _tree(lines)})
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": records}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data") as c:
+        (span,) = spans(_post_traces(c, [request]))
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+    assert {k: span.attributes[k] for k in lines} == lines
+    written = json.loads(span.attributes["gen_ai.input.messages"])
+    assert [m["parts"][0]["content"] for m in written] == list(ORDINARY)
+    (rl,) = log_doc["resourceLogs"]
+    (sl,) = rl["scopeLogs"]
+    assert [any_value(r["body"]) for r in sl["logRecords"]] == [*ORDINARY, lines]
+
+
+def _escape_kinds() -> dict[str, tuple[str, str]]:
+    """Each kind of secret, written as an app's prompt holds it, with the value that must go.
+    Every value is made up here; each prefix is split so that no scanner reads a whole key in this
+    file."""
+    rng = Rng(18, "escapes")
+    hexa = DIGITS + "abcdef"
+
+    def mixed(n: int, alphabet: str = ALNUM) -> str:
+        return chars(rng, LOWER, 1) + chars(rng, DIGITS, 1) + chars(rng, alphabet, n - 2)
+
+    kinds = {
+        "card": "4111 1111 1111 1111",
+        "iban": "DE89 3704 0044 0532 0130 00",
+        "openai": "sk-" + "proj-" + mixed(48),
+        "anthropic": "sk-" + "ant-api03-" + mixed(60),
+        "stripe": "sk_" + "live_" + mixed(30),
+        "stripe-rk": "rk_" + "live_" + mixed(30),
+        "stripe-test": "sk_" + "test_" + mixed(30),
+        "whsec": "wh" + "sec_" + mixed(32),
+        "huggingface": "hf" + "_" + chars(rng, UPPER + LOWER, 34),
+        "replicate": "r8" + "_" + mixed(37),
+        "sendgrid": "SG" + "." + mixed(22) + "." + mixed(43),
+        "groq": "gs" + "k_" + mixed(52),
+        "xai": "xa" + "i-" + mixed(80),
+        "npm": "np" + "m_" + mixed(36),
+        "github": "gh" + "p_" + mixed(36),
+        "aws": "AK" + "IA" + chars(rng, UPPER + DIGITS, 16),
+        "google": "AI" + "za" + mixed(35),
+        "slack": "xo" + "xb-" + "1234567890-" + mixed(24),
+        "gitlab": "gl" + "pat-" + mixed(20),
+        "jwt": "ey" + "J" + mixed(20) + ".ey" + "J" + mixed(30) + "." + mixed(40),
+        "pplx": "pp" + "lx-" + mixed(48),
+        "langsmith": "ls" + "v2_pt_" + chars(rng, hexa, 32) + "_" + chars(rng, hexa, 10),
+        "pinecone": "pc" + "sk_" + mixed(5) + "_" + mixed(64),
+        "doppler": "dp" + ".pt." + mixed(43),
+        "stripe-access-token-longest": "sk_" + "live_" + mixed(99),
+    }
+    out = {k: (v, v) for k, v in kinds.items()}
+    out["iban"] = (kinds["iban"], "3704 0044 0532 0130")
+    password, bearer, pg, named, labelled = mixed(12), mixed(40), mixed(16), mixed(32), mixed(24)
+    mot_de_passe = mixed(60)
+    out["mot-de-passe"] = ("mot_de" + f"_passe = '{mot_de_passe}'", mot_de_passe)
+    out["password"] = ("pass" + f"word: Pw{password}", password)
+    out["bearer"] = ("Bea" + f"rer {bearer}", bearer)
+    out["postgres"] = (f"postgres://app:{pg}@db.internal:5432/app", pg)
+    out["api-key-name"] = ("api" + f"_key={named}", named)
+    out["labelled"] = (f"credential {labelled}", labelled)
+    return out
+
+
+# What a JSON writer puts before a value after a line break, a tab, a backspace, a form feed, a
+# line separator or another character outside ASCII: Python's json.dumps writes each as an escape
+# ending in a letter or digit.
+ESCAPE_PREFIXES = {
+    "\\n": "Here:\n",
+    "\\r\\n": "Here:\r\n",
+    "\\t": "Here:\t",
+    "\\b": "Here:\b",
+    "\\f": "Here:\f",
+    "\\u2028": "Here:\u2028",
+    "\\u201c": "Here: \u201c",
+    "\\u00a0": "Here: \u00a0",
+    "\\uff1a": "\u5bc6\u94a5\uff1a",
+}
+MARK = "\ufdd0"
+
+
+def _marks_in(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8")
+    return MARK in text or "\\ufdd0" in text.lower()
+
+
+def _escape_cases() -> list[tuple[str, str, str, str]]:
+    """Each kind after each escape: a name, the message's text, the text before the value, and the
+    value that must go."""
+    return [
+        (f"{kind} after {name}", prefix + text + "\nthanks", prefix, secret)
+        for kind, (text, secret) in _escape_kinds().items()
+        for name, prefix in ESCAPE_PREFIXES.items()
+    ]
+
+
+def _message(content: str) -> str:
+    return json.dumps([{"role": "user", "parts": [{"type": "text", "content": content}]}])
+
+
+def test_a_key_after_a_json_escape_reaches_the_files_masked_with_the_escape_kept(
+    tmp_path: Path,
+) -> None:
+    cases = _escape_cases()
+    messages = [_message(content) for _, content, _, _ in cases]
+    every = json.dumps(
+        [{"role": "user", "parts": [{"type": "text", "content": c}]} for _, c, _, _ in cases]
+    )
+    attrs = [kv("gen_ai.input.messages", every)]
+    attrs += [kv(f"note.{n}", m) for n, m in enumerate(messages)]
+    request = _traces({"attributes": [kv("service.name", "t")]}, _span("b7ad6b7169203338", attrs))
+    records = [{"timeUnixNano": "1764500000500000000", "body": _tree(m)} for m in messages]
+    records.append(
+        {
+            "timeUnixNano": "1764500000600000000",
+            "body": _tree({f"m{n}": m for n, m in enumerate(messages)}),
+        }
+    )
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": records}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data") as c:
+        (span,) = spans(_post_traces(c, [request]))
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+        written = [*read_lines(c.traces), log_doc]
+        assert not _marks_in(c.traces)
+        assert not _marks_in(c.logs)
+    found = "\n".join(strings(written)) + json.dumps(written)
+    assert [name for name, _, _, value in cases if _piece_left(value, found)] == []
+    (rl,) = log_doc["resourceLogs"]
+    (sl,) = rl["scopeLogs"]
+    *bodies, mapped = [any_value(r["body"]) for r in sl["logRecords"]]
+    places = {
+        "messages": [
+            m["parts"][0]["content"] for m in json.loads(span.attributes["gen_ai.input.messages"])
+        ],
+        "attribute": [
+            json.loads(span.attributes[f"note.{n}"])[0]["parts"][0]["content"]
+            for n in range(len(cases))
+        ],
+        "log body": [json.loads(b)[0]["parts"][0]["content"] for b in bodies],
+        "log map": [
+            json.loads(mapped[f"m{n}"])[0]["parts"][0]["content"] for n in range(len(cases))
+        ],
+    }
+    lost = [
+        f"{place}: {name}"
+        for place, contents in places.items()
+        for (name, _, prefix, _), content in zip(cases, contents, strict=True)
+        if not content.startswith(prefix)
+    ]
+    assert lost == []
+
+
+def test_a_noncharacter_in_the_input_is_deleted_from_every_place(tmp_path: Path) -> None:
+    text = f"an ordinary line{MARK} with the noncharacter in it"
+    message = json.dumps(
+        [{"role": "user", "parts": [{"type": "text", "content": f"line{MARK} one\nline two"}]}],
+        ensure_ascii=False,
+    )
+    attrs = [kv("note", text), kv("gen_ai.input.messages", message)]
+    request = _traces(
+        {"attributes": [kv("service.name", "t")]},
+        _span("b7ad6b7169203339", attrs, name=f"chat{MARK} gpt-4o-mini"),
+    )
+    records = [
+        {"timeUnixNano": "1764500000500000000", "body": _tree(text)},
+        {"timeUnixNano": "1764500000600000000", "body": _tree({"content": text})},
+    ]
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": records}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data") as c:
+        (span,) = spans(_post_traces(c, [request]))
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+        assert not _marks_in(c.traces)
+        assert not _marks_in(c.logs)
+    assert span.raw["name"] == "chat gpt-4o-mini"
+    assert span.attributes["note"] == text.replace(MARK, "")
+    assert span.attributes["gen_ai.input.messages"] == message.replace(MARK, "")
+    (rl,) = log_doc["resourceLogs"]
+    (sl,) = rl["scopeLogs"]
+    plain, mapped = [any_value(r["body"]) for r in sl["logRecords"]]
+    assert plain == text.replace(MARK, "")
+    assert mapped == {"content": text.replace(MARK, "")}
+
+
+# A transform whose statements fail on every span and log record, as a statement that meets a value
+# it cannot read does; with error_mode ignore, the collector logs it and goes on.
+FAILING = """  transform/fails-on-purpose:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - 'set(span.attributes["probe"], ParseJSON("{"))'
+    log_statements:
+      - context: log
+        statements:
+          - 'set(log.attributes["probe"], ParseJSON("{"))'
+"""
+
+
+def test_no_mark_reaches_the_files_when_a_statement_between_fails(tmp_path: Path) -> None:
+    text = CONFIG.read_text(encoding="utf-8")
+    mark = "        - transform/escape-mark\n"
+    assert mark in text, "the pipeline marks escapes first"
+    variant = tmp_path / "config.yaml"
+    variant.write_text(
+        text.replace("\nprocessors:\n", "\nprocessors:\n" + FAILING, 1).replace(
+            mark, mark + "        - transform/fails-on-purpose\n", 1
+        ),
+        encoding="utf-8",
+    )
+    cases = _escape_cases()[:: len(ESCAPE_PREFIXES) - 1]
+    attrs = [kv(f"note.{n}", _message(content)) for n, (_, content, _, _) in enumerate(cases)]
+    attrs.append(kv("plain", f"a line{MARK} with the noncharacter"))
+    request = _traces({"attributes": [kv("service.name", "t")]}, _span("b7ad6b716920333a", attrs))
+    records = [{"timeUnixNano": "1764500000500000000", "body": _tree(_message(cases[0][1]))}]
+    logs = {
+        "resourceLogs": [
+            {
+                "resource": {"attributes": [kv("service.name", "t")]},
+                "scopeLogs": [{"scope": {"name": "t"}, "logRecords": records}],
+            }
+        ]
+    }
+    with collector(tmp_path / "data", config=variant) as c:
+        (span,) = spans(_post_traces(c, [request]))
+        assert c.post("logs", logs) == 200
+        wait_until(lambda: len(read_lines(c.logs)) >= 1, WAIT_SECONDS, "logs_file")
+        (log_doc,) = read_lines(c.logs)
+        log = collector_log(c)
+        assert not _marks_in(c.traces)
+        assert not _marks_in(c.logs)
+    assert "ParseJSON" in log, "the statement put in between failed"
+    assert "probe" not in span.attributes
+    found = "\n".join(strings([span.raw, log_doc]))
+    assert [name for name, _, _, value in cases if _piece_left(value, found)] == []
+
+
+def test_an_escaped_backslash_before_a_letter_reaches_the_files_byte_for_byte(
+    tmp_path: Path,
+) -> None:
+    rng = Rng(19, "backslash")
+    contents = [
+        "Open C:\\new\\temp\\report.txt",
+        "the text \\nkey " + chars(rng, ALNUM, 20) + " is a sample",
+        "literal \\tsk-" + "proj-" + chars(rng, ALNUM, 48) + " in a string",
+        "literal \\bsk_" + "live_" + chars(rng, ALNUM, 24) + " in a string",
+    ]
+    values = {f"note.{n}": _message(c) for n, c in enumerate(contents)}
+    request = _traces(
+        {"attributes": [kv("service.name", "t")]},
+        _span("b7ad6b716920333b", [kv(k, v) for k, v in values.items()]),
+    )
+    with collector(tmp_path / "data") as c:
+        (span,) = spans(_post_traces(c, [request]))
+    assert {k: span.attributes[k] for k in values} == values
 
 
 def test_the_folder_is_owner_only(tmp_path: Path) -> None:

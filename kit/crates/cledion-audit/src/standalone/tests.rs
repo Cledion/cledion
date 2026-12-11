@@ -35,7 +35,9 @@ fn the_summary_gives_the_processes_the_bill_explained_and_each_outcome_with_its_
     let r = first();
     let s = &r.summary;
     assert_eq!(s.processes_found, 5);
-    assert_eq!(s.monthly_cost_usd, Some(9_750.0));
+    // $9,750 per 30 days at the window's rate, in the money model's month of 730 hours.
+    let cost = s.monthly_cost_usd.unwrap();
+    assert!((cost - 9_750.0 * 730.0 / 720.0).abs() < 1e-6, "{cost}");
     let share = s.bill.as_ref().unwrap().explained_share.unwrap();
     assert!((share - 8_550.0 / 9_160.0).abs() < 1e-9, "{share}");
     assert!(has(
@@ -414,8 +416,45 @@ fn pinned(name: &str, bytes: &[u8]) {
 }
 
 #[test]
+fn the_scan_section_counts_its_unexplained_places_in_good_english() {
+    // The pinned audit's scan has one place no call explains.
+    let one = first().scan.unwrap();
+    assert!(
+        has(
+            &one.lines,
+            "1 place that imports an AI library or names a provider's address is not explained"
+        ),
+        "{:?}",
+        one.lines
+    );
+    let mut input = first_audit();
+    input.scan.as_mut().unwrap().leads_not_explained = 3;
+    let three = build(&input).scan.unwrap();
+    assert!(
+        has(
+            &three.lines,
+            "3 places that import an AI library or name a provider's address are not explained"
+        ),
+        "{:?}",
+        three.lines
+    );
+}
+
+#[test]
 fn the_report_html_pdf_and_json_are_pinned() {
     let r = first();
+    // The pinned report carries every member its version adds, so its pages show them.
+    assert!(
+        r.window.first_call_at.is_some() && r.window.last_call_at.is_some(),
+        "{:?}",
+        r.window
+    );
+    assert!(r.scan.is_some(), "the scan section");
+    let html = render_html(&r);
+    assert!(
+        html.contains("calls observed from") && html.contains("What the code scan found"),
+        "{html}"
+    );
     let mut json = serde_json::to_vec_pretty(&r).unwrap();
     json.push(b'\n');
     pinned("audit_report.json", &json);
@@ -522,10 +561,22 @@ fn the_bill_names_its_provider_and_the_calls_it_did_not_check() {
 }
 
 #[test]
-fn the_two_monthly_bases_are_named_once() {
+fn one_monthly_basis_is_named_for_the_whole_report() {
     let r = first();
-    assert!(has(&r.money.lines, "A month in this section is 730 hours"));
-    assert!(!has(&r.money.lines, "a month of 730 hours"));
+    assert!(has(
+        &r.money.lines,
+        "Every cost and saving a month in this report, in the summary and the map as here, is a \
+         month of 730 hours (30.4 days), the money model's month"
+    ));
+    // The month, and the days its rate is over.
+    assert!(has(
+        &r.summary.lines,
+        "a month (730 hours) at the rate of the calls observed from 31 Oct 2026 to 30 Nov 2026 \
+         (30.0 days)"
+    ));
+    for lines in [&r.summary.lines, &r.map.lines, &r.money.lines] {
+        assert!(!has(lines, "30 days at the window"), "{lines:?}");
+    }
 }
 
 #[test]
@@ -707,7 +758,8 @@ fn section_8_of_an_audit_with_a_completed_import_and_its_kept_files_reads_whole(
         "No call the store still holds keeps prompt or answer content.",
         HELD_ONE,
         "These predictions files are in the folders where answers import keeps the measuring \
-         job's answers it checked, answers/<process>/<labelling id>/, and close keeps them too; \
+         job's answers it checked, answers/<process>/<labelling id>/, and close removes them and \
+         the copies verdict makes, as an answer may echo a secret (a verdict keeps their hash); \
          this report names them by path and size and does not read them, so it does not show \
          that answers import wrote each one: \
          answers/invoice-extract-0f1e2d3c4b5a69788796a5b4c3d2e1f0/\
@@ -808,7 +860,8 @@ fn each_fact_is_said_once_on_the_page() {
     assert!(!has(&r.map.lines, "Proposed:"), "the summary proposes");
     assert!(!has(&r.measured_when.lines, "GPU prices: checked"));
     let html = render_html(&r);
-    assert!(html.contains("Requests a day") && !html.contains("Calls a day"));
+    // The column counts calls, so it says calls.
+    assert!(html.contains("Calls a day") && !html.contains("Requests a day"));
     assert!(!html.contains("4866.6667"), "rounded figures");
     assert!(html.contains("$4,867 a month"));
     assert!(!html.contains("0.995 share"));
@@ -860,7 +913,12 @@ fn a_partial_monthly_cost_is_labelled_partial() {
     assert_eq!(json["map"]["processes"][0]["cost_coverage"], 0.25);
     assert!(has(&r.summary.lines, "partial"), "{:?}", r.summary.lines);
     let html = render_html(&r);
-    assert!(html.contains("$675 (partial: 25% of calls priced; $2,700 extrapolated to all calls)"));
+    // The priced calls' $2,700 per 30 days is $2,738 in a month of 730 hours, the money section's
+    // cost of today; the calls without a price are counted, never priced.
+    assert!(
+        html.contains("$2,738 (partial: 45,000 of 60,000 calls unpriced)"),
+        "{html}"
+    );
     let pdf = render_pdf(&r);
     assert!(pdf.windows(7).any(|w| w == b"partial"));
 }
@@ -978,31 +1036,46 @@ fn no_outbox_set_is_said_to_have_left_for_a_job_its_record_does_not_name() {
 }
 
 #[test]
-fn an_extrapolated_cost_is_never_called_known() {
+fn a_call_without_a_price_is_counted_and_never_priced_at_the_average() {
     let mut input = first_audit();
     input.processes.truncate(1);
-    input.processes[0].monthly_cost_usd = Some(60.0);
+    // The half of the calls with a known price cost $30 per 30 days: $30.42 in a month of 730
+    // hours. The other half adds nothing: no figure spreads the known cost over them.
+    input.processes[0].monthly_cost_usd = Some(30.0);
     input.processes[0].cost_coverage = 0.5;
     let r = build(&input);
     let json = serde_json::to_value(&r).unwrap();
     let row = &json["map"]["processes"][0];
-    assert_eq!(row["monthly_cost_usd"], 30.0, "{row}");
-    assert_eq!(row["extrapolated_cost_usd"], 60.0, "{row}");
-    assert_eq!(json["summary"]["monthly_cost_usd"], 30.0);
-    assert_eq!(json["summary"]["monthly_cost_extrapolated_usd"], 60.0);
+    let known = 30.0 * (730.0 / 720.0);
+    assert_eq!(row["monthly_cost_usd"], known, "{row}");
+    assert_eq!(
+        row["extrapolated_cost_usd"],
+        serde_json::Value::Null,
+        "{row}"
+    );
+    assert_eq!(json["summary"]["monthly_cost_usd"], known);
+    assert_eq!(
+        json["summary"]["monthly_cost_extrapolated_usd"],
+        serde_json::Value::Null
+    );
     assert!(
         has(
             &r.summary.lines,
-            "$30 a month at the window's rate, a partial cost: it counts only the calls with a \
-             known price"
+            "$30 a month (730 hours) at the rate of the calls observed from 31 Oct 2026 to 30 Nov \
+             2026 (30.0 days), a partial cost: it counts only the calls with a known price; \
+             30,000 of 60,000 calls have no known price and add nothing"
         ),
         "{:?}",
         r.summary.lines
     );
-    assert!(has(&r.summary.lines, "extrapolated"));
-    assert!(!has(&r.summary.lines, "$60 a month at the window's rate"));
+    assert!(!has(&r.summary.lines, "extrapolated"));
+    assert!(!has(&r.summary.lines, "average"));
     let html = render_html(&r);
-    assert!(html.contains("$30 (partial: 50% of calls priced; $60 extrapolated to all calls)"));
+    assert!(
+        html.contains("$30 (partial: 30,000 of 60,000 calls unpriced)"),
+        "{html}"
+    );
+    assert!(!html.contains("extrapolated"));
 }
 
 #[test]
@@ -1053,21 +1126,29 @@ fn a_measured_process_with_no_priced_candidate_reads_measured_not_priced() {
 }
 
 #[test]
-fn section_3_compares_the_two_monthly_bases_from_the_configured_hours() {
-    for (hours, says, not) in [
-        (730.0, "reads 1.4% higher here", "lower"),
-        (720.0, "the two bases agree", "higher"),
-        (600.0, "reads 16.7% lower here", "higher"),
-    ] {
+fn the_report_s_month_is_the_configured_hours_everywhere() {
+    for (hours, days) in [(730.0, "30.4"), (720.0, "30.0"), (600.0, "25.0")] {
         let mut input = first_audit();
+        input.processes.truncate(1);
+        input.processes[0].cost_coverage = 1.0;
+        input.processes[0].monthly_cost_usd = Some(720.0);
         input.defaults.hours_a_month = hours;
-        let lines = build(&input).money.lines;
-        let line = lines
-            .iter()
-            .find(|l| l.starts_with("A month in this section is"))
-            .unwrap();
-        assert!(line.contains(says), "{hours}: {line}");
-        assert!(!line.contains(not), "{hours}: {line}");
+        let r = build(&input);
+        let month = format!("a month of {hours} hours ({days} days)");
+        assert!(has(&r.money.lines, &month), "{hours}: {:?}", r.money.lines);
+        assert!(has(&r.map.lines, &month), "{hours}: {:?}", r.map.lines);
+        // $720 per 30 days is $1 an hour, so a month of these hours costs as many dollars.
+        for cost in [
+            r.map.processes[0].monthly_cost_usd,
+            r.summary.monthly_cost_usd,
+        ] {
+            assert!((cost.unwrap() - hours).abs() < 1e-9, "{hours}: {cost:?}");
+        }
+        let html = render_html(&r);
+        assert!(
+            html.contains(&format!("Cost a month ({hours} hours)")),
+            "{hours}"
+        );
     }
 }
 
@@ -1114,7 +1195,7 @@ fn no_process_is_called_estimated_unless_the_map_estimated_it() {
 }
 
 #[test]
-fn the_map_flags_name_their_monthly_basis() {
+fn the_map_section_names_its_month_once_for_its_costs_and_flags() {
     let r = first();
     let basis: Vec<&String> = r
         .map
@@ -1123,7 +1204,11 @@ fn the_map_flags_name_their_monthly_basis() {
         .filter(|l| l.contains("730 hours"))
         .collect();
     assert_eq!(basis.len(), 1, "{:?}", r.map.lines);
-    assert!(basis[0].contains("not the 30 days"));
+    assert!(
+        basis[0].contains("a flag's effect included"),
+        "{}",
+        basis[0]
+    );
 }
 
 #[test]
@@ -1783,6 +1868,21 @@ fn a_1_1_0_report_that_omits_a_count_reads_it_as_absent() {
     let first = first();
     assert_eq!(first.data_handling.predictions_imported, Some(0));
     assert_eq!(first.data_handling.settled_answers, Some(0));
+}
+
+/// A 1.2.0 report written before each process of its scan section named its repository still
+/// reads: the repository is empty, and the process is named by its key alone.
+#[test]
+fn a_report_whose_scan_processes_name_no_repository_still_reads() {
+    let mut value = serde_json::to_value(first()).unwrap();
+    for p in value["scan"]["processes"].as_array_mut().unwrap() {
+        assert!(p.as_object_mut().unwrap().remove("repository").is_some());
+    }
+    let back: AuditReport = serde_json::from_value(value).unwrap();
+    let scan = back.scan.unwrap();
+    let process = &scan.processes[0];
+    assert_eq!(process.repository, "");
+    assert_eq!(process.named(), process.process_key);
 }
 
 #[test]

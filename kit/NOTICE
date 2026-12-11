@@ -13,3 +13,13 @@ ai-bom
   its generate_content method, OpenAI's legacy module-level ChatCompletion, Completion and
   Embedding calls, Ollama's embeddings and embed functions, and the langchain_community and
   langchain_google_genai import roots. No code is copied, and the tool is not run.
+
+gitleaks
+  https://github.com/gitleaks/gitleaks, at tag v8.30.1
+  Copyright (c) 2019 Zachary Rice
+  Licensed under the MIT License; its text is in the copied file's header.
+
+  What is taken: its default rules file, config/gitleaks.toml, unchanged, as
+  kit/crates/cledion-redact/rules/gitleaks.toml. The redactor reads each rule's regex, entropy,
+  keywords and secret group from it, and the allowlists' regexes. No code is copied, and the
+  tool is not run.

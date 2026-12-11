@@ -19,55 +19,55 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Length 6000 >>
+<< /Length 5901 >>
 stream
 BT 0.09 0.12 0.2 rg /F2 20 Tf 56 752 Td (AI process audit: Synthetic audit) Tj ET
-BT 0.43 0.47 0.52 rg /F1 9 Tf 56 736 Td (Report made 6 Dec 2026 · the 30 days to 30 Nov 2026 · cledion.audit_report 1.1.0) Tj ET
+BT 0.43 0.47 0.52 rg /F1 9 Tf 56 736 Td (Report made 6 Dec 2026 · the 30 days to 30 Nov 2026 · cledion.audit_report 1.2.0) Tj ET
 BT 0.09 0.12 0.2 rg /F2 13 Tf 56 706 Td (1. Summary) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 685.5 Td (5 AI processes were found in the 30 days to 30 Nov 2026: $9,750 a month at the window's rate.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 670 Td (The traces explain 93.3% of anthropic's bill from 31 Oct 2026 to 30 Nov 2026 \($8,550 of $9,160\), within its tolerance of) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 657.5 Td (10%.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 642 Td (The calls to openai were not checked against a bill.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 626.5 Td (Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 614 Td (company's own cases, 4 are the map's estimates.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 598.5 Td (Only 2 processes are worth measuring, fewer than the 3 to 5 a measured audit takes on; measure them. Proposed:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 586 Td (doc-type-classify, invoice-extract.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 570.5 Td (An estimated saving holds only if the candidate model's quality holds on the company's own cases.) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 552.5 Td (Process · Outcome · Basis · Saving a month) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 549.5 m 539 549.5 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 538 Td (invoice-extract · worth measuring · estimated · low $46, expected $606, high $900) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 524.5 Td (doc-type-classify · worth measuring · estimated · low $1,963, expected $2,629, high $2,986) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 511 Td (ticket-fields · unlikely to pay · estimated · low -$2,281, expected -$1,850, high -$1,634) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 497.5 Td (order-change-agent · out of scope · – · –) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 484 Td (supplier-date-extract · measure to know · estimated · –) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 448 Td (2. The map) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 425 Td (Process · Requests a day · Cost a month · Models · Latency p50 / p95 · Errors · Flags · Estimated verdict \(estimated, not) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 414 Td (measured\)) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 411 m 539 411 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 399.5 Td (invoice-extract · 2,000 · $2,700 · claude-sonnet-5-5 \(100%\) · 1,890 ms / 4,200 ms · 0% · the source deletes its oldest traces ·) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 388 Td (worth measuring; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 374.5 Td (doc-type-classify · 1,000 · $4,800 · claude-opus-5 \(100%\) · 2,250 ms / 5,000 ms · 0% · repeated identical requests; a top-tier) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 363 Td (model on a short output; the source deletes its oldest traces · worth measuring; a label; try qwen3.5-4b, qwen3.5-9b) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 349.5 Td (ticket-fields · 133 · $150 · claude-haiku-5 \(100%\) · 2,025 ms / 4,500 ms · 7.4% · errors and retries; the source deletes its oldest) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 338 Td (traces · unlikely to pay; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 324.5 Td (order-change-agent · 33.3 · $900 · claude-sonnet-5-5 \(100%\) · 4,050 ms / 9,000 ms · 0% · the source deletes its oldest traces ·) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 313 Td (out of scope: mapped only, nothing estimated) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 299.5 Td (supplier-date-extract · 400 · $1,200 · gpt-5.6-luna \(100%\) · 810 ms / 1,800 ms · 0% · – · measure to know; short JSON; try) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 288 Td (qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 269.5 Td (Every verdict in this section is estimated, not measured: it rests on the candidate models' sources and the money model's) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 257 Td (speed table, never on the company's own cases, and its saving holds only if the candidate's quality holds. A process) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 244.5 Td (mapped only has no estimate.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 229 Td (invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 216.5 Td (measuring.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 201 Td (doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 188.5 Td (worth measuring.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 173 Td (ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 160.5 Td (needs: unlikely to pay.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 145 Td (order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 129.5 Td (supplier-date-extract: No candidate is priced at this process's goal, and one is not estimated at it: measure it.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 114 Td (A flag's effect a month is on the money model's month of 730 hours, not the 30 days of the costs in the table above.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 98.5 Td (Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 86 Td (Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 685.5 Td (5 AI processes were found in the 30 days to 30 Nov 2026: $9,885 a month \(730 hours\) at the rate of the calls observed) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 673 Td (from 31 Oct 2026 to 30 Nov 2026 \(30.0 days\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 657.5 Td (The code scan found 1 process in the company's code: section 9 lists it, decided by the code alone.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 642 Td (The traces explain 93.3% of anthropic's bill from 31 Oct 2026 to 30 Nov 2026 \($8,550 of $9,160\), within its tolerance of) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 629.5 Td (10%.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 614 Td (The calls to openai were not checked against a bill.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 598.5 Td (Outcomes: 2 worth measuring, 1 unlikely to pay, 1 measure to know, 1 out of scope; none was measured on the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 586 Td (company's own cases, 4 are the map's estimates.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 570.5 Td (Only 2 processes are worth measuring, fewer than the 3 to 5 a measured audit takes on; measure them. Proposed:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 558 Td (doc-type-classify, invoice-extract.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 542.5 Td (An estimated saving holds only if the candidate model's quality holds on the company's own cases.) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 524.5 Td (Process · Outcome · Basis · Saving a month) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 521.5 m 539 521.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 510 Td (invoice-extract · worth measuring · estimated · low $46, expected $606, high $900) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 496.5 Td (doc-type-classify · worth measuring · estimated · low $1,963, expected $2,629, high $2,986) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 483 Td (ticket-fields · unlikely to pay · estimated · low -$2,281, expected -$1,850, high -$1,634) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 469.5 Td (order-change-agent · out of scope · – · –) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 456 Td (supplier-date-extract · measure to know · estimated · –) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 420 Td (2. The map) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 397 Td (Process · Calls a day · Cost a month \(730 hours\) · Models · Latency p50 / p95 · Errors · Flags · Estimated verdict \(estimated, not) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 386 Td (measured\)) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 383 m 539 383 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 371.5 Td (invoice-extract · 2,000 · $2,738 · claude-sonnet-5-5 \(100%\) · 1,890 ms / 4,200 ms · 0% · the source deletes its oldest traces ·) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 360 Td (worth measuring; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 346.5 Td (doc-type-classify · 1,000 · $4,867 · claude-opus-5 \(100%\) · 2,250 ms / 5,000 ms · 0% · repeated identical requests; a top-tier) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 335 Td (model on a short output; the source deletes its oldest traces · worth measuring; a label; try qwen3.5-4b, qwen3.5-9b) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 321.5 Td (ticket-fields · 133 · $152 · claude-haiku-5 \(100%\) · 2,025 ms / 4,500 ms · 7.4% · errors and retries; the source deletes its oldest) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 310 Td (traces · unlikely to pay; short JSON; try qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 296.5 Td (order-change-agent · 33.3 · $913 · claude-sonnet-5-5 \(100%\) · 4,050 ms / 9,000 ms · 0% · the source deletes its oldest traces ·) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 285 Td (out of scope: mapped only, nothing estimated) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 271.5 Td (supplier-date-extract · 400 · $1,217 · gpt-5.6-luna \(100%\) · 810 ms / 1,800 ms · 0% · – · measure to know; short JSON; try) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 260 Td (qwen3.5-0.8b, qwen3.5-2b, qwen3.5-9b) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 241.5 Td (Every cost a month in this section, a flag's effect included, is a month of 730 hours \(30.4 days\), the money model's) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 229 Td (month, at the window's rate.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 213.5 Td (Every verdict in this section is estimated, not measured: it rests on the candidate models' sources and the money model's) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 201 Td (speed table, never on the company's own cases, and its saving holds only if the candidate's quality holds. A process) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 188.5 Td (mapped only has no estimate.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 173 Td (invoice-extract: If quality holds, the expected case saves $606 a month, at least the $274 saving the bar needs: worth) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 160.5 Td (measuring.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 145 Td (doc-type-classify: If quality holds, the expected case saves $2,629 a month, at least the $487 saving the bar needs:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 132.5 Td (worth measuring.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 117 Td (ticket-fields: If quality holds, the expected case costs $1,850 a month more than today, below the $250 saving the bar) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 104.5 Td (needs: unlikely to pay.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 89 Td (order-change-agent: mapped only, nothing estimated: its output is tool calls; it makes several model calls a request.) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 1 of 9) Tj ET
 
@@ -77,57 +77,57 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
 endobj
 9 0 obj
-<< /Length 6507 >>
+<< /Length 6680 >>
 stream
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 765.5 Td (Flag on doc-type-classify: repeated identical requests. The process's cost a month times the share of its calls that repeat) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 753 Td (an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 737.5 Td (Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 725 Td (Effect: $2,433 to $4,380 a month.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 709.5 Td (Flag on doc-type-classify: the source deletes its oldest traces. No money: the source started deleting the oldest cases on) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 697 Td (1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 681.5 Td (Flag on ticket-fields: errors and retries. The process's cost a month times the share of its calls that failed or retried a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 669 Td (failed call, times 0.25 to 1. Effect: $5.46 to $22 a month.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 653.5 Td (Flag on ticket-fields: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 641 Td (Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 625.5 Td (Flag on order-change-agent: the source deletes its oldest traces. No money: the source started deleting the oldest cases) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 613 Td (on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 580 Td (3. The money) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 559.5 Td (Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 547 Td (demand in eu-central-1. The company may edit this file and run the money model again.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 531.5 Td (A month in this section is 730 hours \(30.4 days\); the summary and the map count a month as 30 days at the window's) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 519 Td (rate, so the same cost reads 1.4% higher here.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 503.5 Td (GPU prices and their sources:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 488 Td (L4 \(NVIDIA L4, g6.xlarge\): $1.0064 a GPU-hour, checked 5 Dec 2026, from) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 475.5 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 463 Td (ux/index.json.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 447.5 Td (L40S \(NVIDIA L40S, g6e.xlarge\): $2.327 a GPU-hour, checked 5 Dec 2026, from) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 435 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 422.5 Td (ux/index.json.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 407 Td (H100 \(NVIDIA H100, p5.4xlarge\): $8.60 a GPU-hour, checked 5 Dec 2026, from) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 394.5 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 382 Td (ux/index.json.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 366.5 Td (Speed figures the measuring job did not report come from the file's table, marked estimated: Claude's estimates for vLLM) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 354 Td (serving \(5 Dec 2026\), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 341.5 Td (FP8. Not measured.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 326 Td (doc-type-classify: worth measuring, estimated, if quality holds. Priced with qwen3.5-4b. Today $4,867 a month. Saving a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 313.5 Td (month: low $1,963, expected $2,629, high $2,986. If quality holds, the expected case saves $2,629 a month, at least the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 301 Td ($487 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 285.5 Td (invoice-extract: worth measuring, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $2,738 a month. Saving a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 273 Td (month: low $46, expected $606, high $900. If quality holds, the expected case saves $606 a month, at least the $274) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 260.5 Td (saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 245 Td (supplier-date-extract: measure to know, estimated, if quality holds. Not priced; its first candidate is qwen3.5-0.8b. Today) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 232.5 Td ($1,217 a month. No candidate is priced at this process's goal, and one is not estimated at it: measure it.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 217 Td (ticket-fields: unlikely to pay, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $152 a month. Saving a month:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 204.5 Td (low -$2,281, expected -$1,850, high -$1,634. If quality holds, the expected case costs $1,850 a month more than today,) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 192 Td (below the $250 saving the bar needs: unlikely to pay. Its throughput is estimated, from the defaults file's table: not) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 179.5 Td (measured.) Tj ET
-BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 155.5 Td (doc-type-classify: every assumption \(estimated\)) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 140.5 Td (Assumption · Value · Source) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 137.5 m 539 137.5 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 126 Td (Today's cost · $4,867 a month · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 112.5 Td (Requests · 30,417 a month · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 99 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 85.5 Td (Output tokens a request \(median\) · 3 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 765.5 Td (supplier-date-extract: No candidate is priced at this process's goal, and one is not estimated at it: measure it.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 750 Td (Flag on invoice-extract: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 737.5 Td (Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 722 Td (Flag on doc-type-classify: repeated identical requests. The process's cost a month times the share of its calls that repeat) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 709.5 Td (an earlier input exactly, times 0.5 to 1. Effect: $365 to $730 a month.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 694 Td (Flag on doc-type-classify: a top-tier model on a short output. The cost a month on the top-tier models times 0.5 to 0.9.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 681.5 Td (Effect: $2,433 to $4,380 a month.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 666 Td (Flag on doc-type-classify: the source deletes its oldest traces. No money: the source started deleting the oldest cases on) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 653.5 Td (1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 638 Td (Flag on ticket-fields: errors and retries. The process's cost a month times the share of its calls that failed or retried a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 625.5 Td (failed call, times 0.25 to 1. Effect: $5.46 to $22 a month.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 610 Td (Flag on ticket-fields: the source deletes its oldest traces. No money: the source started deleting the oldest cases on 1) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 597.5 Td (Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 582 Td (Flag on order-change-agent: the source deletes its oldest traces. No money: the source started deleting the oldest cases) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 569.5 Td (on 1 Dec 2026, before this report was made on 6 Dec 2026; export what is left now.) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 536.5 Td (3. The money) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 516 Td (Defaults: the file the kit ships, written 5 Dec 2026, sha256 c7ed6cecdee0; as the kit ships it. Every GPU is priced on) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 503.5 Td (demand in eu-central-1. The company may edit this file and run the money model again.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 488 Td (Every cost and saving a month in this report, in the summary and the map as here, is a month of 730 hours \(30.4 days\),) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 475.5 Td (the money model's month: the window's rate a day times 30.4.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 460 Td (GPU prices and their sources:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 444.5 Td (L4 \(NVIDIA L4, g6.xlarge\): $1.0064 a GPU-hour, checked 5 Dec 2026, from) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 432 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 419.5 Td (ux/index.json.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 404 Td (L40S \(NVIDIA L40S, g6e.xlarge\): $2.327 a GPU-hour, checked 5 Dec 2026, from) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 391.5 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 379 Td (ux/index.json.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 363.5 Td (H100 \(NVIDIA H100, p5.4xlarge\): $8.60 a GPU-hour, checked 5 Dec 2026, from) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 351 Td (b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20\(Frankfurt\)/Lin) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 338.5 Td (ux/index.json.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 323 Td (Speed figures the measuring job did not report come from the file's table, marked estimated: Claude's estimates for vLLM) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 310.5 Td (serving \(5 Dec 2026\), from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 298 Td (FP8. Not measured.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 282.5 Td (doc-type-classify: worth measuring, estimated, if quality holds. Priced with qwen3.5-4b. Today $4,867 a month. Saving a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 270 Td (month: low $1,963, expected $2,629, high $2,986. If quality holds, the expected case saves $2,629 a month, at least the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 257.5 Td ($487 saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 242 Td (invoice-extract: worth measuring, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $2,738 a month. Saving a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 229.5 Td (month: low $46, expected $606, high $900. If quality holds, the expected case saves $606 a month, at least the $274) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 217 Td (saving the bar needs: worth measuring. Its throughput is estimated, from the defaults file's table: not measured.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 201.5 Td (supplier-date-extract: measure to know, estimated, if quality holds. Not priced; its first candidate is qwen3.5-0.8b. Today) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 189 Td ($1,217 a month. No candidate is priced at this process's goal, and one is not estimated at it: measure it.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 173.5 Td (ticket-fields: unlikely to pay, estimated, if quality holds. Priced with qwen3.5-0.8b. Today $152 a month. Saving a month:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 161 Td (low -$2,281, expected -$1,850, high -$1,634. If quality holds, the expected case costs $1,850 a month more than today,) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 148.5 Td (below the $250 saving the bar needs: unlikely to pay. Its throughput is estimated, from the defaults file's table: not) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 136 Td (measured.) Tj ET
+BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 112 Td (doc-type-classify: every assumption \(estimated\)) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 97 Td (Assumption · Value · Source) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 94 m 539 94 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 82.5 Td (Today's cost · $4,867 a month · traces) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 2 of 9) Tj ET
 
@@ -137,90 +137,26 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
 endobj
 11 0 obj
-<< /Length 6251 >>
+<< /Length 6235 >>
 stream
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (Peak requests a second · 0.23 requests a second · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (Speed goal, p95 end to end · 5,000 ms · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 739.5 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 726 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 714.5 Td (fallback line pays for it. · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 701 Td (Model · qwen3.5-4b · given) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 687.5 Td (Region · eu-central-1 · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 674 Td (GPU · NVIDIA L4 \(g6.xlarge\) · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660.5 Td (GPU price, on-demand list, checked 2026-12-05 · $1.0064 a GPU-hour · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 647 Td (Commitment discount off the always-on GPUs' price \(a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours\) ·) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 635.5 Td (0% of the price · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 622 Td (GPUs a model copy · 1 GPU · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 608.5 Td (Time to first token \(median\) \(estimated\) · 180 ms · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 595 Td (Decode speed a request \(estimated\) · 38 tokens a second · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 581.5 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 24 requests · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 568 Td (Speed goal the estimates hold for, p95 end to end \(a tighter goal is not estimated\) · 4,000 ms · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 554.5 Td (Input tokens a request the estimates assume · 1,000 tokens · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 541 Td (Output tokens a request the estimates assume · 100 tokens · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 527.5 Td (Hours a month · 730 hours · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 514 Td (Headroom over the peak · 1.3 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 500.5 Td (One spare copy from an uptime goal of · 99.9% of the month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 487 Td (Running \(storage, network, monitoring\) · 5% of the GPU cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 473.5 Td (Operations, one deployment · $800 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 460 Td (Processes priced on this deployment · 1 process · given) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 446.5 Td (Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year · $120 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 433 Td (Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year \(not counted: the model is untuned\) · $360 a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 421.5 Td (month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 408 Td (Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year · $1.01 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 394.5 Td (Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year \(this) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 383 Td (process's share\) · $68 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 369.5 Td (Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year \(not counted: the model is untuned\) · $135 a month · defaults) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 358 Td (file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 344.5 Td (Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 333 Td (\(this process's share\) · $134 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 319.5 Td (Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year · $100 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 306 Td (Throughput factor, low case · 0.75 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 292.5 Td (Upkeep factor, low case · 2 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 279 Td (Fallback to the hosted model, low case · 10% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 265.5 Td (Throughput factor, expected case · 1 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 252 Td (Upkeep factor, expected case · 1 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 238.5 Td (Fallback to the hosted model, expected case · 5% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 225 Td (Throughput factor, high case · 1.25 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 211.5 Td (Upkeep factor, high case · 0.5 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 198 Td (Fallback to the hosted model, high case · 2% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 184.5 Td (One-time migration · $8,000 · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 171 Td (Worth measuring needs an expected saving of at least · $250 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 157.5 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 144 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 132.5 Td (shipped · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 105.5 Td (invoice-extract: every assumption \(estimated\)) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 90.5 Td (Assumption · Value · Source) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 87.5 m 539 87.5 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 76 Td (Today's cost · $2,738 a month · traces) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 3 of 9) Tj ET
-
-endstream
-endobj
-12 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
-endobj
-13 0 obj
-<< /Length 6237 >>
-stream
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (Requests · 60,833 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (Requests · 30,417 a month · traces) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 739.5 Td (Output tokens a request \(median\) · 23 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 726 Td (Peak requests a second · 0.46 requests a second · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 712.5 Td (Speed goal, p95 end to end · 4,200 ms · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 739.5 Td (Output tokens a request \(median\) · 3 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 726 Td (Peak requests a second · 0.23 requests a second · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 712.5 Td (Speed goal, p95 end to end · 5,000 ms · traces) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 699 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 685.5 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 674 Td (fallback line pays for it. · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660.5 Td (Model · qwen3.5-0.8b · given) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660.5 Td (Model · qwen3.5-4b · given) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 647 Td (Region · eu-central-1 · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 633.5 Td (GPU · NVIDIA L4 \(g6.xlarge\) · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 620 Td (GPU price, on-demand list, checked 2026-12-05 · $1.0064 a GPU-hour · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 606.5 Td (Commitment discount off the always-on GPUs' price \(a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours\) ·) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 595 Td (0% of the price · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 581.5 Td (GPUs a model copy · 1 GPU · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 568 Td (Time to first token \(median\) \(estimated\) · 60 ms · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 554.5 Td (Decode speed a request \(estimated\) · 90 tokens a second · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 541 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 64 requests · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 568 Td (Time to first token \(median\) \(estimated\) · 180 ms · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 554.5 Td (Decode speed a request \(estimated\) · 38 tokens a second · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 541 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 24 requests · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 527.5 Td (Speed goal the estimates hold for, p95 end to end \(a tighter goal is not estimated\) · 4,000 ms · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 514 Td (Input tokens a request the estimates assume · 1,000 tokens · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 500.5 Td (Output tokens a request the estimates assume · 100 tokens · defaults file) Tj ET
@@ -256,88 +192,25 @@ BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 117 Td (and at least this share of today's cos
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 103.5 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 92 Td (shipped · defaults file) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 4 of 9) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 3 of 9) Tj ET
 
 endstream
 endobj
-14 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 15 0 R >>
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
 endobj
-15 0 obj
-<< /Length 6010 >>
+13 0 obj
+<< /Length 6200 >>
 stream
-BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 757 Td (supplier-date-extract: every assumption \(estimated\)) Tj ET
+BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 757 Td (invoice-extract: every assumption \(estimated\)) Tj ET
 BT 0.36 0.39 0.45 rg /F2 8 Tf 56 742 Td (Assumption · Value · Source) Tj ET
 0.89 0.88 0.87 RG 0.6 w 56 739 m 539 739 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 727.5 Td (Today's cost · $1,217 a month · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 714 Td (Requests · 12,167 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 727.5 Td (Today's cost · $2,738 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 714 Td (Requests · 60,833 a month · traces) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 700.5 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 687 Td (Output tokens a request \(median\) · 23 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 673.5 Td (Peak requests a second · 0.09 requests a second · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660 Td (Speed goal, p95 end to end · 1,800 ms · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 646.5 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 633 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 621.5 Td (fallback line pays for it. · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 608 Td (Model · qwen3.5-0.8b · given) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 594.5 Td (Region · eu-central-1 · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 581 Td (GPU · NVIDIA L4 \(g6.xlarge\) · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 567.5 Td (GPU price, on-demand list, checked 2026-12-05 · $1.0064 a GPU-hour · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 554 Td (Commitment discount off the always-on GPUs' price \(a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours\) ·) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 542.5 Td (0% of the price · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 529 Td (GPUs a model copy · 1 GPU · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 515.5 Td (Time to first token \(median\) \(estimated\) · 60 ms · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 502 Td (Decode speed a request \(estimated\) · 90 tokens a second · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 488.5 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 64 requests · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 475 Td (Speed goal the estimates hold for, p95 end to end \(a tighter goal is not estimated\) · 4,000 ms · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 461.5 Td (Input tokens a request the estimates assume · 1,000 tokens · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 448 Td (Output tokens a request the estimates assume · 100 tokens · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 434.5 Td (Hours a month · 730 hours · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 421 Td (Headroom over the peak · 1.3 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 407.5 Td (One spare copy from an uptime goal of · 99.9% of the month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 394 Td (Running \(storage, network, monitoring\) · 5% of the GPU cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 380.5 Td (Operations, one deployment · $800 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 367 Td (Processes priced on this deployment · 0 processes · given) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 353.5 Td (Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year · $120 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 340 Td (Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year \(not counted: the model is untuned\) · $360 a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 328.5 Td (month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 315 Td (Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year · $1.01 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 301.5 Td (Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year \(not counted: the model is untuned\) · $135 a month · defaults) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 290 Td (file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 276.5 Td (Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year · $100 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 263 Td (Throughput factor, low case · 0.75 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 249.5 Td (Upkeep factor, low case · 2 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 236 Td (Fallback to the hosted model, low case · 10% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 222.5 Td (Throughput factor, expected case · 1 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 209 Td (Upkeep factor, expected case · 1 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 195.5 Td (Fallback to the hosted model, expected case · 5% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 182 Td (Throughput factor, high case · 1.25 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 168.5 Td (Upkeep factor, high case · 0.5 × · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 155 Td (Fallback to the hosted model, high case · 2% of today's cost · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 141.5 Td (One-time migration · $8,000 · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 128 Td (Worth measuring needs an expected saving of at least · $250 a month · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 114.5 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 101 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 89.5 Td (shipped · defaults file) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 5 of 9) Tj ET
-
-endstream
-endobj
-16 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
-endobj
-17 0 obj
-<< /Length 6195 >>
-stream
-BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 757 Td (ticket-fields: every assumption \(estimated\)) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 742 Td (Assumption · Value · Source) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 739 m 539 739 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 727.5 Td (Today's cost · $152 a month · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 714 Td (Requests · 4,056 a month · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 700.5 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 687 Td (Output tokens a request \(median\) · 23 tokens · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 673.5 Td (Peak requests a second · 0.03 requests a second · traces) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660 Td (Speed goal, p95 end to end · 4,500 ms · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 673.5 Td (Peak requests a second · 0.46 requests a second · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 660 Td (Speed goal, p95 end to end · 4,200 ms · traces) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 646.5 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 633 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 621.5 Td (fallback line pays for it. · defaults file) Tj ET
@@ -383,6 +256,133 @@ BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 105 Td (Fallback to the hosted model, high cas
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 91.5 Td (One-time migration · $8,000 · defaults file) Tj ET
 BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 78 Td (Worth measuring needs an expected saving of at least · $250 a month · defaults file) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 4 of 9) Tj ET
+
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 6017 >>
+stream
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 741.5 Td (shipped · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 714.5 Td (supplier-date-extract: every assumption \(estimated\)) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 699.5 Td (Assumption · Value · Source) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 696.5 m 539 696.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 685 Td (Today's cost · $1,217 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 671.5 Td (Requests · 12,167 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 658 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 644.5 Td (Output tokens a request \(median\) · 23 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 631 Td (Peak requests a second · 0.09 requests a second · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 617.5 Td (Speed goal, p95 end to end · 1,800 ms · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 604 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 590.5 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 579 Td (fallback line pays for it. · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 565.5 Td (Model · qwen3.5-0.8b · given) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 552 Td (Region · eu-central-1 · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 538.5 Td (GPU · NVIDIA L4 \(g6.xlarge\) · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 525 Td (GPU price, on-demand list, checked 2026-12-05 · $1.0064 a GPU-hour · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 511.5 Td (Commitment discount off the always-on GPUs' price \(a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours\) ·) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 500 Td (0% of the price · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 486.5 Td (GPUs a model copy · 1 GPU · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 473 Td (Time to first token \(median\) \(estimated\) · 60 ms · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 459.5 Td (Decode speed a request \(estimated\) · 90 tokens a second · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 446 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 64 requests · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 432.5 Td (Speed goal the estimates hold for, p95 end to end \(a tighter goal is not estimated\) · 4,000 ms · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 419 Td (Input tokens a request the estimates assume · 1,000 tokens · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 405.5 Td (Output tokens a request the estimates assume · 100 tokens · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 392 Td (Hours a month · 730 hours · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 378.5 Td (Headroom over the peak · 1.3 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 365 Td (One spare copy from an uptime goal of · 99.9% of the month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 351.5 Td (Running \(storage, network, monitoring\) · 5% of the GPU cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 338 Td (Operations, one deployment · $800 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 324.5 Td (Processes priced on this deployment · 0 processes · given) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 311 Td (Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year · $120 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 297.5 Td (Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year \(not counted: the model is untuned\) · $360 a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 286 Td (month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 272.5 Td (Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year · $1.01 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 259 Td (Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year \(not counted: the model is untuned\) · $135 a month · defaults) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 247.5 Td (file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 234 Td (Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year · $100 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 220.5 Td (Throughput factor, low case · 0.75 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 207 Td (Upkeep factor, low case · 2 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 193.5 Td (Fallback to the hosted model, low case · 10% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 180 Td (Throughput factor, expected case · 1 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 166.5 Td (Upkeep factor, expected case · 1 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 153 Td (Fallback to the hosted model, expected case · 5% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 139.5 Td (Throughput factor, high case · 1.25 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 126 Td (Upkeep factor, high case · 0.5 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 112.5 Td (Fallback to the hosted model, high case · 2% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 99 Td (One-time migration · $8,000 · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 85.5 Td (Worth measuring needs an expected saving of at least · $250 a month · defaults file) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 5 of 9) Tj ET
+
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 6191 >>
+stream
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 741.5 Td (shipped · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F2 9.5 Tf 56 714.5 Td (ticket-fields: every assumption \(estimated\)) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 699.5 Td (Assumption · Value · Source) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 696.5 m 539 696.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 685 Td (Today's cost · $152 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 671.5 Td (Requests · 4,056 a month · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 658 Td (Input tokens a request \(median\) · 812 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 644.5 Td (Output tokens a request \(median\) · 23 tokens · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 631 Td (Peak requests a second · 0.03 requests a second · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 617.5 Td (Speed goal, p95 end to end · 4,500 ms · traces) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 604 Td (Uptime goal · 99.5% of the month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 590.5 Td (Outages · Below 99.9% uptime there is no spare GPU: while the GPU is down, traffic falls back to the hosted model, and the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 579 Td (fallback line pays for it. · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 565.5 Td (Model · qwen3.5-0.8b · given) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 552 Td (Region · eu-central-1 · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 538.5 Td (GPU · NVIDIA L4 \(g6.xlarge\) · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 525 Td (GPU price, on-demand list, checked 2026-12-05 · $1.0064 a GPU-hour · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 511.5 Td (Commitment discount off the always-on GPUs' price \(a Savings Plan; 0 is on-demand; never on batch or upkeep GPU-hours\) ·) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 500 Td (0% of the price · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 486.5 Td (GPUs a model copy · 1 GPU · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 473 Td (Time to first token \(median\) \(estimated\) · 60 ms · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 459.5 Td (Decode speed a request \(estimated\) · 90 tokens a second · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 446 Td (c*, requests in flight one copy holds within the goal \(estimated\) · 64 requests · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 432.5 Td (Speed goal the estimates hold for, p95 end to end \(a tighter goal is not estimated\) · 4,000 ms · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 419 Td (Input tokens a request the estimates assume · 1,000 tokens · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 405.5 Td (Output tokens a request the estimates assume · 100 tokens · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 392 Td (Hours a month · 730 hours · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 378.5 Td (Headroom over the peak · 1.3 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 365 Td (One spare copy from an uptime goal of · 99.9% of the month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 351.5 Td (Running \(storage, network, monitoring\) · 5% of the GPU cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 338 Td (Operations, one deployment · $800 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 324.5 Td (Processes priced on this deployment · 1 process · given) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 311 Td (Upkeep, labelling: 0 GPU-hours and 2 h at $60/h, 12 times a year · $120 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 297.5 Td (Upkeep, labelling post trained: 0 GPU-hours and 6 h at $60/h, 12 times a year \(not counted: the model is untuned\) · $360 a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 286 Td (month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 272.5 Td (Upkeep, evaluation: 1 GPU-hours and 0 h at $0/h, 12 times a year · $1.01 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 259 Td (Upkeep, rescoring: 4 GPU-hours a process and 2 h at $100/h a deployment, shared by its processes, 4 times a year \(this) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 247.5 Td (process's share\) · $68 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 234 Td (Upkeep, retraining: 8 GPU-hours and 8 h at $100/h, 2 times a year \(not counted: the model is untuned\) · $135 a month · defaults) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 222.5 Td (file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 209 Td (Upkeep, new base model: 8 GPU-hours a process and 16 h at $100/h a deployment, shared by its processes, 1 times a year) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 197.5 Td (\(this process's share\) · $134 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 184 Td (Upkeep, triage: 0 GPU-hours and 1 h at $100/h, 12 times a year · $100 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 170.5 Td (Throughput factor, low case · 0.75 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 157 Td (Upkeep factor, low case · 2 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 143.5 Td (Fallback to the hosted model, low case · 10% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 130 Td (Throughput factor, expected case · 1 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 116.5 Td (Upkeep factor, expected case · 1 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 103 Td (Fallback to the hosted model, expected case · 5% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 89.5 Td (Throughput factor, high case · 1.25 × · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 76 Td (Upkeep factor, high case · 0.5 × · defaults file) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 6 of 9) Tj ET
 
 endstream
@@ -391,53 +391,54 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 19 0 R >>
 endobj
 19 0 obj
-<< /Length 5596 >>
+<< /Length 5732 >>
 stream
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 741.5 Td (shipped · defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 705.5 Td (4. Where the data goes today) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 685 Td (The calls went to anthropic \(98,320 calls: claude-haiku-5, claude-opus-5, claude-sonnet-5-5\); openai \(12,000 calls:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 672.5 Td (gpt-5.6-luna\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 657 Td (The traces do not record the region a provider served each call from: the company's agreement with each provider says) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 644.5 Td (where it runs.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 629 Td (The measuring job runs only on the company's own machine: its own GPU, or a cloud account the company owns. The) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 616.5 Td (region configured for this audit, for a job in the company's own AWS account, is eu-central-1.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 601 Td (The measuring job's record says it ran in the company's own AWS account, in eu-central-1.) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 583 Td (Source read · Kind · Host · Calls) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 580 m 539 580 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 568.5 Td (Langfuse \(cloud\) · langfuse · cloud.langfuse.com · 98,320) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 555 Td (otel export · otel · – · 12,000) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 519 Td (5. What was not measured, and why) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 498.5 Td (In this audit the quality of a cheaper model on the company's own cases was not measured, because the store holds no) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 486 Td (prompt or answer.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 470.5 Td (So no process here has a measured verdict \(move, close call or keep\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 455 Td (The map estimated a verdict for invoice-extract, doc-type-classify, ticket-fields and supplier-date-extract; an estimated) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 442.5 Td (saving holds only if the candidate model's quality holds on the company's own cases.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 427 Td (The quality side of each estimated verdict rests on our own runs on synthetic tasks of the same kinds, listed in the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 414.5 Td (estimates written 6 Dec 2026, not on the company's cases; the task names below are those synthetic tasks, not this) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 402 Td (audit's processes:) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 386.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for doc-type-classify,) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 374 Td (a label out of 5.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 358.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for email-triage, a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 346 Td (label out of 8.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 330.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 318 Td (supplier-date-extract, JSON of 3 fields.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 302.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for invoice-extract,) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 290 Td (JSON of 4 fields, and for po-matching.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 274.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for ticket-fields,) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 262 Td (JSON of 4 fields, and for refund-decision.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 246.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 234 Td (product-spec-fields, JSON of 5 to 9 product specs with units.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 218.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 206 Td (address-normalize, JSON of 7 address parts.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 190.5 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the largest system our own runs tried, for when) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 178 Td (the 4B does not fit.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 162.5 Td (The speed side rests on the money defaults \(written 5 Dec 2026\), Claude's estimates for vLLM serving \(5 Dec 2026\),) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 150 Td (from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 134.5 Td (Not measurable, so mapped only: order-change-agent: its output is tool calls; it makes several model calls a request.) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 101.5 Td (6. The method) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 81 Td (The ladder: the measuring job runs the open Qwen3.5 models \(0.8B, 2B, 4B and 9B\) on vLLM on one GPU, under the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 766.5 Td (Fallback to the hosted model, high case · 2% of today's cost · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 753 Td (One-time migration · $8,000 · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 739.5 Td (Worth measuring needs an expected saving of at least · $250 a month · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 726 Td (and at least this share of today's cost · 10% · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 712.5 Td (The money defaults file, by SHA-256 · c7ed6cecdee06bee01db66b1cc164141867400c0340ddb3f97f271411183c426, as) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 701 Td (shipped · defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 665 Td (4. Where the data goes today) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 644.5 Td (The calls went to anthropic \(98,320 calls: claude-haiku-5, claude-opus-5, claude-sonnet-5-5\); openai \(12,000 calls:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 632 Td (gpt-5.6-luna\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 616.5 Td (The traces do not record the region a provider served each call from: the company's agreement with each provider says) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 604 Td (where it runs.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 588.5 Td (The measuring job runs only on the company's own machine: its own GPU, or a cloud account the company owns. The) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 576 Td (region configured for this audit, for a job in the company's own AWS account, is eu-central-1.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 560.5 Td (The measuring job's record says it ran in the company's own AWS account, in eu-central-1.) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 542.5 Td (Source read · Kind · Host · Calls) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 539.5 m 539 539.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 528 Td (Langfuse \(cloud\) · langfuse · cloud.langfuse.com · 98,320) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 514.5 Td (otel export · otel · – · 12,000) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 478.5 Td (5. What was not measured, and why) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 458 Td (In this audit the quality of a cheaper model on the company's own cases was not measured, because the store holds no) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 445.5 Td (prompt or answer.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 430 Td (So no process here has a measured verdict \(move, close call or keep\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 414.5 Td (The map estimated a verdict for invoice-extract, doc-type-classify, ticket-fields and supplier-date-extract; an estimated) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 402 Td (saving holds only if the candidate model's quality holds on the company's own cases.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 386.5 Td (The quality side of each estimated verdict rests on our own runs on synthetic tasks of the same kinds, listed in the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 374 Td (estimates written 6 Dec 2026, not on the company's cases; the task names below are those synthetic tasks, not this) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 361.5 Td (audit's processes:) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 346 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for doc-type-classify,) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 333.5 Td (a label out of 5.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 318 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for email-triage, a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 305.5 Td (label out of 8.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 290 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 277.5 Td (supplier-date-extract, JSON of 3 fields.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 262 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for invoice-extract,) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 249.5 Td (JSON of 4 fields, and for po-matching.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 234 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for ticket-fields,) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 221.5 Td (JSON of 4 fields, and for refund-decision.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 206 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 193.5 Td (product-spec-fields, JSON of 5 to 9 product specs with units.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 178 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the system the ladder chose for) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 165.5 Td (address-normalize, JSON of 7 address parts.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 150 Td (Source: our own run on synthetic tasks of the same kind \(4 Dec 2026\): the largest system our own runs tried, for when) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 137.5 Td (the 4B does not fit.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 122 Td (The speed side rests on the money defaults \(written 5 Dec 2026\), Claude's estimates for vLLM serving \(5 Dec 2026\),) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 109.5 Td (from each GPU's memory bandwidth and size: BF16 weights, except Qwen3.5 9B on the L4 in FP8. Not measured.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 94 Td (Not measurable, so mapped only: order-change-agent: its output is tool calls; it makes several model calls a request.) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 7 of 9) Tj ET
 
@@ -447,55 +448,53 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 21 0 R >>
 endobj
 21 0 obj
-<< /Length 6196 >>
+<< /Length 5909 >>
 stream
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 765.5 Td (capped JSON grammar, each case answered twice. Its throughput stage raises the requests in flight until a point fails the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 753 Td (speed goal; c* is the most requests one GPU held within the goal.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 737.5 Td (vLLM's batch-invariant mode was off: vLLM refuses it for Qwen3.5 on the L4, so two answers to one case can differ) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 725 Td (slightly between runs.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 709.5 Td (The money model: a request holds a slot for W = time to first token + output tokens ÷ decode tokens a second; requests) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 697 Td (in flight N = peak rate × W; GPUs = N × 1.3 \(headroom\) ÷ c*, rounded up, at least 1, plus a spare GPU when the uptime) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 684.5 Td (goal is 99.9% or more.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 669 Td (Net saving a month = today's cost - \(GPUs + running at 5% of the GPU cost + operations + upkeep + fallback to the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 656.5 Td (hosted model\), a month being 730 hours.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 641 Td (Three cases: the expected one, a low \(pessimistic\) one with throughput ×0.75, upkeep ×2 and 10% fallback, and a high) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 628.5 Td (one with throughput ×1.25, upkeep ×0.5 and 2% fallback; the expected case takes ×1, ×1 and 5%.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 613 Td (Measured outcome: move when even the low case saves and the expected saving is at least the larger of $250 and 10%) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 600.5 Td (of today's cost; keep when the expected case saves nothing or costs more; close call otherwise.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 585 Td (Estimated outcome: worth measuring when the expected saving, if quality holds, meets the same bar; unlikely to pay) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 572.5 Td (when it does not; measure to know when the speed table holds no estimate at the process's speed goal. An estimate) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 560 Td (never says move.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 544.5 Td (Today's cost prices only the uncached input and the output until the price table has cache rates: a floor, the safe side for) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 532 Td (a saving.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 516.5 Td (No quality verdict was measured in this audit, so the gates, the bootstrap, settled cases and two-person agreement did) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 504 Td (not apply.) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 471 Td (7. When each figure was measured, and what would change it) Tj ET
-BT 0.36 0.39 0.45 rg /F2 8 Tf 56 448 Td (Figure · When · What would change it) Tj ET
-0.89 0.88 0.87 RG 0.6 w 56 445 m 539 445 l S
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 433.5 Td (Costs, volumes, speeds and errors from the traces · the 30 days to 30 Nov 2026 \(30 days covered\) · a prompt change, a new) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 422 Td (model, or a doubling or halving of volume changes the costs and rates) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 408.5 Td (GPU prices · checked 5 Dec 2026 · a price change, or the company's own discount, entered in the defaults file) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 395 Td (Estimated throughput · the defaults file's table, written 5 Dec 2026 · a measurement of the candidate on a GPU, which always) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 383.5 Td (wins over the table) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 370 Td (Candidate models for each task shape · the estimates file, written 6 Dec 2026 · a new open model family) Tj ET
-BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 356.5 Td (Anthropic's bill · 31 Oct 2026 to 30 Nov 2026 · a new bill period) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 338 Td (This report was made on 6 Dec 2026.) Tj ET
-BT 0.09 0.12 0.2 rg /F2 13 Tf 56 305 Td (8. The data-handling record) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 284.5 Td (Read: Langfuse \(cloud\), of kind langfuse, 98,320 calls; otel export, of kind otel, 12,000 calls; 110,320 calls in all.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 269 Td (Redacted before anything was stored: 42 items \(secrets at every level; email addresses and phone numbers too where a) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 256.5 Td (read ran at the strict level\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 241 Td (Every read the store records, finished or not, used audit.toml's privacy = "strict" and content = "none": 2 reads.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 225.5 Td (The store holds no prompt or answer content.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 210 Td (The outbox is empty.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 194.5 Td (Two deletion records belong to an audit: the measuring job's \(measuring-job/deletion-record.json\) covers what the job) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 182 Td (made for its run, in the company's own AWS account or on its own GPU; close's \(deletion-record.json\) covers the store) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 169.5 Td (and the files on this machine.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 154 Td (The measuring job's deletion record is in measuring-job/deletion-record.json: it says the job started 30 Nov 2026, finished) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 141.5 Td (30 Nov 2026, and ran in the company's own AWS account, in eu-central-1; every deletion reported verified: yes.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 126 Td (This report cannot check who wrote this record, where, or what it says was deleted: its deletions and their checks are) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 113.5 Td (printed as the record's own claim.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 98 Td (The record names job job-01JSYNTHETIC0000000000000, which nothing else in this folder records.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 82.5 Td (The files the record says the job kept have 1 distinct SHA-256 digest, and answers import stored no predictions for this) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 748 Td (6. The method) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 727.5 Td (The ladder: the measuring job runs the open Qwen3.5 models \(0.8B, 2B, 4B and 9B\) on vLLM on one GPU, under the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 715 Td (capped JSON grammar, each case answered twice. Its throughput stage raises the requests in flight until a point fails the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 702.5 Td (speed goal; c* is the most requests one GPU held within the goal.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 687 Td (vLLM's batch-invariant mode was off: vLLM refuses it for Qwen3.5 on the L4, so two answers to one case can differ) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 674.5 Td (slightly between runs.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 659 Td (The money model: a request holds a slot for W = time to first token + output tokens ÷ decode tokens a second; requests) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 646.5 Td (in flight N = peak rate × W; GPUs = N × 1.3 \(headroom\) ÷ c*, rounded up, at least 1, plus a spare GPU when the uptime) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 634 Td (goal is 99.9% or more.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 618.5 Td (Net saving a month = today's cost - \(GPUs + running at 5% of the GPU cost + operations + upkeep + fallback to the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 606 Td (hosted model\), a month being 730 hours.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 590.5 Td (Three cases: the expected one, a low \(pessimistic\) one with throughput ×0.75, upkeep ×2 and 10% fallback, and a high) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 578 Td (one with throughput ×1.25, upkeep ×0.5 and 2% fallback; the expected case takes ×1, ×1 and 5%.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 562.5 Td (Measured outcome: move when even the low case saves and the expected saving is at least the larger of $250 and 10%) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 550 Td (of today's cost; keep when the expected case saves nothing or costs more; close call otherwise.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 534.5 Td (Estimated outcome: worth measuring when the expected saving, if quality holds, meets the same bar; unlikely to pay) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 522 Td (when it does not; measure to know when the speed table holds no estimate at the process's speed goal. An estimate) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 509.5 Td (never says move.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 494 Td (Today's cost prices only the uncached input and the output until the price table has cache rates: a floor, the safe side for) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 481.5 Td (a saving.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 466 Td (No quality verdict was measured in this audit, so the gates, the bootstrap, settled cases and two-person agreement did) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 453.5 Td (not apply.) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 420.5 Td (7. When each figure was measured, and what would change it) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 397.5 Td (Figure · When · What would change it) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 394.5 m 539 394.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 383 Td (Costs, volumes, speeds and errors from the traces · the 30 days to 30 Nov 2026, calls observed from 31 Oct 2026 to 30 Nov) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 371.5 Td (2026 \(30.0 days\) · a prompt change, a new model, or a doubling or halving of volume changes the costs and rates) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 358 Td (GPU prices · checked 5 Dec 2026 · a price change, or the company's own discount, entered in the defaults file) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 344.5 Td (Estimated throughput · the defaults file's table, written 5 Dec 2026 · a measurement of the candidate on a GPU, which always) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 333 Td (wins over the table) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 319.5 Td (Candidate models for each task shape · the estimates file, written 6 Dec 2026 · a new open model family) Tj ET
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 306 Td (Anthropic's bill · 31 Oct 2026 to 30 Nov 2026 · a new bill period) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 287.5 Td (This report was made on 6 Dec 2026.) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 254.5 Td (8. The data-handling record) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 234 Td (Read: Langfuse \(cloud\), of kind langfuse, 98,320 calls; otel export, of kind otel, 12,000 calls; 110,320 calls in all.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 218.5 Td (Redacted before anything was stored: 42 items \(secrets at every level; email addresses and phone numbers too where a) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 206 Td (read ran at the strict level\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 190.5 Td (Every read the store records, finished or not, used audit.toml's privacy = "strict" and content = "none": 2 reads.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 175 Td (The store holds no prompt or answer content.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 159.5 Td (The outbox is empty.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 144 Td (Two deletion records belong to an audit: the measuring job's \(measuring-job/deletion-record.json\) covers what the job) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 131.5 Td (made for its run, in the company's own AWS account or on its own GPU; close's \(deletion-record.json\) covers the store) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 119 Td (and the files on this machine.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 103.5 Td (The measuring job's deletion record is in measuring-job/deletion-record.json: it says the job started 30 Nov 2026, finished) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 91 Td (30 Nov 2026, and ran in the company's own AWS account, in eu-central-1; every deletion reported verified: yes.) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 8 of 9) Tj ET
 
@@ -505,23 +504,37 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 23 0 R >>
 endobj
 23 0 obj
-<< /Length 2205 >>
+<< /Length 3959 >>
 stream
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 765.5 Td (audit to compare with, so nothing this report can check ties the record to this audit.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 750 Td (The record lists as deleted: instance i-0abc123def4567890, terminated, reported verified gone \(check: instance state) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 737.5 Td (terminated\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 722 Td (The record lists as deleted: bucket objects cledion-job-synthetic, deleted, reported verified gone \(check: head bucket http) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 709.5 Td (404\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 694 Td (The record lists as deleted: stack cledion-job-synthetic, deleted, reported verified gone \(check: describe stacks not) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 681.5 Td (found\).) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 666 Td (Kept: the record says the job brought 1 file \(2,048 bytes\) back to the audit folder, named with its SHA-256 in report.json.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 650.5 Td (No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 638 Td (record shows only what it says the job made and deleted.) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 56 622.5 Td (Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report.) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 598.5 Td (Made with Cledion on 6 Dec 2026 from traces read on the company's own machine. It holds counts, costs, dates and the names of) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 587.5 Td (processes, models, providers, sources and their hosts, and GPUs, the region set for the audit, the addresses GPU prices were read) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 576.5 Td (from, paths in the audit folder, the measuring job's id and the resources its record names, and SHA-256 digests of files: no prompt,) Tj ET
-BT 0.43 0.47 0.52 rg /F1 8 Tf 56 565.5 Td (answer or case text, and nothing about a person.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 765.5 Td (This report cannot check who wrote this record, where, or what it says was deleted: its deletions and their checks are) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 753 Td (printed as the record's own claim.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 737.5 Td (The record names job job-01JSYNTHETIC0000000000000, which nothing else in this folder records.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 722 Td (The files the record says the job kept have 1 distinct SHA-256 digest, and answers import stored no predictions for this) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 709.5 Td (audit to compare with, so nothing this report can check ties the record to this audit.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 694 Td (The record lists as deleted: instance i-0abc123def4567890, terminated, reported verified gone \(check: instance state) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 681.5 Td (terminated\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 666 Td (The record lists as deleted: bucket objects cledion-job-synthetic, deleted, reported verified gone \(check: head bucket http) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 653.5 Td (404\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 638 Td (The record lists as deleted: stack cledion-job-synthetic, deleted, reported verified gone \(check: describe stacks not) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 625.5 Td (found\).) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 610 Td (Kept: the record says the job brought 1 file \(2,048 bytes\) back to the audit folder, named with its SHA-256 in report.json.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 594.5 Td (No verdict has been made and answers import stored no predictions, so no measured speed reached this audit: the) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 582 Td (record shows only what it says the job made and deleted.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 566.5 Td (Close has not run yet: it deletes the store and its key, and writes deletion-record.json, handed over with this report.) Tj ET
+BT 0.09 0.12 0.2 rg /F2 13 Tf 56 533.5 Td (9. What the code scan found) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 513 Td (The code scan found 1 process and 3 calls to a model in the company's code, each process decided by the code alone) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 500.5 Td (by the move rules: 0 can move, 1 test first, 0 keep.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 485 Td (This section is not joined to the traces: a process here may also be in the map, under the name its traces give it. A) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 472.5 Td (process with no trace has no cost and no measurement: put a tracer in each.) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 457 Td (1 place that imports an AI library or names a provider's address is not explained by a call the scan found, so it may have) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 56 444.5 Td (missed calls there \(kit/AGENTS.md, Checking a scan\).) Tj ET
+BT 0.36 0.39 0.45 rg /F2 8 Tf 56 426.5 Td (Process · Repository · Decision · Reasons · Candidate · Problems) Tj ET
+0.89 0.88 0.87 RG 0.6 w 56 423.5 m 539 423.5 l S
+BT 0.09 0.12 0.2 rg /F1 8.5 Tf 56 412 Td (code:app/tickets.py::route · helpdesk · test first · not_read_by_a_model · – · –) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 385 Td (Made with Cledion on 6 Dec 2026 from traces read on the company's own machine. It holds counts, costs, dates and the names of) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 374 Td (processes, models, providers, sources and their hosts, and GPUs, the region set for the audit, the addresses GPU prices were read) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 363 Td (from, paths in the audit folder, the measuring job's id and the resources its record names, and SHA-256 digests of files: no prompt,) Tj ET
+BT 0.43 0.47 0.52 rg /F1 8 Tf 56 352 Td (answer or case text, and nothing about a person.) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 56 40 Td (AI process audit: Synthetic audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 8 Tf 498.08 40 Td (Page 9 of 9) Tj ET
 
@@ -537,24 +550,24 @@ xref
 0000000375 00000 n 
 0000000442 00000 n 
 0000000578 00000 n 
-0000006630 00000 n 
-0000006766 00000 n 
-0000013325 00000 n 
-0000013463 00000 n 
-0000019767 00000 n 
-0000019905 00000 n 
-0000026195 00000 n 
-0000026333 00000 n 
-0000032396 00000 n 
-0000032534 00000 n 
-0000038782 00000 n 
-0000038920 00000 n 
-0000044569 00000 n 
-0000044707 00000 n 
-0000050956 00000 n 
-0000051094 00000 n 
+0000006531 00000 n 
+0000006667 00000 n 
+0000013399 00000 n 
+0000013537 00000 n 
+0000019825 00000 n 
+0000019963 00000 n 
+0000026216 00000 n 
+0000026354 00000 n 
+0000032424 00000 n 
+0000032562 00000 n 
+0000038806 00000 n 
+0000038944 00000 n 
+0000044729 00000 n 
+0000044867 00000 n 
+0000050829 00000 n 
+0000050967 00000 n 
 trailer
 << /Size 24 /Root 1 0 R /Info 5 0 R >>
 startxref
-53352
+54979
 %%EOF

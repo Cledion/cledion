@@ -1,8 +1,8 @@
 """Secrets of every kind the kit's redaction must catch, put together at run time.
 
 None is a real secret, and no line of this file holds a whole one: each value is assembled from
-pieces and random characters of the seed when a set is generated (the repository's secret scan
-reads only what is committed). Card numbers get their Luhn digit and IBANs their mod-97 check
+pieces and random characters of the seed when a set is generated (a secret scan reads only what
+is committed). Card numbers get their Luhn digit and IBANs their mod-97 check
 digits computed here, from random digits.
 
 The kinds and placeholders are those of the kit's redaction (``cledion-redact``,

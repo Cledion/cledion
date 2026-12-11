@@ -7,7 +7,7 @@ use cledion_engine::{Engine, LabelCase, LabellingView, NewLabel, Pass, MAX_ROLE_
 use serde_json::{json, Value};
 
 use crate::cli::{PassArg, SettleImportArgs, SettleQueueArgs};
-use crate::commands::{newest_answers, process, process_slug, read_given, Audit};
+use crate::commands::{newest_answers, process, process_slug, read_given, read_json_given, Audit};
 use crate::failure::{cannot_write, refused, usage, Failure, Outcome};
 use crate::folder::{link_refused, AuditDir, Write};
 use crate::records::{pretty, QueueCase, SettleQueue, QUEUE_KIND, VERSION};
@@ -382,7 +382,7 @@ pub fn import(audit: &Audit, engine: &Engine, args: &SettleImportArgs) -> Outcom
     let folder = &audit.folder;
     let mut queues = Vec::new();
     for file in &args.file {
-        let queue = SettleQueue::parse(&read_given(file, MAX_QUEUE_BYTES, "the queue file")?)?;
+        let queue = SettleQueue::parse(&read_json_given(file, MAX_QUEUE_BYTES, "the queue file")?)?;
         if queues
             .first()
             .is_some_and(|(q, _, _): &(SettleQueue, _, _)| q.labelling_id != queue.labelling_id)

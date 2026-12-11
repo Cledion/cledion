@@ -58,6 +58,9 @@ impl Provider for Retrying {
         let kind = self.inner.kind().as_str();
         let model = self.inner.model();
         let mut attempt = 1;
+        // A model that did not answer in time is asked once more, not as often as the policy
+        // allows: each wait is the whole time limit.
+        let mut timed_out = 0;
         loop {
             match self.inner.complete_json(req).await {
                 Ok(resp) => {
@@ -72,7 +75,10 @@ impl Provider for Retrying {
                     return Ok(resp);
                 }
                 Err(err) => {
-                    let retry = err.is_retryable() && attempt < attempts;
+                    if err == LlmError::Timeout {
+                        timed_out += 1;
+                    }
+                    let retry = err.is_retryable() && attempt < attempts && timed_out < 2;
                     tracing::warn!(
                         provider = kind,
                         model,

@@ -21,7 +21,8 @@
 //! - usable cases are the calls with both input and reply recorded;
 //! - the cost, the latency, the requests a month and the window's days are the inventory's; when
 //!   a call is left out, the cost and the latency are counted again from the calls kept, as the
-//!   inventory counts them; a model's cost counts only its calls with a known cost;
+//!   inventory counts them; a cost counts only the calls with a known cost, a process's and a
+//!   model's alike;
 //! - the shared prefix and the input's share of the cost are not counted (`None`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -293,10 +294,8 @@ fn process(
                 .collect();
             let distinct: BTreeSet<&str> = inputs.iter().copied().collect();
             let costs: Vec<f64> = calls.iter().filter_map(|c| c.row.cost_usd).collect();
-            // Calls without a cost are priced at the average of those with one, as the
-            // inventory prices them.
-            let cost = (!costs.is_empty())
-                .then(|| costs.iter().sum::<f64>() / costs.len() as f64 * n as f64 * per_month);
+            // Only the calls with a known cost count, as the inventory counts them.
+            let cost = (!costs.is_empty()).then(|| costs.iter().sum::<f64>() * per_month);
             (
                 (inputs.len() - distinct.len()) as u64,
                 percentile(
@@ -427,12 +426,14 @@ fn counted(
 }
 
 /// The facts of every process of `inventory`, from the calls of the window ending at `end`, and
-/// the calls left out of them, by process.
+/// the calls left out of them, by process. Every figure a month is in the money model's month of
+/// `hours_a_month` hours, the month every output gives.
 pub fn facts(
     engine: &Engine,
     inventory: &Inventory,
     end: OffsetDateTime,
     labels: &Labels,
+    hours_a_month: f64,
 ) -> Outcome<(MapFacts, Vec<CallsLeftOut>)> {
     let end = end.to_offset(time::UtcOffset::UTC);
     let since = end - Duration::days(inventory.window_days);
@@ -477,17 +478,20 @@ pub fn facts(
         .filter_map(|r| at(&r.read_at))
         .max()
         .unwrap_or(end);
+    // Counted per 30 days, as the inventory counts, then put in the money model's month once.
+    let counted = MapFacts {
+        kind: map_facts::KIND.to_owned(),
+        schema_version: map_facts::SCHEMA_VERSION.to_owned(),
+        read_at: read_at
+            .to_offset(time::UtcOffset::UTC)
+            .format(&Rfc3339)
+            .unwrap_or_default(),
+        covered_days: inventory.covered_days,
+        month_hours: None,
+        processes,
+    };
     Ok((
-        MapFacts {
-            kind: map_facts::KIND.to_owned(),
-            schema_version: map_facts::SCHEMA_VERSION.to_owned(),
-            read_at: read_at
-                .to_offset(time::UtcOffset::UTC)
-                .format(&Rfc3339)
-                .unwrap_or_default(),
-            covered_days: inventory.covered_days,
-            processes,
-        },
+        map_facts::in_money_months(&counted, hours_a_month),
         calls_left_out,
     ))
 }

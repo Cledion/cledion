@@ -22,6 +22,7 @@ pub(crate) struct OpenAi {
     pub(crate) kind: ProviderKind,
     pub(crate) http: reqwest::Client,
     pub(crate) url: String,
+    pub(crate) timeout: std::time::Duration,
     pub(crate) api_key: Option<String>,
     pub(crate) model: String,
 }
@@ -138,7 +139,7 @@ impl Provider for OpenAi {
             .as_deref()
             .map(|a| vec![("authorization", a)])
             .unwrap_or_default();
-        let reply: Reply = post_json(&self.http, &self.url, &headers, &body).await?;
+        let reply: Reply = post_json(&self.http, &self.url, &headers, &body, self.timeout).await?;
 
         let choice = reply.choices.into_iter().next().ok_or(LlmError::Decode)?;
         if choice.message.refusal.is_some_and(|r| !r.is_empty()) {

@@ -165,6 +165,7 @@ fn observation(row: &Value, id: String, trace: Option<&Value>) -> Observation {
         prompt_name: col("prompt_name"),
         prompt_version: row.get("prompt_version").filter(|v| v.is_number()).cloned(),
         trace_name: from_trace("trace_name", "name"),
+        metadata: row.get("metadata").filter(|v| !v.is_null()).cloned(),
     }
 }
 

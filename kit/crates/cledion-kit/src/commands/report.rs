@@ -26,7 +26,9 @@ use sha2::{Digest as _, Sha256};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::commands::{money as money_file, money_defaults, optional, optional_map_file, outbox};
+use crate::commands::{
+    money as money_file, money_defaults, optional, optional_map_file, outbox, scanned,
+};
 use crate::config::AuditConfig;
 use crate::failure::{cannot_read, refused, Failure, Outcome};
 use crate::folder::{
@@ -696,7 +698,12 @@ fn job_record(
 /// write (not in `written`): it stays at the usual path from an earlier run. Only a file of the
 /// audit folder itself is named, never a link or a path through one.
 fn not_current(folder: &AuditDir, written: &[&str], failure: Failure) -> Failure {
-    let Failure::Refused { code, message } = failure else {
+    let Failure::Refused {
+        code,
+        message,
+        details,
+    } = failure
+    else {
         return failure;
     };
     let left: Vec<&str> = FILES
@@ -712,7 +719,11 @@ fn not_current(folder: &AuditDir, written: &[&str], failure: Failure) -> Failure
             many.join(", ")
         ),
     };
-    Failure::Refused { code, message }
+    Failure::Refused {
+        code,
+        message,
+        details,
+    }
 }
 
 /// `report` in the audit folder `dir`. A refusal once the folder is held names the report files
@@ -729,7 +740,8 @@ fn make(folder: &AuditDir, written: &mut Vec<&'static str>) -> Outcome<Done> {
     folder.checked()?;
     let config = folder.config()?;
     let engine = folder.engine(&config)?;
-    let report = standalone::build(&input(folder, &config, &engine)?);
+    let input = input(folder, &config, &engine)?;
+    let report = standalone::build(&input);
     let json = crate::records::pretty(&report)?;
     let html = standalone::render_html(&report);
     let pdf = standalone::render_pdf(&report);
@@ -755,6 +767,7 @@ fn make(folder: &AuditDir, written: &mut Vec<&'static str>) -> Outcome<Done> {
             })).collect::<Vec<Value>>(),
             "quality_measured": report.not_measured.quality_measured,
             "items_redacted": report.data_handling.items_redacted,
+            "found_by_scan": scanned::found_json(&input.found_by_scan),
         }),
         lines,
     })
@@ -781,6 +794,15 @@ fn input(folder: &AuditDir, config: &AuditConfig, engine: &Engine) -> Outcome<In
         .db()
         .held_lists_and_answers()
         .map_err(EngineError::from)?;
+    let observed = crate::commands::map::observed(&inventory);
+    let scan = scanned::scan_found(folder)?;
+    // While no call is read from any source, the summary also names the scan's processes as not
+    // measured yet: the summary's own test. Calls read but outside the window are not "none read".
+    let none_read = inventory.traces == 0 && sources.iter().all(|s| s.calls == 0);
+    let found_by_scan = match &scan {
+        Some(found) if none_read => found.processes.clone(),
+        _ => Vec::new(),
+    };
     Ok(Input {
         audit: config.name.clone(),
         generated_at: now.clone(),
@@ -788,6 +810,8 @@ fn input(folder: &AuditDir, config: &AuditConfig, engine: &Engine) -> Outcome<In
             end: config.window_end.clone().unwrap_or(now),
             days: config.window_days,
             covered_days: inventory.covered_days,
+            first_call_at: observed.as_ref().map(|o| o.first.clone()),
+            last_call_at: observed.map(|o| o.last),
         },
         region: config.region.clone(),
         processes: seen(&inventory),
@@ -814,6 +838,8 @@ fn input(folder: &AuditDir, config: &AuditConfig, engine: &Engine) -> Outcome<In
         job_record,
         not_printed,
         key_from_environment: std::env::var_os(KEY_ENV).is_some(),
+        found_by_scan,
+        scan,
     })
 }
 

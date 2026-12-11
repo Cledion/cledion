@@ -1,6 +1,4 @@
-"""The platform's example: a synthetic invoice pilot that runs every stage that exists.
-
-A pilot made by ``cledion new`` does not hold it. The task: read four
-fields (invoice number, issue date, total, currency) from a short invoice. Every document and its
-answer key come from a program and a seed; no text a model wrote is data.
+"""The platform's example. This repository holds only what the capture recipe imports
+from it: the seeded random numbers of ``example.hard.generate`` and the planted secrets of
+``example.traces.secrets``. Every value they make comes from a program and a seed.
 """

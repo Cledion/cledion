@@ -11,6 +11,7 @@ use zeroize::Zeroizing;
 use crate::acl::{owner_only, protect};
 use crate::config::{AuditConfig, CONFIG_FILE};
 use crate::failure::{cannot_read, cannot_write, refused, usage, Failure, Outcome};
+use crate::retry::{self, retried};
 
 pub const KEY_FILE: &str = "key";
 pub const KEY_ENV: &str = "CLEDION_AUDIT_KEY";
@@ -46,6 +47,9 @@ pub const PREDICTIONS_FILES: [&str; 2] = ["predictions.json", "predictions.jsonl
 pub struct AuditDir {
     root: PathBuf,
     lock: Option<File>,
+    /// When a write the system refuses for a moment is made again ([`retry::Rule::SYSTEM`]: on
+    /// Windows, a file a scanner holds), and how it waits. A test gives its own.
+    retry: retry::Rule,
 }
 
 /// What a walk found at a path; links are reported, never followed.
@@ -66,9 +70,10 @@ impl AuditDir {
     }
 
     /// Holds the folder at `root`, which must have its `audit.toml`; nothing else is checked yet.
+    /// A folder `close` finished has none, so no step reads what close removed.
     pub fn held(root: &Path) -> Outcome<AuditDir> {
         if !root.join(CONFIG_FILE).is_file() {
-            return Err(not_an_audit_folder());
+            return Err(not_an_audit_folder_at(root));
         }
         AuditDir::hold(root)
     }
@@ -99,7 +104,7 @@ impl AuditDir {
         }
         let sealing = root.join(RECORD_FILE).is_file() && present(&root.join(LOCK_FILE))?.is_some();
         if !root.join(CLOSING_FILE).is_file() && !sealing {
-            return Err(not_an_audit_folder());
+            return Err(not_an_audit_folder_at(root));
         }
         let folder = AuditDir::hold(root)?;
         folder.no_link(CLOSING_FILE)?;
@@ -109,7 +114,11 @@ impl AuditDir {
     /// Holds `root` whether or not it is an audit folder yet (`init`).
     pub fn hold(root: &Path) -> Outcome<AuditDir> {
         let root = std::fs::canonicalize(root).map_err(|_| not_an_audit_folder())?;
-        let folder = AuditDir { root, lock: None };
+        let folder = AuditDir {
+            root,
+            lock: None,
+            retry: retry::Rule::SYSTEM,
+        };
         folder.no_link(LOCK_FILE)?;
         let file = OpenOptions::new()
             .create(true)
@@ -289,7 +298,9 @@ impl AuditDir {
         }
         engine.ensure_workspace(&config.name)?;
         engine.set_privacy(config.privacy.level())?;
-        let mut engine = engine.with_window(config.window_days);
+        let mut engine = engine
+            .with_window(config.window_days)
+            .with_available_memory(crate::memory::available());
         if let Some(end) = config.window_end()? {
             engine = engine.with_clock(Clock::Fixed(end));
         }
@@ -342,7 +353,10 @@ impl AuditDir {
         Ok(())
     }
 
-    /// Writes `bytes` to `path` owner-only, through a new file renamed over it.
+    /// Writes `bytes` to `path` owner-only, through a new file renamed over it. A write the system
+    /// refuses for a moment (on Windows, a file a scanner holds: OS error 5 or 32) is made again,
+    /// whole, with a new temporary file, for about five seconds of waits in all (`retry`'s bound),
+    /// the retries of each try's removals within them.
     // A failure leaves the old file whole, and a link at `path` is replaced, never written through.
     pub fn write(&self, path: &Path, bytes: &[u8], how: Write, what: &str) -> Outcome<()> {
         let parent = path
@@ -365,63 +379,49 @@ impl AuditDir {
         if how == Write::New && dir.entry(name).map_err(cannot_write(what))?.is_some() {
             return Err(exists());
         }
-        let temp = temporary_name(name, &cledion_db::new_id());
-        let written = (|| {
-            #[cfg(unix)]
-            let mut file = dir.create_new_owner_only(&temp)?;
-            // No other handle opens the file until it is closed: one opened before its DACL is
-            // replaced would keep the folder's grants and read the bytes written after.
-            #[cfg(windows)]
-            let mut file = {
-                use std::os::windows::fs::OpenOptionsExt as _;
-                let file = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .share_mode(0)
-                    .open(dir.path().join(&temp))?;
-                // The new file inherits an existing folder's grants: replace them first.
-                protect(&dir.path().join(&temp))
-                    .map_err(|_| std::io::Error::other(Stopped::NotProtected))?;
-                file
-            };
-            file.write_all(bytes)?;
-            file.sync_all()?;
-            drop(file);
-            if how == Write::New {
-                publish_new(&dir, &temp, name)?;
-            } else {
-                dir.rename(&temp, name)?;
-            }
-            // Published: the bytes are in place, and only the rename's durability is left to the
-            // file system.
-            let _ = dir.sync_all();
-            Ok(())
-        })();
-        if written.is_err() {
-            let _ = dir.remove_file(&temp);
-        }
-        written.map_err(|e: std::io::Error| {
-            match e
-                .get_ref()
-                .and_then(|inner| inner.downcast_ref::<Stopped>())
-            {
-                Some(Stopped::NotProtected) => refused(
-                    "owner_only_unavailable",
-                    format!("{what} could not be made owner-only, so it is not written"),
-                ),
-                Some(Stopped::HardLinksUnavailable) => refused(
-                    "hard_links_unavailable",
-                    format!(
-                        "{what} is not written: this file system has no hard links, so a new \
-                         file cannot be published without the risk of replacing another"
-                    ),
-                ),
-                None if e.kind() == std::io::ErrorKind::AlreadyExists && how == Write::New => {
-                    exists()
+        // One try: a new temporary file, written, then published; a try that fails takes its
+        // temporary file away. A scanner holding the new file for a moment refuses the publishing
+        // (Windows): the whole try is made again.
+        let once = || -> std::io::Result<()> {
+            let temp = temporary_name(name, &cledion_db::new_id());
+            let written = (|| {
+                #[cfg(unix)]
+                let mut file = dir.create_new_owner_only(&temp)?;
+                // No other handle opens the file until it is closed: one opened before its DACL
+                // is replaced would keep the folder's grants and read the bytes written after.
+                #[cfg(windows)]
+                let mut file = {
+                    use std::os::windows::fs::OpenOptionsExt as _;
+                    let file = OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .share_mode(0)
+                        .open(dir.path().join(&temp))?;
+                    // The new file inherits an existing folder's grants: replace them first.
+                    protect(&dir.path().join(&temp))
+                        .map_err(|_| std::io::Error::other(Stopped::NotProtected))?;
+                    file
+                };
+                file.write_all(bytes)?;
+                file.sync_all()?;
+                drop(file);
+                if how == Write::New {
+                    publish_new(&dir, &temp, name)?;
+                } else {
+                    dir.rename(&temp, name)?;
                 }
-                None => cannot_write(what)(e),
+                // Published: the bytes are in place, and only the rename's durability is left to
+                // the file system.
+                let _ = dir.sync_all();
+                Ok(())
+            })();
+            if written.is_err() {
+                let _ = retried(|| dir.remove_file(&temp));
             }
-        })
+            written
+        };
+        let written = self.retry.retried(once);
+        written.map_err(|e| write_refused(e, how, what, exists))
     }
 
     /// Makes `dir` and everything under it owner-only (folders the engine wrote).
@@ -516,6 +516,41 @@ fn folder_names(dir: &HeldDir, keep: fn(&str) -> bool) -> std::io::Result<Vec<St
         .collect())
 }
 
+/// The refusal [`AuditDir::write`] gives for the error it stopped on: its own code where it has
+/// one, `file_exists` (`exists`) when a new file's name is taken, else `write_failed` with the
+/// system's error in its details, a new file published but its temporary name kept included.
+fn write_refused(
+    e: std::io::Error,
+    how: Write,
+    what: &str,
+    exists: impl FnOnce() -> Failure,
+) -> Failure {
+    match e
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Stopped>())
+    {
+        Some(Stopped::NotProtected) => refused(
+            "owner_only_unavailable",
+            format!("{what} could not be made owner-only, so it is not written"),
+        ),
+        Some(Stopped::HardLinksUnavailable) => refused(
+            "hard_links_unavailable",
+            format!(
+                "{what} is not written: this file system has no hard links, so a new file \
+                 cannot be published without the risk of replacing another"
+            ),
+        ),
+        // The system's error, by its number, else its kind.
+        Some(Stopped::Published(cause)) => cannot_write(what)(
+            cause
+                .raw_os_error()
+                .map_or_else(|| cause.kind().into(), std::io::Error::from_raw_os_error),
+        ),
+        None if e.kind() == std::io::ErrorKind::AlreadyExists && how == Write::New => exists(),
+        None => cannot_write(what)(e),
+    }
+}
+
 /// The name [`AuditDir::write`] gives the new file it then publishes as `name`.
 fn temporary_name(name: &str, id: &str) -> String {
     format!(".{name}.{id}.tmp")
@@ -529,7 +564,7 @@ pub fn is_temporary_name(found: &str, name: &str) -> bool {
         .is_some_and(cledion_db::is_id)
 }
 
-/// Why [`AuditDir::write`] stopped, where that has a code of its own.
+/// Why [`AuditDir::write`] stopped, where that has a code of its own or must not be tried again.
 #[derive(Debug)]
 enum Stopped {
     /// The new file could not be made owner-only (Windows).
@@ -538,14 +573,19 @@ enum Stopped {
     /// No hard link and no rename that never replaces (Unix).
     #[cfg_attr(windows, allow(dead_code))]
     HardLinksUnavailable,
+    /// A new file was given its name, but its temporary name could not be taken away (on
+    /// Windows, a scanner held the file past the bound): the system's error. Another try would
+    /// find the name there and say the file exists.
+    Published(std::io::Error),
 }
 
 impl std::fmt::Display for Stopped {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Stopped::NotProtected => "not made owner-only",
-            Stopped::HardLinksUnavailable => "no hard links",
-        })
+        match self {
+            Stopped::NotProtected => f.write_str("not made owner-only"),
+            Stopped::HardLinksUnavailable => f.write_str("no hard links"),
+            Stopped::Published(e) => write!(f, "its temporary name stayed: {e}"),
+        }
     }
 }
 
@@ -566,11 +606,12 @@ fn io_other() -> std::io::Error {
 /// second name for it, which fails when `name` exists, then the temporary name removed.
 fn publish_new(dir: &HeldDir, temp: &str, name: &str) -> std::io::Result<()> {
     published_new(dir.hard_link(temp, name), dir, temp, name, |t| {
-        dir.remove_file(t).map(|_| ())
+        retried(|| dir.remove_file(t)).map(|_| ())
     })
 }
 
-/// The rest of [`publish_new`] once the link is tried; `remove` takes the temporary name away.
+/// The rest of [`publish_new`] once the link is tried; `remove` takes a name away, under the
+/// write's rule.
 fn published_new(
     linked: std::io::Result<()>,
     dir: &HeldDir,
@@ -581,13 +622,16 @@ fn published_new(
     match linked {
         Ok(()) => {
             if let Err(e) = remove(temp) {
-                // Two names for one file (a key) must not outlive the write: the new one goes.
-                let _ = dir.remove_file(name);
-                return Err(e);
+                // Two names for one file (a key) must not outlive the write: the new one goes,
+                // under the same rule. The write is not made again: its name may be there.
+                let _ = remove(name);
+                return Err(std::io::Error::other(Stopped::Published(e)));
             }
             Ok(())
         }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        // A move that never replaces; one a scanner refuses for a moment is made again with the
+        // whole write ([`AuditDir::write`]).
         Err(_) => rename_new(dir, temp, name),
     }
 }
@@ -740,6 +784,18 @@ fn not_an_audit_folder() -> Failure {
         "not_an_audit_folder",
         "this folder has no audit.toml: run cledion-audit init first",
     )
+}
+
+/// [`not_an_audit_folder`] for `root`, whose message says so when `close` closed the audit there.
+fn not_an_audit_folder_at(root: &Path) -> Failure {
+    if root.join(RECORD_FILE).is_file() && !root.join(CLOSING_FILE).is_file() {
+        return usage(
+            "not_an_audit_folder",
+            "this audit was closed: close deleted its store, its key and the clear copies of the \
+             measuring job's answers; deletion-record.json says what it deleted and kept",
+        );
+    }
+    not_an_audit_folder()
 }
 
 /// Refuses a path given to the tool (an import file, a source's path) with a link in any part,
@@ -986,9 +1042,15 @@ mod tests {
         let path = folder.path("key");
         std::fs::write(&temp, "ours").unwrap();
         let linked = std::fs::hard_link(&temp, &path);
-        let refused =
-            |_: &str| -> std::io::Result<()> { Err(std::io::ErrorKind::PermissionDenied.into()) };
         let dir = HeldDir::open(folder.root()).unwrap();
+        // The temporary name is refused; `remove` takes the new name away as it would.
+        let refused = |n: &str| -> std::io::Result<()> {
+            if n == ".key.1.tmp" {
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            } else {
+                dir.remove_file(n).map(|_| ())
+            }
+        };
         assert!(published_new(linked, &dir, ".key.1.tmp", "key", refused).is_err());
         assert!(
             !path.exists(),
@@ -1090,6 +1152,127 @@ mod tests {
         assert!(!top_level_of_root(Path::new("/tmp"), 1000));
         assert!(!top_level_of_root(Path::new("/home/a/linked"), 0));
         assert!(!top_level_of_root(Path::new("/srv/audits/linked"), 0));
+    }
+
+    #[cfg(unix)]
+    thread_local! {
+        /// The waits a test's rule made, and their time.
+        static WAITS: std::cell::Cell<(u32, std::time::Duration)> =
+            const { std::cell::Cell::new((0, std::time::Duration::ZERO)) };
+        /// A folder the test's rule makes writable again at its wait of that number.
+        static LET_GO: std::cell::RefCell<Option<(PathBuf, u32)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
+    /// The test's wait: counted, no time spent, and the held folder let go when its turn comes.
+    #[cfg(unix)]
+    fn counted_wait(d: std::time::Duration) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let (n, total) = WAITS.with(std::cell::Cell::get);
+        WAITS.with(|w| w.set((n + 1, total + d)));
+        LET_GO.with(|l| {
+            if let Some((dir, at)) = l.borrow().as_ref() {
+                if n + 1 == *at {
+                    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+                }
+            }
+        });
+    }
+
+    /// A write the system refuses for a moment, as Windows refuses one while a scanner holds a
+    /// file just written (5 or 32), is made again, whole, until it goes through, or the bound
+    /// passes and it is refused with `write_failed`, the error's number and kind in its details.
+    /// A folder that takes no new file (13) stands in for the scanner here, through the folder's
+    /// own rule, as the system's rule takes 5 and 32 only on Windows.
+    #[cfg(unix)]
+    #[test]
+    fn a_record_write_refused_for_a_moment_is_made_again_whole_until_its_bound() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let (_tmp, mut folder) = audit_dir();
+        let dir = folder.path("held");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+        if std::fs::write(dir.join("probe"), "").is_ok() {
+            // Run as root: a mode does not keep it out, so there is nothing to show.
+            return;
+        }
+        folder.retry = crate::retry::Rule {
+            held: |e| e.raw_os_error() == Some(13),
+            wait: counted_wait,
+        };
+        LET_GO.with(|l| *l.borrow_mut() = Some((dir.clone(), 2)));
+        let record = dir.join("deletion-record.json");
+        folder
+            .write(&record, b"{\"n\":1}", Write::New, "the deletion record")
+            .unwrap();
+        assert_eq!(WAITS.with(std::cell::Cell::get).0, 2);
+        assert_eq!(std::fs::read(&record).unwrap(), b"{\"n\":1}");
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            1,
+            "no temporary file is left"
+        );
+
+        // Refused past the bound: given up, with the error's number and kind.
+        std::fs::remove_file(&record).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+        LET_GO.with(|l| *l.borrow_mut() = None);
+        WAITS.with(|w| w.set((0, std::time::Duration::ZERO)));
+        let e = folder
+            .write(&record, b"{}", Write::New, "the deletion record")
+            .unwrap_err();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(e.code(), "write_failed");
+        assert_eq!(
+            e.details(),
+            Some(serde_json::json!({"os_error": 13, "kind": "permission_denied"}))
+        );
+        let waited = WAITS.with(std::cell::Cell::get).1;
+        assert!(
+            waited >= std::time::Duration::from_millis(4_500)
+                && waited <= std::time::Duration::from_millis(5_500),
+            "{waited:?}"
+        );
+    }
+
+    /// A new file published under its name whose temporary name cannot be taken away (on Windows,
+    /// a scanner holds the file: 32) is not written again whole, as another try would find its
+    /// own first name there and say the file exists. The new name goes as the temporary one does,
+    /// under the same rule, and the error given back is not one a retry takes for a moment's.
+    #[test]
+    fn a_new_file_published_whose_temporary_name_stays_is_not_made_again() {
+        let (_tmp, folder) = audit_dir();
+        let at = folder.path("held");
+        std::fs::create_dir(&at).unwrap();
+        std::fs::write(at.join(".r.json.tmp"), b"{}").unwrap();
+        std::fs::hard_link(at.join(".r.json.tmp"), at.join("r.json")).unwrap();
+        let dir = HeldDir::open(&at).ok().unwrap();
+        let asked = std::cell::RefCell::new(Vec::new());
+        let e = published_new(Ok(()), &dir, ".r.json.tmp", "r.json", |n| {
+            asked.borrow_mut().push(n.to_string());
+            Err(std::io::Error::from_raw_os_error(32))
+        })
+        .unwrap_err();
+        assert_eq!(
+            *asked.borrow(),
+            [".r.json.tmp", "r.json"],
+            "the new name is taken away under the same rule"
+        );
+        assert_eq!(
+            e.raw_os_error(),
+            None,
+            "a retry would take {e} for a moment's, and make the write again whole"
+        );
+        assert!(e.to_string().contains("os error 32"), "{e}");
+        // The write refuses with write_failed and the system's error, never file_exists.
+        let refusal = write_refused(e, Write::New, "the deletion record", || {
+            refused("file_exists", "the deletion record exists already")
+        });
+        assert_eq!(refusal.code(), "write_failed", "{refusal}");
+        assert_eq!(
+            refusal.details().map(|d| d["os_error"].clone()),
+            Some(serde_json::json!(32))
+        );
     }
 
     #[cfg(unix)]

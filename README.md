@@ -12,9 +12,10 @@ Audit a company's AI processes on the company's own computer.
 
 ## Overview
 
-`cledion-audit` reads the records a company already keeps of its calls to AI models (its traces),
-finds the processes in them, and writes a map of those processes with their cost, a test set per
-process and a report.
+An audit starts with `cledion-audit` scanning a company's code for its calls to AI models, and
+needs no traces to start. Then the tool reads the records the company already keeps of those calls
+(its traces), if it has any, finds the processes in them, and writes a map of those processes with
+their cost, a test set per process and a report.
 
 - **Built from source.** The agent skill builds the tool from this repository's newest release
   tag, with the locked dependencies.

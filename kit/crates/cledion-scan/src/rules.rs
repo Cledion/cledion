@@ -211,9 +211,12 @@ impl Context<'_> {
         Some(price.usd_per_gpu_hour * tokens / (est.batch_tokens_per_s * 3600.0))
     }
 
-    /// A model the price table holds, or an open model the money defaults can run.
+    /// A model the price table holds, priced or by its name whatever its date (a dated id of
+    /// another generation than the one priced is known, at no price), or an open model the money
+    /// defaults can run.
     pub fn known_model(&self, model: &str) -> bool {
         self.current_usd(model).is_some()
+            || cledion_llm::listed_name(model)
             || self
                 .money
                 .throughput_estimates
@@ -603,7 +606,8 @@ pub fn problems(
                 ProblemSource::Code,
             );
         }
-        if !s.facts.timeout_set {
+        // Not when a splat or a client the scan cannot see may carry the timeout.
+        if !s.facts.timeout_set && !s.facts.timeout_may_be_set {
             add(
                 &mut out,
                 ProblemKind::NoTimeout,
@@ -794,11 +798,15 @@ mod tests {
                 string_parsed: false,
                 timeout: Some(10.0),
                 timeout_set: true,
+                timeout_may_be_set: false,
                 retries: None,
                 retries_unbounded: false,
                 user_text_in_system: false,
             },
             found_by: Default::default(),
+            priced: true,
+            reason: None,
+            without_lead: false,
         }
     }
 

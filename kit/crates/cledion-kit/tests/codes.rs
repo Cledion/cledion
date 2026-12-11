@@ -160,3 +160,32 @@ fn the_skill_says_what_none_keeps_and_what_a_none_read_clears() {
         "init's step says `none` keeps less than it does"
     );
 }
+
+/// A doc of the kit, by its path from this crate, its line breaks collapsed.
+fn doc(rel: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(rel);
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The tsconfig shapes the scan does not follow are named in the skill, `kit/AGENTS.md` and
+/// `kit/README.md`, beside the aliases and re-exports it does: an agent that reads a zero there
+/// knows to search.
+#[test]
+fn the_docs_name_the_tsconfig_shapes_the_scan_does_not_follow() {
+    for rel in ["SKILL.md", "../../AGENTS.md", "../../README.md"] {
+        let text = doc(rel);
+        for said in [
+            "A `tsconfig.json`'s `extends` is not followed.",
+            "Only the nearest `tsconfig.json` or `jsconfig.json` that declares \
+             `compilerOptions.paths` is read, so the aliases a `tsconfig.base.json` declares \
+             are not.",
+            "A namespace re-export (`export * as ns from \"./client\"`) is not followed.",
+        ] {
+            assert!(text.contains(said), "{rel} does not say: {said}");
+        }
+    }
+}

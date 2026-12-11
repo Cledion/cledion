@@ -49,6 +49,14 @@
       ],
       "default": null
     },
+    "month_hours": {
+      "description": "The hours of the month every figure a month in this file is in, the inventory's, the\nflags' and the ranking's alike: the money model's month (730 unless the folder's\n`money-defaults.json` changes it). Since 1.2.0; absent in an older map, whose inventory\ncounted 30 days.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
     "ranking": true,
     "reads": {
       "description": "The reads the store recorded when the map was made; null in a map of version 1.0.",
@@ -123,6 +131,7 @@
           "format": "double"
         },
         "monthly_cost_usd": {
+          "description": "The processes' costs a month, summed: per 30 days in the store, in the money model's month\nin `map.json`.",
           "type": [
             "number",
             "null"
@@ -271,7 +280,7 @@
           }
         },
         "monthly_cost_usd": {
-          "description": "Cost per 30 days at the observed rate; `None` when no call has a known cost.",
+          "description": "Cost a month at the observed rate, of the calls with a known cost only: a call without one\nadds nothing. The store counts a month as 30 days; `map.json` gives it in the money model's\nmonth (`hours_a_month` hours, 730 by default), as every page does. `None` when no call has\na known cost.",
           "type": [
             "number",
             "null"

@@ -418,6 +418,133 @@ fn the_report_states_each_processs_estimated_outcome() {
     assert!(!html.contains("Not judged"));
 }
 
+/// One span of a helpdesk call as its tracer writes it, on 29 Nov 2026, `minute` minutes into the
+/// day: `ids` its trace, its span and its parent span (empty for none), and `usage` its token
+/// counts by attribute name.
+fn usage_span(
+    ids: (&str, &str, &str),
+    name: &str,
+    (provider, model): (&str, &str),
+    minute: u64,
+    usage: &[(&str, i64)],
+) -> Value {
+    let start = (1_795_910_400 + minute * 60) * 1_000_000_000;
+    let text = |key: &str, value: &str| json!({"key": key, "value": {"stringValue": value}});
+    let mut attributes = vec![
+        text("gen_ai.operation.name", "chat"),
+        text("gen_ai.provider.name", provider),
+        text("gen_ai.request.model", model),
+        text("gen_ai.response.model", model),
+    ];
+    for (key, n) in usage {
+        attributes.push(json!({"key": key, "value": {"intValue": n.to_string()}}));
+    }
+    json!({
+        "traceId": ids.0, "spanId": ids.1, "parentSpanId": ids.2,
+        "name": name, "kind": 3,
+        "startTimeUnixNano": start.to_string(),
+        "endTimeUnixNano": (start + 500_000_000).to_string(),
+        "attributes": attributes,
+    })
+}
+
+/// The guides' own Anthropic tracers, the SDK's tracing and the official instrumentation around
+/// it, write the tokens written to a prompt cache as `gen_ai.usage.cache_write.input_tokens`:
+/// those are priced at the cache write rate, not the input rate. A helpdesk batch of one day: 60
+/// calls to claude-haiku-5-5 and 34 to claude-sonnet-5-5, each recorded by both tracers, one span
+/// inside the other (1104 tokens in, 800 of them read from the cache and 200 written to it, 14
+/// out), and 60 calls to gpt-5.6-luna and 22 to gpt-5.6-terra (101 in, 64 of them read from the
+/// cache, 11 out). By hand, a call costs, per million tokens (uncached in, cache read, cache
+/// write, out): haiku 104 × 0.1, 800 × 0.01, 200 × 0.125 and 14 × 0.5, so 50.4; sonnet 104 × 2,
+/// 800 × 0.1, 200 × 2.5 and 14 × 10, so 928; luna 37 × 0.2, 64 × 0.02 and 11 × 1.2, so 21.88;
+/// terra 37 × 2, 64 × 0.2 and 11 × 12, so 218.8. The day costs 60 calls at 50.4, 34 at 928, 60
+/// at 21.88 and 22 at 218.8: 40,702.4 per million, $0.0407024. A month of 730 hours is 30 × 730
+/// / 720 such days: $1.2380. With the written tokens at the input rate it would be $1.1255.
+#[test]
+fn cache_writes_the_guides_anthropic_tracers_record_are_priced_at_the_write_rate() {
+    let anthropic_usage = [
+        ("gen_ai.usage.input_tokens", 1104),
+        ("gen_ai.usage.output_tokens", 14),
+        ("gen_ai.usage.cache_read.input_tokens", 800),
+        ("gen_ai.usage.cache_write.input_tokens", 200),
+    ];
+    let openai_usage = [
+        ("gen_ai.usage.input_tokens", 101),
+        ("gen_ai.usage.output_tokens", 11),
+        ("gen_ai.usage.cache_read.input_tokens", 64),
+    ];
+    let (mut outer, mut inner, mut openai) = (Vec::new(), Vec::new(), Vec::new());
+    let mut minute = 0u64;
+    for (model, calls) in [("claude-haiku-5-5", 60), ("claude-sonnet-5-5", 34)] {
+        for _ in 0..calls {
+            let trace = format!("{:032x}", 0xa140_0000 + minute);
+            let parent = format!("{:016x}", 0x1_0000 + minute);
+            let child = format!("{:016x}", 0x2_0000 + minute);
+            let model = ("anthropic", model);
+            outer.push(usage_span(
+                (&trace, &parent, ""),
+                &format!("chat {}", model.1),
+                model,
+                minute,
+                &anthropic_usage,
+            ));
+            inner.push(usage_span(
+                (&trace, &child, &parent),
+                "anthropic.messages.create",
+                model,
+                minute,
+                &anthropic_usage,
+            ));
+            minute += 1;
+        }
+    }
+    for (model, calls) in [("gpt-5.6-luna", 60), ("gpt-5.6-terra", 22)] {
+        for _ in 0..calls {
+            let trace = format!("{:032x}", 0xa140_0000 + minute);
+            let span = format!("{:016x}", 0x3_0000 + minute);
+            openai.push(usage_span(
+                (&trace, &span, ""),
+                &format!("chat {model}"),
+                ("openai", model),
+                minute,
+                &openai_usage,
+            ));
+            minute += 1;
+        }
+    }
+    let doc = json!({"resourceSpans": [{
+        "resource": {"attributes": [
+            {"key": "service.name", "value": {"stringValue": "helpdesk"}}
+        ]},
+        "scopeSpans": [
+            {"scope": {"name": "opentelemetry.instrumentation.genai.anthropic"}, "spans": outer},
+            {"scope": {"name": "com.anthropic.sdk.python"}, "spans": inner},
+            {"scope": {"name": "opentelemetry.instrumentation.genai.openai"}, "spans": openai},
+        ],
+    }]});
+    let tmp = tempfile::tempdir().unwrap();
+    let audit = keyed_audit(
+        &tmp.path().join("audit"),
+        &[records_source(tmp.path(), "otel", "helpdesk", &[doc])],
+    );
+    let map = audit.ok(&off(&["map"]));
+    assert_eq!(map["traces"], 176, "each call once: {map}");
+    let helpdesk = map["processes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["key"] == "name:helpdesk")
+        .unwrap_or_else(|| panic!("no name:helpdesk: {map}"));
+    let day = (60.0 * 50.4 + 34.0 * 928.0 + 60.0 * 21.88 + 22.0 * 218.8) / 1e6;
+    let by_hand = day * 30.0 * 730.0 / 720.0;
+    let got = helpdesk["monthly_cost_usd"].as_f64().unwrap();
+    assert!(
+        (got - by_hand).abs() < 1e-6,
+        "{got} a month, by hand {by_hand} (the written tokens at the input rate give 1.1255)"
+    );
+    assert_eq!(format!("{got:.4}"), "1.2380");
+}
+
 #[test]
 fn money_refuses_without_calls() {
     let tmp = tempfile::tempdir().unwrap();
@@ -469,7 +596,8 @@ fn money_figures_equal_a_hand_calculation() {
     assert_eq!(c["basis"], "estimated");
     assert_eq!(c["premise"], "if quality holds");
 
-    // The inputs: today's cost is the map's 30-day cost in the money model's 730-hour month.
+    // The inputs: today's cost is the map's cost a month, which map.json gives in the money
+    // model's 730-hour month, as every output does.
     let map = read_json(&audit.path("map/map.json"));
     let row = map["inventory"]["processes"]
         .as_array()
@@ -478,7 +606,7 @@ fn money_figures_equal_a_hand_calculation() {
         .find(|p| p["key"] == DOCS)
         .unwrap()
         .clone();
-    let today = row["monthly_cost_usd"].as_f64().unwrap() * 730.0 / 720.0;
+    let today = row["monthly_cost_usd"].as_f64().unwrap();
     cents(&json!(assumed(c, "today_usd_month")), today, "today");
     let output = assumed(c, "output_tokens");
     let peak = assumed(c, "peak_rps");
@@ -1003,8 +1131,8 @@ fn money_names_each_process_it_did_not_price_with_the_maps_reason() {
     assert_eq!(file["not_priced"], json!(want), "{file}");
     assert_eq!(result["not_priced"], json!(want), "{result}");
 
-    // The plain-text lines: the first as before, what the figure covers, the priced process,
-    // then each one not priced.
+    // The plain-text lines: the first as before, what the figure covers (no scan was run, so it
+    // names none), the priced process, then each one not priced.
     let printed = audit.printed(&off(&["money"]));
     let said: Vec<&str> = printed.lines().collect();
     let [first, covers, priced, unpriced @ ..] = said.as_slice() else {
@@ -1017,8 +1145,8 @@ fn money_names_each_process_it_did_not_price_with_the_maps_reason() {
     );
     assert_eq!(
         *covers,
-        "the figure covers only calls read from traces: put a tracer in each process the scan \
-         lists"
+        "the figure covers only the calls read from traces: a process that records none is not \
+         in it"
     );
     assert!(
         priced.starts_with(&format!("  {DOCS}  ")) && priced.contains("saving a month"),
@@ -1034,7 +1162,14 @@ fn money_names_each_process_it_did_not_price_with_the_maps_reason() {
             )
         })
         .collect();
-    assert_eq!(unpriced, named.as_slice());
+    // Then the bar a saving must meet, and, with a process of too few cases, what one needs.
+    let (each, after) = unpriced.split_at(named.len().min(unpriced.len()));
+    assert_eq!(each, named.as_slice());
+    assert!(
+        matches!(after, [bar, cases] if bar.starts_with("the bar: ")
+            && cases.starts_with("too few cases: ")),
+        "{after:?}"
+    );
 }
 
 #[test]

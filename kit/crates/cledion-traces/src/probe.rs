@@ -333,8 +333,11 @@ pub fn fix(source: Source, field: &str) -> Fix {
         ),
         Otel if content => f(
             "capture_message_content",
-            "turn on message content capture (OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true); \
-             where the instrumentation writes content as log records, export the logs with the traces",
+            "turn on message content capture as capture/guides/ in the kit's repository says: \
+             OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only for Python's GenAI \
+             instrumentation, =true for Node's (with its logs exported), or \
+             ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content for the anthropic SDK's own \
+             tracing",
         ),
         Otel if field == "tokens" => f(
             "usage_attributes",
@@ -376,7 +379,8 @@ pub fn fix(source: Source, field: &str) -> Fix {
         ),
         Vertex if content || field == "tokens" => f(
             "request_response_logging",
-            "turn on request-response logging for the endpoint, with the full request and response",
+            "turn on request-response logging for each model, as capture/guides/clouds.md in the \
+             kit's repository says, and export the table's full_request and full_response",
         ),
         Vertex if ids || prompt => f(
             "request_labels",
@@ -563,6 +567,33 @@ mod tests {
                     "{source:?} {field}: an internal id"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn otel_content_names_each_sdks_switch_as_the_capture_guides_give_it() {
+        for field in ["input", "output"] {
+            let fx = fix(Source::Otel, field);
+            assert_eq!(fx.code, "capture_message_content");
+            // Python's GenAI instrumentation reads `span_only`, never `true`.
+            assert!(
+                fx.text
+                    .contains("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only"),
+                "{}",
+                fx.text
+            );
+            assert!(
+                !fx.text.contains("CAPTURE_MESSAGE_CONTENT=true"),
+                "{}",
+                fx.text
+            );
+            assert!(fx.text.contains("=true for Node's"), "{}", fx.text);
+            assert!(
+                fx.text
+                    .contains("ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content"),
+                "{}",
+                fx.text
+            );
         }
     }
 

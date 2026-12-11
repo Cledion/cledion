@@ -17,7 +17,7 @@ pub const DELETION_KIND: &str = "cledion.audit_deletion_record";
 pub const VERSION: &str = "1.0.0";
 /// `map/map.json`'s version: 1.1.0 added the money defaults and the reads the map was made from,
 /// and the calls it left out of its counts.
-pub const MAP_VERSION: &str = "1.1.0";
+pub const MAP_VERSION: &str = "1.2.0";
 /// `map/money.json`'s version: 1.1.0 added the processes `money` did not price (`not_priced`).
 pub const MONEY_VERSION: &str = "1.1.0";
 
@@ -166,6 +166,12 @@ pub struct MapFile {
     /// (`cledion_audit::map`'s `CallsLeftOut`).
     #[serde(default)]
     pub calls_left_out: Vec<cledion_audit::map::CallsLeftOut>,
+    /// The hours of the month every figure a month in this file is in, the inventory's, the
+    /// flags' and the ranking's alike: the money model's month (730 unless the folder's
+    /// `money-defaults.json` changes it). Since 1.2.0; absent in an older map, whose inventory
+    /// counted 30 days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month_hours: Option<f64>,
 }
 
 /// A process of the map that `money` did not price, with the map's reason: a measurable

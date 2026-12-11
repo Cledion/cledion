@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::cli::VerdictArgs;
 use crate::commands::{
-    export_test_set, newest_answers, process, quoted, read_given, Audit, Process,
+    export_test_set, newest_answers, process, quoted, read_given, read_json_given, Audit, Process,
 };
 use crate::failure::{cannot_write, refused, Failure, Outcome};
 use crate::folder::{AuditDir, Write, KEY_ENV, PREDICTIONS_FILES};
@@ -270,7 +270,7 @@ pub fn run(audit: &Audit, engine: &Engine, args: &VerdictArgs) -> Outcome<Done> 
     let p = process(engine, &args.process.process)?;
 
     if let Some(file) = &args.file {
-        let bytes = read_given(file, MAX_VERDICT_BYTES, "the verdict file")?;
+        let bytes = read_json_given(file, MAX_VERDICT_BYTES, "the verdict file")?;
         return store_and_keep(folder, engine, &p, bytes);
     }
 
@@ -320,7 +320,7 @@ pub fn run(audit: &Audit, engine: &Engine, args: &VerdictArgs) -> Outcome<Done> 
         ));
     }
     let file = ex.join("verdict.json");
-    let bytes = read_given(&file, MAX_VERDICT_BYTES, "the verdict file").map_err(|e| {
+    let bytes = read_json_given(&file, MAX_VERDICT_BYTES, "the verdict file").map_err(|e| {
         if e.code() == "file_too_large" {
             refused(
                 "verdict_invalid",

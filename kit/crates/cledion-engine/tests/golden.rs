@@ -394,11 +394,11 @@ fn a_file_source_is_read_again_only_with_its_consent() {
     let traces = tmp.path().join("traces");
     std::fs::create_dir_all(&traces).expect("traces dir");
     support::write_otel(&traces);
-    let id = engine
+    let first = engine
         .import_trace_files(&files("otel", None, "", &traces, true))
-        .expect("import")
-        .source
-        .id;
+        .expect("import");
+    let (id, read) = (first.source.id, first.inserted);
+    assert!(read > 0);
     let again =
         |consent| engine.import_trace_files(&files("otel", Some(id.clone()), "", &traces, consent));
     let code = |r: Result<_, EngineError>| r.map(|_| ()).unwrap_err().code().to_string();
@@ -415,7 +415,11 @@ fn a_file_source_is_read_again_only_with_its_consent() {
         "the store holds no consent for the source"
     );
     engine.set_consent(&id, true).expect("consent");
-    assert_eq!(again(true).expect("import again").inserted, 0);
+    assert_eq!(
+        again(true).expect("import again").inserted,
+        read,
+        "the withdrawal deleted the calls, so a consent given again reads them again"
+    );
 }
 
 #[test]

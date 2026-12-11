@@ -132,6 +132,7 @@ fn map() -> MapFile {
             of_calls: 422,
             reasons: vec![cledion_audit::map::LeftOutWhy::TokensOutOfRange],
         }],
+        month_hours: Some(730.0),
     }
 }
 
@@ -157,7 +158,7 @@ fn the_map_and_its_page_are_pinned() {
     round_trip("audit_map.json", &map());
     pinned(
         "map.html",
-        crate::commands::map_page(&map(), None).as_bytes(),
+        crate::commands::map_page(&map(), None, 730.0, &[], 420).as_bytes(),
     );
 }
 

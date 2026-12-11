@@ -1,20 +1,26 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Additions",
-  "description": "The `--add` file: calls an agent read and points the scan at.",
+  "description": "The `--add` file: calls an agent read and points the scan at, and leads it read where no model\ncall is made. Either list may be left out.",
   "type": "object",
   "properties": {
     "calls": {
       "type": "array",
+      "default": [],
       "items": {
         "$ref": "#/$defs/Addition"
+      }
+    },
+    "no_calls": {
+      "description": "Leads an agent opened and read, where the library is used for no model call.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NoCall"
       }
     }
   },
   "additionalProperties": false,
-  "required": [
-    "calls"
-  ],
   "$defs": {
     "Addition": {
       "description": "One call an agent read, and the leads it explains.",
@@ -25,14 +31,14 @@
           "type": "string"
         },
         "explains": {
-          "description": "The leads it explains, each `path:line`.",
+          "description": "The leads it explains, each `path:line`: in the call's file or a file it imports. Empty\nonly with a `reason`: a call with no lead, kept, never priced, and marked `without_lead`.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "library": {
-          "description": "The catalog's library name (`openai`, `@anthropic-ai/sdk`, ...).",
+          "description": "The catalog's library name (`openai`, `@anthropic-ai/sdk`, ...), or a library the catalog\nnames but does not price, as its leads name it (`groq-sdk`, `mistralai`). With a `reason`,\nalso a package the catalog does not know (`azure-ai-inference`, `chromadb`,\n`semantic-kernel`), or `other` for a raw call to a provider outside the catalog: kept, never\npriced, its provider `unknown`.",
           "type": "string"
         },
         "line": {
@@ -42,12 +48,20 @@
           "minimum": 0
         },
         "method": {
-          "description": "The library's method the call reaches, such as `chat.completions.create`.",
+          "description": "The library's method the call reaches, such as `chat.completions.create`. One the catalog\ndoes not know reaches a model, for a library it prices, is kept with a `method_unknown`\nwarning.",
           "type": "string"
         },
         "path": {
           "description": "Relative to the repository root, with `/`.",
           "type": "string"
+        },
+        "reason": {
+          "description": "Why this is a model call, in one line of at most 200 characters; shown with the call.\nRequired for an entry with no lead, or of a library the catalog does not know.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "text": {
           "description": "The line at `line` as written, trimmed at both ends. An entry whose line no longer reads\nso is refused `line_changed`.",
@@ -63,6 +77,42 @@
         "library",
         "method",
         "explains"
+      ]
+    },
+    "NoCall": {
+      "description": "A lead an agent opened and read, where the library is used for no model call (imported for its\ntypes or its errors, say): it explains the lead, and the scan shows its reason.",
+      "type": "object",
+      "properties": {
+        "library": {
+          "description": "The lead's library, as `leads` names it.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The lead's line.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "description": "The lead's file, relative to the repository root, with `/`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why no model call is made there: one line, at most 200 characters.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The line at `line` as written, trimmed at both ends. An entry whose line no longer reads\nso is refused `line_changed`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line",
+        "text",
+        "library",
+        "reason"
       ]
     }
   }

@@ -280,7 +280,16 @@ impl Engine {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let lines = one_answer_per_run(lines)?;
+        let mut lines = one_answer_per_run(lines)?;
+        // The job ran the company's own process, whose instructions may hold a key an answer
+        // echoes: each answer is redacted with the store's level before it is kept, as the
+        // frozen references it is compared with were.
+        let level = self.privacy()?;
+        for line in &mut lines {
+            if let Some(answer) = line.answer.as_mut() {
+                cledion_redact::redact_json(answer, level);
+            }
+        }
 
         let mut inputs: HashMap<String, Value> = HashMap::new();
         for line in self.db.test_case_lines(&set.id)? {

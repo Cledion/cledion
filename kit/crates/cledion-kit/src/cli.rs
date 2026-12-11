@@ -10,7 +10,8 @@ use crate::config::{Content, Privacy, DEFAULT_REGION};
 #[command(
     name = "cledion-audit",
     version,
-    about = "Audit a company's AI processes from their traces, on this computer.",
+    about = "Audit a company's AI processes on this computer: it scans the company's code, reads \
+        its traces if it has any, then maps and reports each process.",
     after_help = "Every command takes --json (one JSON object on stdout) and --offline (no \
         network call at all); nothing waits for input.\nExit codes: 0 done, 1 refused, 2 usage, \
         4 unexpected, 130 interrupted."
@@ -160,7 +161,12 @@ pub struct CardDraftArgs {
     #[command(flatten)]
     pub process: ProcessArg,
     /// A blank card to fill by hand: no model is asked.
-    #[arg(long, conflicts_with_all = ["provider", "model", "base_url", "key_env"])]
+    #[arg(
+        long,
+        conflicts_with_all = [
+            "provider", "model", "base_url", "key_env", "model_timeout", "yes", "plan"
+        ]
+    )]
     pub template: bool,
     /// The model's provider (with --model).
     #[arg(
@@ -172,12 +178,29 @@ pub struct CardDraftArgs {
     pub provider: Option<ProviderArg>,
     #[arg(long)]
     pub model: Option<String>,
-    /// The provider's address, for ollama or an OpenAI-compatible server.
+    /// The provider's address, for ollama or an OpenAI-compatible server: https on any host, or
+    /// http on 127.0.0.1 or localhost. Ollama's is the server's root, without /v1 (default:
+    /// http://127.0.0.1:11434); an OpenAI-compatible server's is the root, with or without /v1.
     #[arg(long)]
     pub base_url: Option<String>,
-    /// The variable holding the model's key (default ANTHROPIC_API_KEY or OPENAI_API_KEY).
+    /// The variable holding the model's key (default ANTHROPIC_API_KEY or OPENAI_API_KEY;
+    /// openai-compatible reads OPENAI_API_KEY when it is set, and sends no key when it is not).
     #[arg(long)]
     pub key_env: Option<String>,
+    #[arg(long, value_name = "SECONDS", help = MODEL_TIMEOUT_HELP, value_parser = seconds())]
+    pub model_timeout: Option<u64>,
+    /// Confirm the model call whose tokens and cost the run prints first.
+    #[arg(long)]
+    pub yes: bool,
+    /// The plan's hash the preview printed: with --yes, the draft sends only a plan with this
+    /// hash.
+    #[arg(long, value_name = "HASH", value_parser = plan_hash)]
+    pub plan: Option<String>,
+    /// Replace a draft file that is there already, with any edits a person made in it, and a
+    /// confirmed card: a model's draft turns it back into a draft. With a model, --replace is
+    /// part of the plan the person approves.
+    #[arg(long)]
+    pub replace: bool,
 }
 
 #[derive(Debug, Args)]
@@ -284,6 +307,30 @@ fn finite(text: &str) -> Result<f64, String> {
     }
 }
 
+/// `scan --model`'s help: each provider's default model (a test keeps it to `default_model`).
+const MODEL_HELP: &str = "The model (default: claude-sonnet-5-5 for anthropic, gpt-6.2-sol for \
+     openai, qwen3.5:4b for ollama, which must have it: ollama pull qwen3.5:4b; for \
+     openai-compatible, the name the server serves)";
+
+/// `--model-timeout`'s help, the same for every command that calls a model.
+const MODEL_TIMEOUT_HELP: &str = "Seconds the model may take to answer one request (default: 120 \
+     for anthropic and openai, 600 for ollama and openai-compatible); one not answered in time is \
+     asked once more";
+
+/// Whole seconds, from 1 to a day.
+fn seconds() -> clap::builder::RangedU64ValueParser<u64> {
+    clap::value_parser!(u64).range(1..=86_400)
+}
+
+/// A plan's hash as `scan --understand` prints it: 64 hex characters.
+fn plan_hash(text: &str) -> Result<String, String> {
+    if text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(text.to_ascii_lowercase())
+    } else {
+        Err("give the 64 hex characters the preview printed after --plan".to_string())
+    }
+}
+
 #[derive(Debug, Args)]
 pub struct ScanArgs {
     /// The repository's folder, read where it is and never written to (or --git).
@@ -293,34 +340,62 @@ pub struct ScanArgs {
     /// into repos/<name> in the audit folder; close removes it.
     #[arg(long, value_name = "URL")]
     pub git: Option<String>,
+    /// The scan's name: its file, scan/<name>.json.sealed, and its repository in the map and the
+    /// report (default: the folder's name, or the last part of the --git address). Letters,
+    /// digits, '.', '-' and '_'; any other character becomes '-'. A scan of another source under
+    /// a name an earlier scan holds is refused (scan_name_taken), and so is a scan of a source
+    /// another scan file holds under another name (scan_source_taken).
+    #[arg(long, value_name = "NAME")]
+    pub name: Option<String>,
     /// Read the test folders and files too.
     #[arg(long)]
     pub include_tests: bool,
-    /// Ask the company's own model to read each process (with --provider; needs --yes).
+    /// Ask the company's own model to read each process (with --provider; needs --yes and the
+    /// plan's hash, --plan).
     #[arg(long, requires = "provider")]
     pub understand: bool,
     /// The model's provider, for --understand.
     #[arg(long, value_enum, requires = "understand")]
     pub provider: Option<ProviderArg>,
-    /// The model (default: the provider's default).
-    #[arg(long, requires = "understand")]
+    #[arg(long, requires = "understand", help = MODEL_HELP)]
     pub model: Option<String>,
-    /// The provider's address, for ollama or an OpenAI-compatible server.
+    /// The provider's address, for ollama or an OpenAI-compatible server: https on any host, or
+    /// http on 127.0.0.1 or localhost. Ollama's is the server's root, without /v1 (default:
+    /// http://127.0.0.1:11434); an OpenAI-compatible server's is the root, with or without /v1.
     #[arg(long, requires = "understand")]
     pub base_url: Option<String>,
-    /// The variable holding the model's key (default ANTHROPIC_API_KEY or OPENAI_API_KEY).
+    /// The variable holding the model's key (default ANTHROPIC_API_KEY or OPENAI_API_KEY;
+    /// openai-compatible reads OPENAI_API_KEY when it is set, and sends no key when it is not).
     #[arg(long, requires = "understand")]
     pub key_env: Option<String>,
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        requires = "understand",
+        help = MODEL_TIMEOUT_HELP,
+        value_parser = seconds()
+    )]
+    pub model_timeout: Option<u64>,
     /// The most processes a model reads in one run; the rest are marked over the cap.
     #[arg(long, default_value_t = 200)]
     pub max_processes: usize,
     /// Confirm the model calls whose count, tokens and cost the run prints first.
     #[arg(long)]
     pub yes: bool,
-    /// A JSON file of calls an agent read, `{"calls": [...]}`: each is checked, and one that
-    /// fails a check is listed in `additions_rejected`.
+    /// The plan's hash the preview printed: with --yes, the run sends only a plan with this hash.
+    #[arg(long, value_name = "HASH", requires = "understand", value_parser = plan_hash)]
+    pub plan: Option<String>,
+    /// A JSON file an agent wrote, `{"calls": [...], "no_calls": [...]}`: the calls it read, and
+    /// the leads it read as no model call. Each entry is checked, and one that fails a check is
+    /// listed in `additions_rejected`.
     #[arg(long, value_name = "FILE")]
     pub add: Option<PathBuf>,
+    /// Leave out the files and folders a pattern matches (repeatable): a pattern with no `/`
+    /// matches a name (`*.min.js`, `fixtures`), one with a `/` the path from the repository's
+    /// root (`web/public/**`); `*` is any run but `/`, `**/` whole folders, a final `**` any
+    /// run. A file left out is read for nothing: not a manifest, not a prompt file.
+    #[arg(long, value_name = "GLOB")]
+    pub exclude: Vec<String>,
 }
 
 #[derive(Debug, Args)]
@@ -339,6 +414,19 @@ mod tests {
     #[test]
     fn the_command_line_is_well_formed() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn the_models_help_names_each_providers_default() {
+        use cledion_llm::ProviderKind;
+        for kind in [
+            ProviderKind::Anthropic,
+            ProviderKind::OpenAi,
+            ProviderKind::Ollama,
+        ] {
+            let model = cledion_llm::default_model(kind);
+            assert!(MODEL_HELP.contains(model), "{kind:?}: {model}");
+        }
     }
 
     #[test]
@@ -397,5 +485,27 @@ mod tests {
         assert!(parse(&["--provider", "anthropic", "--model", "m"]).is_ok());
         assert!(parse(&[]).is_err());
         assert!(parse(&["--template", "--provider", "anthropic", "--model", "m"]).is_err());
+    }
+
+    #[test]
+    fn a_plans_hash_is_64_hex_characters_given_with_understand() {
+        let hash = "AB".repeat(32);
+        let parse = |a: &[&str]| {
+            let mut full = vec!["cledion-audit", "scan", "repo"];
+            full.extend(a);
+            Cli::try_parse_from(full)
+        };
+        let with_plan = |plan: &str| {
+            let mut a = vec!["--understand", "--provider", "ollama", "--yes", "--plan"];
+            a.push(plan);
+            parse(&a)
+        };
+        let Command::Scan(args) = with_plan(&hash).unwrap().command else {
+            panic!("a scan");
+        };
+        assert_eq!(args.plan, Some("ab".repeat(32)));
+        assert!(with_plan("abc").is_err());
+        assert!(with_plan(&"g".repeat(64)).is_err());
+        assert!(parse(&["--plan", &hash]).is_err());
     }
 }

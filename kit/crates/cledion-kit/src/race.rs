@@ -1,6 +1,7 @@
 //! A folder swapped for a link to an outside folder and back, over and over, while a site runs:
 //! the race a check-then-use site loses. The outside folder is the test's own; the swapping
-//! thread ends when the race is dropped.
+//! thread ends when the race is dropped. On Windows, where a link to a folder takes a privilege,
+//! only the folder moved aside and back is raced ([`Swapping::aside`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -173,7 +174,10 @@ impl Race {
                 }
                 // The link first, before a site makes the folder again; a swap counts only when
                 // its link was made.
+                #[cfg(unix)]
                 let linked = swapping.link && std::os::unix::fs::symlink(&outside, &folder).is_ok();
+                #[cfg(not(unix))]
+                let linked = false;
                 if let Some(take) = mirror {
                     plant_names(&aside, &outside, take, &planted);
                 }

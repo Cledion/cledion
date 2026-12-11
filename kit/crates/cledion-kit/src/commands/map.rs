@@ -1,24 +1,84 @@
 //! `map`: the window's AI processes as `map/map.json` and an offline `map/map.html`.
 
+use cledion_audit::map::facts::{in_money_month, month_words};
 use cledion_audit::map::rank::MappedOnly;
 use cledion_audit::map::{
     self, CallsLeftOut, EstimatedVerdict, Flag, MapJudgement, OutOfScope, OutputKind, Ranking,
 };
 use cledion_audit::money::{MoneyDefaults, ProcessChoice};
 use cledion_audit::page::{self, ms, share as percent, Block, Page, Section, Table, EMPTY};
-use cledion_audit::report::per_day;
+use cledion_audit::report::{day, per_day};
+use cledion_audit::standalone::ScanProcess;
 use cledion_db::{Inventory, ProcessRow};
 use cledion_engine::Engine;
 use serde_json::{json, Value};
+use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::commands::{facts, money as money_file, money_defaults, usd, Audit};
+use crate::commands::{facts, money as money_file, money_defaults, scanned, usd, Audit};
 use crate::failure::{cannot_write, refused, Failure, Outcome};
 use crate::folder::Write;
 use crate::records::{pretty, MapFile, MAP_KIND, MAP_VERSION};
 use crate::Done;
 
-fn row(p: &ProcessRow) -> Vec<String> {
+/// The window's first and last call (RFC 3339): every rate a day is over the days between them.
+pub struct Observed {
+    pub first: String,
+    pub last: String,
+}
+
+/// The window's first and last call, from its processes' first and last calls, compared as
+/// times; `None` while the window holds no call.
+pub fn observed(inv: &Inventory) -> Option<Observed> {
+    fn at(t: &str) -> Option<(OffsetDateTime, &str)> {
+        OffsetDateTime::parse(t, &Rfc3339).ok().map(|at| (at, t))
+    }
+    let first = inv
+        .processes
+        .iter()
+        .filter_map(|p| at(&p.first_seen))
+        .min()?;
+    let last = inv
+        .processes
+        .iter()
+        .filter_map(|p| at(&p.last_seen))
+        .max()?;
+    Some(Observed {
+        first: first.1.to_owned(),
+        last: last.1.to_owned(),
+    })
+}
+
+/// The days the rates are over, said as the map and the report say them: `observed from 8 Nov
+/// 2026 to 10 Nov 2026 (2.0 days)`.
+pub fn observed_words(o: &Observed, days: f64) -> String {
+    format!(
+        "observed from {} to {} ({days:.1} days)",
+        day(&o.first),
+        day(&o.last)
+    )
+}
+
+/// A cost per 30 days at the window's rate, as the store's inventory counts it, in the money
+/// model's month of `hours_a_month` hours: the one month every page and line shows.
+pub fn a_month(per_30_days: Option<f64>, hours_a_month: f64) -> Option<f64> {
+    per_30_days.map(|c| in_money_month(c, hours_a_month))
+}
+
+/// The calls of a process with no known cost (a call that records no token counts, a local model
+/// the price list leaves out, a failed call with no tokens, a model it does not hold): they add
+/// nothing to its cost, and are never priced at the average of the others.
+pub fn unpriced_calls(p: &ProcessRow) -> i64 {
+    let calls = p.requests.max(0);
+    calls - (calls as f64 * p.cost_coverage).round() as i64
+}
+
+/// A column's head for a cost a month, with its month: `Cost a month (730 hours)`.
+fn cost_head(what: &str, hours_a_month: f64) -> String {
+    format!("{what} ({})", month_words(hours_a_month))
+}
+
+fn row(p: &ProcessRow, hours_a_month: f64) -> Vec<String> {
     let models = p
         .models
         .iter()
@@ -29,7 +89,7 @@ fn row(p: &ProcessRow) -> Vec<String> {
         p.label.clone(),
         p.key.clone(),
         per_day(p.requests_per_day),
-        usd(p.monthly_cost_usd),
+        usd(a_month(p.monthly_cost_usd, hours_a_month)),
         percent(p.cost_coverage),
         models,
         format!("{} / {}", ms(p.latency_p50_ms), ms(p.latency_p95_ms)),
@@ -47,9 +107,10 @@ fn words(v: impl serde::Serialize) -> String {
         .unwrap_or_default()
 }
 
-fn flags_table(flags: &[Flag]) -> Table {
+fn flags_table(flags: &[Flag], hours_a_month: f64) -> Table {
+    let stake = cost_head("At stake a month", hours_a_month);
     let mut table = Table::new(
-        &["Process", "Flag", "At stake a month", "What it means"],
+        &["Process", "Flag", &stake, "What it means"],
         &[false, false, true, false],
     );
     for f in flags {
@@ -66,12 +127,14 @@ fn flags_table(flags: &[Flag]) -> Table {
     table
 }
 
-fn ranking_blocks(r: &Ranking) -> Vec<Block> {
+/// The ranking's tables; its costs are already the money model's month.
+fn ranking_blocks(r: &Ranking, hours_a_month: f64) -> Vec<Block> {
+    let cost = cost_head("Cost a month", hours_a_month);
     let mut measurable = Table::new(
         &[
             "Rank",
             "Process",
-            "Cost a month",
+            &cost,
             "Output",
             "Task shape",
             "Estimated outcome",
@@ -97,7 +160,7 @@ fn ranking_blocks(r: &Ranking) -> Vec<Block> {
         ]);
     }
     let mut mapped = Table::new(
-        &["Process", "Cost a month", "Output", "Why it is mapped only"],
+        &["Process", &cost, "Output", "Why it is mapped only"],
         &[false, true, false, false],
     );
     for m in &r.mapped_only {
@@ -137,17 +200,59 @@ fn left_out_table(left: &[CallsLeftOut]) -> Table {
     table
 }
 
+/// What `map` and its page say while the store holds no call at all.
+pub const NO_TRACES: &str = "No traces have been read yet, so nothing here is measured or \
+                             estimated: read the traces first (cledion-audit read), then map \
+                             again.";
+
+/// What `map` says while the store holds `stored` calls and none in the window of `days` days
+/// ending `end`: the window, not the reading, is what to check.
+pub fn none_in_window(stored: u64, days: i64, end: &str) -> String {
+    format!(
+        "the store holds {stored} {}, none in the {days} days ending {}, so nothing is measured or \
+         estimated: check the window (window_end in audit.toml), then map again",
+        if stored == 1 { "call" } else { "calls" },
+        day(end)
+    )
+}
+
+/// Every call the store holds, in the window or not: none means no trace has been read, as the
+/// report's summary decides it.
+pub fn stored_calls(engine: &Engine) -> Outcome<u64> {
+    Ok(engine
+        .db()
+        .stored_counts()
+        .map_err(cledion_engine::EngineError::from)?
+        .iter()
+        .map(|c| c.calls)
+        .sum())
+}
+
+/// The sentence that names the processes a code scan found while no trace has been read.
+pub const FOUND_BY_SCAN: &str = "found by the scan, not measured yet";
+
 /// The map's page, through the page writer the audit report uses, with the map's `judgement`
-/// when it made one.
-pub fn html(map: &MapFile, judgement: Option<&MapJudgement>) -> String {
+/// when it made one. Every cost a month on it is the money model's month of `hours_a_month`
+/// hours, named in each column's head. While the store holds no call it says so, and lists the
+/// processes `found_by_scan`, each in its repository, as found by the scan, not measured yet;
+/// while it holds `stored` calls and none in the window, it says to check the window.
+pub fn html(
+    map: &MapFile,
+    judgement: Option<&MapJudgement>,
+    hours_a_month: f64,
+    found_by_scan: &[ScanProcess],
+    stored: u64,
+) -> String {
     let inv: &Inventory = &map.inventory;
+    let judgement = judgement.filter(|_| inv.traces > 0);
+    let cost = cost_head("Cost a month", hours_a_month);
     let mut table = Table::new(
         &[
             "Process",
             "Key",
-            "Requests a day",
-            "Cost a month",
-            "Cost known",
+            "Calls a day",
+            &cost,
+            "Calls priced",
             "Models",
             "Latency p50 / p95",
             "Errors",
@@ -159,19 +264,69 @@ pub fn html(map: &MapFile, judgement: Option<&MapJudgement>) -> String {
         ],
     );
     for p in &inv.processes {
-        table.row(row(p));
+        table.row(row(p, hours_a_month));
     }
     let mut sections = vec![Section {
         title: "Processes".into(),
-        blocks: vec![Block::Table(table)],
+        blocks: vec![
+            Block::Para(format!(
+                "A month on this page is {} ({:.1} days), the money model's month: each cost a \
+                 month is the rate a day times {:.1}, the rate a day being over the days from the \
+                 window's first call to its last. A cost counts only the calls with a known \
+                 price: a call without one (a call that records no token counts, a local model \
+                 the price list leaves out, a failed call with no tokens) adds nothing, and Calls \
+                 priced gives the share that have one.",
+                month_words(hours_a_month),
+                hours_a_month / 24.0,
+                hours_a_month / 24.0
+            )),
+            Block::Table(table),
+        ],
     }];
+    if inv.traces == 0 && stored > 0 {
+        let said = none_in_window(stored, inv.window_days, &map.window_end);
+        let mut said_chars = said.chars();
+        let said: String = said_chars
+            .next()
+            .map(|c| c.to_ascii_uppercase())
+            .into_iter()
+            .chain(said_chars)
+            .collect();
+        sections[0]
+            .blocks
+            .insert(0, Block::Para(format!("{said}.")));
+    } else if inv.traces == 0 {
+        sections[0].blocks.insert(0, Block::Para(NO_TRACES.into()));
+        if !found_by_scan.is_empty() {
+            let mut found = Table::new(&["Process", "Repository"], &[false, false]);
+            for p in found_by_scan {
+                found.row(vec![p.process_key.clone(), p.repository.clone()]);
+            }
+            sections.push(Section {
+                title: "Found by the scan, not measured yet".into(),
+                blocks: vec![
+                    Block::Para(
+                        "The code scan found these processes. No trace of them has been read, \
+                         so they have no cost, flag or estimate yet: put a tracer in each, read \
+                         its traces, then map again."
+                            .into(),
+                    ),
+                    Block::Table(found),
+                ],
+            });
+        }
+    }
     if !map.calls_left_out.is_empty() {
         sections.push(Section {
             title: "Calls left out of the counts".into(),
             blocks: vec![
                 Block::Para(
                     "These calls hold a value no count may hold, so the flags and the ranking \
-                     below count none of them; the table above counts every call."
+                     below count none of them. A call left out for its process's or model's \
+                     name, its tokens, its cost or its latency adds nothing to any cost: the \
+                     table above counts it among its calls, as a call without a known price. A \
+                     process left out whole because its counts do not hold together keeps its \
+                     cost in the table above, and is named here."
                         .into(),
                 ),
                 Block::Table(left_out_table(&map.calls_left_out)),
@@ -185,12 +340,12 @@ pub fn html(map: &MapFile, judgement: Option<&MapJudgement>) -> String {
                 blocks: if j.flags.is_empty() {
                     vec![Block::Para("No process raised a flag.".into())]
                 } else {
-                    vec![Block::Table(flags_table(&j.flags))]
+                    vec![Block::Table(flags_table(&j.flags, hours_a_month))]
                 },
             });
             sections.push(Section {
                 title: "What to measure".into(),
-                blocks: ranking_blocks(&j.ranking),
+                blocks: ranking_blocks(&j.ranking, hours_a_month),
             });
             "Counts per process, never per person. Every outcome here is estimated, not \
              measured: it holds only if quality holds on the company's own cases."
@@ -203,13 +358,19 @@ pub fn html(map: &MapFile, judgement: Option<&MapJudgement>) -> String {
     page::render_html(&Page {
         title: format!("AI process map: {}", map.audit),
         meta: format!(
-            "{} days ending {}: {} calls, {:.1} requests a day, {} a month across {} processes.",
+            "{} days ending {}: {} calls, {:.1} calls a day, {} a month ({}) across {} \
+             processes{}.",
             inv.window_days,
             map.window_end,
             inv.traces,
             inv.requests_per_day,
-            usd(inv.monthly_cost_usd),
-            inv.processes.len()
+            usd(a_month(inv.monthly_cost_usd, hours_a_month)),
+            month_words(hours_a_month),
+            inv.processes.len(),
+            observed(inv).map_or_else(String::new, |o| format!(
+                "; calls {}",
+                observed_words(&o, inv.covered_days)
+            ))
         ),
         sections,
         footer: footer.into(),
@@ -242,7 +403,13 @@ pub fn judge(
         .unwrap_or_else(OffsetDateTime::now_utc);
     let thresholds = map::thresholds::bundled().map_err(|e| refused(e.code(), e.to_string()))?;
     let estimates = map::estimates::bundled().map_err(|e| refused(e.code(), e.to_string()))?;
-    let (facts, left_out) = facts::facts(engine, inventory, end, &thresholds.labels)?;
+    let (facts, left_out) = facts::facts(
+        engine,
+        inventory,
+        end,
+        &thresholds.labels,
+        defaults.hours_a_month,
+    )?;
     let mut judged = map::judge(&facts, &thresholds, &estimates, defaults)
         .map_err(|e| refused(e.code(), e.to_string()))?;
     let ranking = &mut judged.ranking;
@@ -270,9 +437,10 @@ pub fn judge(
     Ok((judged, left_out))
 }
 
-/// The map of the window's processes, as `map` writes it to `map/map.json`, and its judgement.
-/// The money defaults are read once, for the estimates and for the hash the file records.
-pub fn build(audit: &Audit, engine: &Engine) -> Outcome<(MapFile, MapJudgement)> {
+/// The map of the window's processes, as `map` writes it to `map/map.json`, its judgement, and
+/// the money model's hours a month every page shows its costs in. The money defaults are read
+/// once, for the estimates, for the hash the file records and for that month.
+pub fn build(audit: &Audit, engine: &Engine) -> Outcome<(MapFile, MapJudgement, f64)> {
     let config = &audit.config;
     let inventory = engine.inventory(None)?;
     let (defaults, defaults_file) = money_defaults(&audit.folder)?;
@@ -294,8 +462,22 @@ pub fn build(audit: &Audit, engine: &Engine) -> Outcome<(MapFile, MapJudgement)>
         reads: Some(reads.len() as u64),
         last_read: reads.last().map(|r| r.id.clone()),
         calls_left_out,
+        month_hours: None,
     };
-    Ok((file, judged))
+    Ok((file, judged, defaults.hours_a_month))
+}
+
+/// The map as `map/map.json` holds it: its inventory's costs a month are in the money model's
+/// month of `hours_a_month` hours, the month `map` prints and every page shows, as its flags and
+/// ranking are.
+pub fn as_written(map: &MapFile, hours_a_month: f64) -> MapFile {
+    let mut file = map.clone();
+    file.month_hours = Some(hours_a_month);
+    for p in &mut file.inventory.processes {
+        p.monthly_cost_usd = a_month(p.monthly_cost_usd, hours_a_month);
+    }
+    file.inventory.monthly_cost_usd = a_month(file.inventory.monthly_cost_usd, hours_a_month);
+    file
 }
 
 /// A process's outcome as the terminal line gives it.
@@ -320,13 +502,28 @@ fn outcome(r: &Ranking, key: &str) -> String {
 
 pub fn run(audit: &Audit, engine: &Engine) -> Outcome<Done> {
     let folder = &audit.folder;
-    let (map, judged) = build(audit, engine)?;
+    let (map, judged, hours) = build(audit, engine)?;
+    // While no call is read from any source, the processes a code scan found are named, as not
+    // measured yet. Calls read but none in the window are another case: the window is checked.
+    let stored = stored_calls(engine)?;
+    let no_traces = stored == 0;
+    let none_in_the_window = map.inventory.traces == 0 && !no_traces;
+    let found = if no_traces {
+        scanned::found_by_scan(folder)?
+    } else {
+        Vec::new()
+    };
     let json_path = folder.map_json();
     let html_path = folder.map_html();
-    folder.write(&json_path, &pretty(&map)?, Write::Replace, "map.json")?;
+    folder.write(
+        &json_path,
+        &pretty(&as_written(&map, hours))?,
+        Write::Replace,
+        "map.json",
+    )?;
     folder.write(
         &html_path,
-        html(&map, Some(&judged)).as_bytes(),
+        html(&map, Some(&judged), hours, &found, stored).as_bytes(),
         Write::Replace,
         "map.html",
     )?;
@@ -346,6 +543,13 @@ pub fn run(audit: &Audit, engine: &Engine) -> Outcome<Done> {
         inv.traces,
         inv.window_days
     )];
+    let seen = observed(inv);
+    if let Some(o) = &seen {
+        lines.push(format!(
+            "calls {}: every rate a day and cost a month is over those days",
+            observed_words(o, inv.covered_days)
+        ));
+    }
     if money_removed {
         lines.push(format!(
             "removed {}, made from the map this one replaces: run money again",
@@ -353,11 +557,18 @@ pub fn run(audit: &Audit, engine: &Engine) -> Outcome<Done> {
         ));
     }
     for p in &inv.processes {
+        let unpriced = unpriced_calls(p);
         lines.push(format!(
-            "  {}  {:.1} a day  {} a month  card: {}  outcome: {}",
+            "  {}  {:.1} calls a day  {} a month ({}{})  card: {}  outcome: {}",
             p.key,
             p.requests_per_day,
-            usd(p.monthly_cost_usd),
+            usd(a_month(p.monthly_cost_usd, hours)),
+            month_words(hours),
+            if unpriced > 0 {
+                format!("; {unpriced} of {} calls unpriced", p.requests)
+            } else {
+                String::new()
+            },
             p.card_status.as_deref().unwrap_or("none"),
             outcome(&judged.ranking, &p.key)
         ));
@@ -374,15 +585,41 @@ pub fn run(audit: &Audit, engine: &Engine) -> Outcome<Done> {
     for f in &judged.flags {
         lines.push(format!("  flag: {}  {}", f.process_key, words(f.kind)));
     }
-    lines.push(judged.ranking.proposal.clone());
+    if no_traces {
+        // No estimate is made from nothing: no proposal, which would say none is worth measuring.
+        lines.push(
+            "no traces have been read yet, so nothing is measured or estimated: read the traces \
+             first (cledion-audit read)"
+                .to_owned(),
+        );
+        lines.extend(
+            found
+                .iter()
+                .map(|p| format!("{FOUND_BY_SCAN}: {}", p.named())),
+        );
+    } else if none_in_the_window {
+        // Nor from calls outside the window: the window is what to check.
+        lines.push(none_in_window(stored, inv.window_days, &map.window_end));
+    } else {
+        lines.push(judged.ranking.proposal.clone());
+    }
     Ok(Done {
         result: json!({
+            "found_by_scan": scanned::found_json(&found),
+            "stored_calls": stored,
             "files": [folder.rel(&json_path), folder.rel(&html_path)],
             "removed": if money_removed { vec![money_file::FILE] } else { Vec::new() },
             "processes": inv.processes.iter().map(|p| json!({
                 "key": p.key, "label": p.label, "requests_per_day": p.requests_per_day,
-                "monthly_cost_usd": p.monthly_cost_usd, "card_status": p.card_status,
+                "calls_per_day": p.requests_per_day,
+                "monthly_cost_usd": a_month(p.monthly_cost_usd, hours),
+                "unpriced_calls": unpriced_calls(p),
+                "card_status": p.card_status,
             })).collect::<Vec<_>>(),
+            "month_hours": hours,
+            "observed": seen.map(|o| json!({
+                "first_call_at": o.first, "last_call_at": o.last, "days": inv.covered_days,
+            })),
             "traces": inv.traces,
             "window_days": inv.window_days,
             "flags": &map.flags,
@@ -474,6 +711,7 @@ mod tests {
             reads: None,
             last_read: None,
             calls_left_out: Vec::new(),
+            month_hours: None,
         }
     }
 
@@ -487,16 +725,21 @@ mod tests {
             reasons: vec![map::LeftOutWhy::ModelNameNotPlain],
         }];
         let judged = hostile_judgement();
-        for page in [html(&map, None), html(&map, Some(&judged))] {
+        for page in [
+            html(&map, None, 730.0, &[], 1),
+            html(&map, Some(&judged), 730.0, &[], 1),
+        ] {
             assert!(!page.contains("<script>") && !page.contains("<b>x</b>"));
             assert!(page.contains("&lt;script&gt;") && page.contains("prompt:a&quot;b"));
             assert!(
                 !page.contains("http://") && !page.contains("https://") && !page.contains("src=")
             );
-            assert!(page.contains("$1.50"));
+            // $1.50 per 30 days is $1.52 in the money model's month of 730 hours.
+            assert!(page.contains("$1.52") && !page.contains("$1.50"));
+            assert!(page.contains("Cost a month (730 hours)"));
             assert!(page.contains("Calls left out of the counts") && page.contains("333"));
         }
-        let page = html(&map, Some(&judged));
+        let page = html(&map, Some(&judged), 730.0, &[], 1);
         assert!(page.contains("What to measure") && page.contains("errors and retries"));
         assert!(page.matches("&lt;script&gt;").count() >= 8, "{page}");
         assert!(!page.contains("arrive with the next version"));

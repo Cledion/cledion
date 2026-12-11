@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "kind": "cledion.audit_scan",
   "repository": "planted",
   "commit": null,
@@ -21,6 +21,11 @@
     },
     "left_out_folders": {
       "tests": 1
+    },
+    "leads": {
+      "explained_by_scan": 22,
+      "explained_by_agent": 0,
+      "not_explained": 0
     }
   },
   "call_sites": [
@@ -56,11 +61,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": true,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/assist.py",
@@ -91,11 +99,14 @@
         "string_parsed": false,
         "timeout": 30.0,
         "timeout_set": true,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/assist.py",
@@ -126,11 +137,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": true,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/calls.py",
@@ -161,11 +175,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/chains.py",
@@ -196,11 +213,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/chains.py",
@@ -231,11 +251,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/chains.py",
@@ -266,11 +289,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/extract.py",
@@ -304,11 +330,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": true
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/llm.py",
@@ -342,11 +371,14 @@
         "string_parsed": false,
         "timeout": 20.0,
         "timeout_set": true,
+        "timeout_may_be_set": false,
         "retries": 2,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/local.py",
@@ -377,11 +409,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": false,
+      "reason": null
     },
     {
       "path": "app/local.py",
@@ -412,11 +447,14 @@
         "string_parsed": true,
         "timeout": 30.0,
         "timeout_set": true,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/local.py",
@@ -447,11 +485,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": false,
+      "reason": null
     },
     {
       "path": "app/local.py",
@@ -482,11 +523,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": false,
+      "reason": null
     },
     {
       "path": "app/triage.py",
@@ -517,11 +561,14 @@
         "string_parsed": false,
         "timeout": 10.0,
         "timeout_set": true,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "app/vision.py",
@@ -552,11 +599,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "web/src/classify.ts",
@@ -587,11 +637,14 @@
         "string_parsed": false,
         "timeout": 15000.0,
         "timeout_set": true,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "web/src/more.ts",
@@ -622,11 +675,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "web/src/more.ts",
@@ -657,11 +713,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": false,
+      "reason": null
     },
     {
       "path": "web/src/more.ts",
@@ -692,11 +751,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": false,
+      "reason": null
     },
     {
       "path": "web/src/more.ts",
@@ -727,11 +789,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "web/src/reply.ts",
@@ -762,11 +827,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": true
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     },
     {
       "path": "web/src/summarize.ts",
@@ -797,11 +865,14 @@
         "string_parsed": false,
         "timeout": null,
         "timeout_set": false,
+        "timeout_may_be_set": false,
         "retries": null,
         "retries_unbounded": false,
         "user_text_in_system": false
       },
-      "found_by": "scan"
+      "found_by": "scan",
+      "priced": true,
+      "reason": null
     }
   ],
   "processes": [
@@ -914,14 +985,7 @@
         ],
         "candidate": null
       },
-      "problems": [
-        {
-          "kind": "no_timeout",
-          "path": "app/assist.py",
-          "line": 21,
-          "source": "code"
-        }
-      ]
+      "problems": []
     },
     {
       "key": "code:app/calls.py::summarise_call",
@@ -1822,7 +1886,8 @@
       "library": "openai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/assist.py",
@@ -1830,7 +1895,8 @@
       "library": "anthropic",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/assist.py",
@@ -1838,7 +1904,8 @@
       "library": "anthropic",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/calls.py",
@@ -1846,7 +1913,8 @@
       "library": "boto3",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/chains.py",
@@ -1854,7 +1922,8 @@
       "library": "langchain",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/chains.py",
@@ -1862,7 +1931,8 @@
       "library": "llama-index",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/chains.py",
@@ -1870,7 +1940,8 @@
       "library": "vertexai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/extract.py",
@@ -1878,7 +1949,8 @@
       "library": "anthropic",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/llm.py",
@@ -1886,7 +1958,8 @@
       "library": "openai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/local.py",
@@ -1894,15 +1967,17 @@
       "library": "litellm",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/local.py",
       "line": 4,
       "library": "ollama",
-      "priced": true,
+      "priced": false,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/triage.py",
@@ -1910,7 +1985,8 @@
       "library": "openai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "app/vision.py",
@@ -1918,15 +1994,8 @@
       "library": "google-genai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
-    },
-    {
-      "path": "app/vision.py",
-      "line": 4,
-      "library": "google-genai",
-      "priced": true,
-      "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/classify.ts",
@@ -1934,7 +2003,8 @@
       "library": "openai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/classify.ts",
@@ -1942,7 +2012,8 @@
       "library": "openai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/more.ts",
@@ -1950,7 +2021,8 @@
       "library": "@aws-sdk/client-bedrock-runtime",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/more.ts",
@@ -1958,23 +2030,26 @@
       "library": "@google/genai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/more.ts",
       "line": 4,
       "library": "@langchain",
-      "priced": true,
+      "priced": false,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/more.ts",
       "line": 5,
       "library": "ollama",
-      "priced": true,
+      "priced": false,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/reply.ts",
@@ -1982,7 +2057,8 @@
       "library": "@anthropic-ai/sdk",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/summarize.ts",
@@ -1990,7 +2066,8 @@
       "library": "ai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     },
     {
       "path": "web/src/summarize.ts",
@@ -1998,21 +2075,112 @@
       "library": "ai",
       "priced": true,
       "state": "explained_by_scan",
-      "kind": "import"
+      "kind": "import",
+      "no_call": null
     }
   ],
   "additions_rejected": [],
+  "additions_warned": [],
+  "warnings": [
+    {
+      "code": "languages_not_read",
+      "message": "1 file is in languages this scan does not read (Go 1): a call in them is neither found nor counted, so the calls listed are those of the Python, JavaScript and TypeScript files only"
+    }
+  ],
   "tracer": {
     "python": {
       "file": "app/main.py",
       "candidates": [],
-      "line": "no code change: start it under opentelemetry-instrument, as capture/guides/python-openai.md or capture/guides/anthropic.md in the kit's repository says"
+      "line": "No code change: put opentelemetry-instrument in front of the command that starts each process. That command runs the program that loads the code, not the file itself: python for a script, and for a web app its server, such as uvicorn or gunicorn. For anthropic and langchain, follow capture/guides/anthropic.md. For google-genai, follow capture/guides/google-genai.md. For litellm and openai, follow capture/guides/litellm.md. Beside litellm, record the openai SDK's own calls with OpenLLMetry's opentelemetry-instrumentation-openai, installed instead of the OpenAI guide's opentelemetry-instrumentation-genai-openai: with both, each call through litellm's openai/ and azure/ routes is recorded twice (two spans for one call). For ollama, follow capture/guides/openllmetry.md. LangChain is recorded through the SDK under each class it uses, as that SDK's guide says; a streamed ChatAnthropic call has no output content. For boto3 and vertexai, switch on the cloud provider's own logging of model calls, as capture/guides/clouds.md says: no code change and no launcher. Or record boto3's calls under the launcher, with the botocore instrumentation, as capture/guides/bedrock.md says: use one of the two routes, not both, or each call is read twice. No guide covers llama-index yet: do not count on the guides to record its calls.",
+      "libraries": [
+        {
+          "library": "anthropic",
+          "guide": "capture/guides/anthropic.md"
+        },
+        {
+          "library": "boto3",
+          "guide": "capture/guides/clouds.md"
+        },
+        {
+          "library": "google-genai",
+          "guide": "capture/guides/google-genai.md"
+        },
+        {
+          "library": "langchain",
+          "guide": "capture/guides/anthropic.md"
+        },
+        {
+          "library": "litellm",
+          "guide": "capture/guides/litellm.md"
+        },
+        {
+          "library": "llama-index",
+          "guide": null
+        },
+        {
+          "library": "ollama",
+          "guide": "capture/guides/openllmetry.md"
+        },
+        {
+          "library": "openai",
+          "guide": "capture/guides/litellm.md"
+        },
+        {
+          "library": "vertexai",
+          "guide": "capture/guides/clouds.md"
+        }
+      ],
+      "others": [],
+      "checks": [],
+      "not_covered": [],
+      "built": []
     },
     "node": {
       "file": "web/src/server.ts",
       "candidates": [],
-      "line": "no code change: start it with node --require @opentelemetry/auto-instrumentations-node/register, as capture/guides/node.md in the kit's repository says"
-    }
+      "line": "No code change: start each process with node --require <kit>/capture/node/preload.cjs in front of the file it runs, where <kit> is a copy of the kit's repository; for TypeScript, that is the built JavaScript. For @anthropic-ai/sdk, ai and openai, follow capture/guides/node.md. The AI SDK is recorded from ai 7 on, with @ai-sdk/otel installed beside it. The Anthropic SDK is recorded from 0.134.0 on, the first release that traces itself: an older one records nothing, so upgrade it. A process that calls process.exit() less than half a second after a call loses that call: process.exit() does not wait for the preload to send it. For @aws-sdk/client-bedrock-runtime, switch on the cloud provider's own logging of model calls, as capture/guides/clouds.md says: no code change and no launcher. No guide covers @google/genai, @langchain or ollama yet: do not count on the guides to record their calls.",
+      "libraries": [
+        {
+          "library": "@anthropic-ai/sdk",
+          "guide": "capture/guides/node.md"
+        },
+        {
+          "library": "@aws-sdk/client-bedrock-runtime",
+          "guide": "capture/guides/clouds.md"
+        },
+        {
+          "library": "@google/genai",
+          "guide": null
+        },
+        {
+          "library": "@langchain",
+          "guide": null
+        },
+        {
+          "library": "ai",
+          "guide": "capture/guides/node.md"
+        },
+        {
+          "library": "ollama",
+          "guide": null
+        },
+        {
+          "library": "openai",
+          "guide": "capture/guides/node.md"
+        }
+      ],
+      "others": [],
+      "checks": [],
+      "not_covered": [],
+      "built": []
+    },
+    "starts": []
   },
-  "understanding": null
+  "understanding": null,
+  "files_left_out": [
+    {
+      "path": "app/generated_table.py",
+      "reason": "too_large"
+    }
+  ]
 }

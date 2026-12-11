@@ -126,6 +126,7 @@ fn facts() -> MapFacts {
         schema_version: crate::map::facts::SCHEMA_VERSION.into(),
         read_at: END.into(),
         covered_days: DAYS,
+        month_hours: None,
         processes: made()
             .iter()
             .map(|m| ProcessFacts {
@@ -270,6 +271,8 @@ pub fn first_audit() -> Input {
             end: END.into(),
             days: 30,
             covered_days: DAYS,
+            first_call_at: Some("2026-10-31T00:00:00Z".into()),
+            last_call_at: Some(END.into()),
         },
         region: "eu-central-1".into(),
         processes: seen(),
@@ -327,6 +330,21 @@ pub fn first_audit() -> Input {
         job_record: Some(job_record()),
         not_printed: Vec::new(),
         key_from_environment: false,
+        found_by_scan: Vec::new(),
+        scan: Some(ScanFound {
+            processes: vec![ScanProcess {
+                process_key: "code:app/tickets.py::route".into(),
+                repository: "helpdesk".into(),
+                decision: "test_first".into(),
+                reasons: vec!["not_read_by_a_model".into()],
+                candidate: None,
+                problems: Vec::new(),
+            }],
+            call_sites: 3,
+            leads_not_explained: 1,
+            unpriced_libraries: Vec::new(),
+            warnings: Vec::new(),
+        }),
     }
 }
 

@@ -23,9 +23,12 @@ pub enum LlmError {
     /// error code when it looks like an identifier, else `http_<status>`.
     #[error("model provider returned HTTP {status} ({code})")]
     Http { status: u16, code: String },
-    /// Connection, TLS or timeout failure.
+    /// Connection or TLS failure.
     #[error("could not reach the model provider")]
     Transport,
+    /// The provider did not answer within the time limit.
+    #[error("the model provider did not answer in time")]
+    Timeout,
     /// The response body or the model output could not be decoded.
     #[error("could not decode the model provider response")]
     Decode,
@@ -36,6 +39,13 @@ pub enum LlmError {
     /// The model declined the request.
     #[error("model declined the request")]
     Refused,
+    /// The prompt and its answer need a longer context than the model has: nothing was sent.
+    #[error("the request needs a context of {needed} tokens and the model has {allowed}")]
+    ContextTooSmall { needed: u32, allowed: u32 },
+    /// The server read less of the prompt than it holds: it cut the prompt to fit its context,
+    /// so the answer is not to the request sent.
+    #[error("the model server read {read} tokens of a prompt of about {expected}")]
+    PromptCut { read: u32, expected: u32 },
 }
 
 impl LlmError {
@@ -48,16 +58,20 @@ impl LlmError {
             LlmError::RateLimited => "rate_limited",
             LlmError::Http { .. } => "http",
             LlmError::Transport => "transport",
+            LlmError::Timeout => "timeout",
             LlmError::Decode => "decode",
             LlmError::SchemaInvalid(_) => "schema_invalid",
             LlmError::Refused => "refused",
+            LlmError::ContextTooSmall { .. } => "context_too_small",
+            LlmError::PromptCut { .. } => "prompt_cut",
         }
     }
 
-    /// Whether a retry may succeed: rate limits, 5xx and transport failures.
+    /// Whether a retry may succeed: rate limits, 5xx, transport failures and time-outs (a
+    /// time-out is retried once only: see `retry.rs`).
     pub fn is_retryable(&self) -> bool {
         match self {
-            LlmError::RateLimited | LlmError::Transport => true,
+            LlmError::RateLimited | LlmError::Transport | LlmError::Timeout => true,
             LlmError::Http { status, .. } => *status >= 500,
             _ => false,
         }
@@ -107,7 +121,11 @@ fn is_identifier(s: &str) -> bool {
         })
 }
 
-pub(crate) fn from_reqwest(_e: reqwest::Error) -> LlmError {
+pub(crate) fn from_reqwest(e: reqwest::Error) -> LlmError {
     // The reqwest error can contain the URL; we deliberately drop it.
-    LlmError::Transport
+    if e.is_timeout() {
+        LlmError::Timeout
+    } else {
+        LlmError::Transport
+    }
 }

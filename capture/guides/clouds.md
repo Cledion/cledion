@@ -64,7 +64,7 @@ API reference of `LoggingConfig`
   object, and the kit then reads that call's counts but not its text.
 - **What the kit reads.** The S3 destination: gzipped JSON files under
   `<prefix>/AWSLogs/<account>/BedrockModelInvocationLogs/`, with records of `schemaType`
-  `ModelInvocationLog` (`crates/cledion-traces/src/bedrock.rs`).
+  `ModelInvocationLog` (`kit/crates/cledion-traces/src/bedrock.rs`).
 
 1. Create an S3 bucket in the same account and Region, with ACLs disabled. Give it the bucket
    policy from the page: principal `bedrock.amazonaws.com`, action `s3:PutObject` on
@@ -94,7 +94,8 @@ API reference of `LoggingConfig`
 
 Page: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/request-response-logging
 
-- **Status.** Preview: "Pre-GA features are available 'as is'".
+- **Status.** Preview: "Pre-GA features are available 'as is'". Not tested by us: this section
+  follows Google's pages, and no Vertex AI project was switched on for it.
 - **What it records.** For Gemini models through `generateContent` and `streamGenerateContent`,
   and Anthropic's Claude through `rawPredict` and `streamRawPredict`, it writes each request and
   response to a BigQuery table, per model. The columns are `full_request`, `full_response`,
@@ -102,7 +103,7 @@ Page: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/requ
   others.
 - **Gaps.** A pair over BigQuery's 10 MB row limit is not recorded. Logging can be sampled.
 - **What the kit reads.** The table exported as newline-delimited JSON
-  (`crates/cledion-traces/src/vertex.rs`).
+  (`kit/crates/cledion-traces/src/vertex.rs`).
 
 1. Create a BigQuery dataset for the logs in the project.
 2. For each model in use, write `request.json`:

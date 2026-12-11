@@ -21,8 +21,8 @@ pub use labelling::{LabelRow, LabellingRow, NewLabelling};
 pub use modelfit::{FitAnswerRow, FitCandidateRow, FitResultRow, FitRunRow};
 pub use testsets::{new_test_set_id, CaseTrace, NewTestSet, TestSetRow};
 pub use traces::{
-    Inventory, ModelShare, NewRead, NewTraceSource, ProcessRow, ReadRecord, StoredCount,
-    TraceSourceRow, Writer, Written, FINGERPRINT_BACKFILL_BATCH,
+    newest_start, FileStamp, Inventory, ModelShare, NewRead, NewTraceSource, ProcessRow,
+    ReadRecord, StoredCount, TraceSourceRow, Writer, Written, FINGERPRINT_BACKFILL_BATCH,
 };
 pub use types::{ReadStatus, StoredContent};
 pub use verdicts::{NewVerdict, VerdictRow};
@@ -66,6 +66,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0015_resume_reset_from.sql"),
     include_str!("../migrations/0016_read_record.sql"),
     include_str!("../migrations/0017_backfill_index_abandoned_reads.sql"),
+    include_str!("../migrations/0018_trace_key.sql"),
+    include_str!("../migrations/0019_read_file.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -141,6 +143,13 @@ impl Db {
         }
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // A read stores calls in batches into indexes keyed by random trace ids and start times.
+        // With SQLite's 2 MB page cache and a checkpoint every 1,000 pages, each batch read and
+        // wrote back most index pages again once the store passed some 10,000 calls: a 64 MiB
+        // cache and a checkpoint every 16,384 pages (64 MiB of log) made a read of 100,000
+        // synthetic calls of about 1 KB three times faster.
+        conn.pragma_update(None, "cache_size", -65_536)?;
+        conn.pragma_update(None, "wal_autocheckpoint", 16_384)?;
         let migrations = Migrations::new(MIGRATIONS.iter().map(|sql| M::up(sql)).collect());
         migrations.to_latest(&mut conn)?;
         ensure_settings_row(&conn)?;

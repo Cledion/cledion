@@ -3,7 +3,9 @@
 //! `DD-APPLICATION-KEY`, on the site's API host (`api.datadoghq.eu`, `api.datadoghq.com`,
 //! `api.us3.datadoghq.com`, …). Without a time range the API returns only the last 15 minutes,
 //! so every pull names its start. Pages hold up to 1,000 spans and continue while
-//! `meta.page.after` is set.
+//! `meta.page.after` is set. A page whose `meta.status` is not `done` (the API documents
+//! `timeout`, with part of the page and no cursor) is asked for again, [`PAGE_TRIES`] times in
+//! all, then refused as `SOURCE_PARTIAL`, so the pull fails and its resume point stays.
 //!
 //! Two things the documentation leaves open, handled conservatively:
 //! - `start_ns` is described as nanoseconds but shown in milliseconds in the example: its
@@ -18,10 +20,13 @@ use serde_json::Value;
 use time::OffsetDateTime;
 
 use crate::langsmith::ApiPage;
-use crate::normal::{count, finish, flatten, message, message_answer, Call};
+use crate::normal::{count, finish, flatten, input_holding_cache, message, message_answer, Call};
 use crate::{source_base, Pseudonymiser, TraceError, TraceRow};
 
 pub const MAX_PAGE: u32 = 1_000;
+
+/// How many times a page is asked for while its answer is partial (`meta.status` not `done`).
+pub const PAGE_TRIES: u32 = 3;
 
 /// The API hosts of Datadog's sites (the government site has no LLM Observability API).
 pub const SITES: [(&str, &str); 6] = [
@@ -47,9 +52,18 @@ impl DatadogClient {
         api_key: &str,
         app_key: &str,
     ) -> Result<Self, TraceError> {
+        let base = source_base(base_url)?;
+        // The address in the browser (`app.<site>`, or the site itself) is not the API's.
+        let host = base.split_once("://").map_or(base.as_str(), |(_, h)| h);
+        let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
+        for (site, api) in SITES {
+            if host == site || host == format!("app.{site}") || host == format!("www.{site}") {
+                return Err(TraceError::WebAddress(api));
+            }
+        }
         Ok(Self {
             http,
-            base: source_base(base_url)?,
+            base,
             api_key: api_key.trim().to_string(),
             app_key: app_key.trim().to_string(),
         })
@@ -101,7 +115,23 @@ impl DatadogClient {
         if let Some(c) = cursor {
             query.push(("page[cursor]", c.to_string()));
         }
-        let body = self.get(&query).await?;
+        // A page whose `meta.status` is not `done` (the API documents `timeout`) holds part of
+        // what was asked and no cursor: it is asked for again, and refused if it stays partial.
+        let mut tries = 0;
+        let body = loop {
+            let body = self.get(&query).await?;
+            let status = body
+                .get("meta")
+                .and_then(|m| m.get("status"))
+                .and_then(Value::as_str);
+            if status.is_none_or(|s| s == "done") {
+                break body;
+            }
+            tries += 1;
+            if tries >= PAGE_TRIES {
+                return Err(TraceError::Partial);
+            }
+        };
         let data = body
             .get("data")
             .and_then(Value::as_array)
@@ -190,6 +220,13 @@ pub fn row(item: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Option<
         }
     });
     let metrics = a.get("metrics");
+    // `input_tokens` holds the cache reads and writes, as `non_cached_input_tokens` shows.
+    let metric = |k: &str| count(metrics.and_then(|m| m.get(k)));
+    let input = input_holding_cache(
+        metric("input_tokens"),
+        metric("cache_read_input_tokens"),
+        metric("cache_write_input_tokens"),
+    );
 
     finish(
         Call {
@@ -198,16 +235,17 @@ pub fn row(item: &Value, pseudo: &Pseudonymiser, level: PrivacyLevel) -> Option<
                 .or_else(|| item.get("id").and_then(Value::as_str).map(str::to_string))?,
             prompt_name: tag(&tags, "prompt_name"),
             prompt_version: tag(&tags, "prompt_version"),
-            name: text("name").or_else(|| text("ml_app")),
+            // The ML app first: an integration names every span of a kind alike.
+            name: text("ml_app").or_else(|| text("name")),
             provider: text("model_provider"),
             model: text("model_name"),
             system: None,
             messages: messages(a.get("input")),
             tools: a.get("tool_definitions").cloned(),
             output,
-            tokens_in: count(metrics.and_then(|m| m.get("input_tokens"))),
-            cache_read_tokens: None,
-            cache_write_tokens: None,
+            tokens_in: input.tokens,
+            cache_read_tokens: input.cache_read,
+            cache_write_tokens: input.cache_write,
             tokens_out: count(metrics.and_then(|m| m.get("output_tokens"))),
             cost_usd: None,
             latency_ms: count(a.get("duration")).map(|ns| ns / 1_000_000),
@@ -249,7 +287,7 @@ mod tests {
             PrivacyLevel::Standard,
         )
         .unwrap();
-        assert_eq!(r.process_key.as_deref(), Some("name:reply-draft"));
+        assert_eq!(r.process_key.as_deref(), Some("name:support-bot"));
         assert_eq!(r.latency_ms, Some(1250));
         assert_eq!(r.cost_usd, None, "the cost's unit is undocumented");
         assert_eq!(r.started_at, "2025-11-30T10:53:20Z");
@@ -280,6 +318,106 @@ mod tests {
                 "{content}"
             );
         }
+    }
+
+    /// The address in the browser (`app.datadoghq.eu`, or `us3.datadoghq.com`) is not the API's:
+    /// given as the host, it is refused with the site's API address named, not sent the keys.
+    #[test]
+    fn a_web_address_as_host_is_refused_naming_the_api_address() {
+        for (web, api) in [
+            ("https://app.datadoghq.eu", "https://api.datadoghq.eu"),
+            ("https://app.datadoghq.com/", "https://api.datadoghq.com"),
+            ("https://us3.datadoghq.com", "https://api.us3.datadoghq.com"),
+        ] {
+            let e = DatadogClient::new(reqwest::Client::new(), web, "a", "b")
+                .err()
+                .unwrap();
+            assert_eq!(e.code(), "DATADOG_WEB_ADDRESS");
+            assert!(e.to_string().contains(api), "{e}");
+        }
+        let api = DatadogClient::new(reqwest::Client::new(), "https://api.datadoghq.eu", "a", "b");
+        assert!(api.is_ok());
+    }
+
+    /// Calls are keyed by their ML app first: an integration names every span of a kind alike
+    /// (`openai.request`), so two apps that use one integration must stay two processes. A span
+    /// without an app is keyed by its name.
+    #[test]
+    fn calls_are_keyed_by_their_ml_app_before_their_span_name() {
+        let p = Pseudonymiser::new([6; 32]);
+        let key = |app: Option<&str>| {
+            let mut item = span();
+            item["attributes"]["name"] = json!("openai.request");
+            match app {
+                Some(a) => item["attributes"]["ml_app"] = json!(a),
+                None => {
+                    item["attributes"].as_object_mut().unwrap().remove("ml_app");
+                }
+            }
+            row(&item, &p, PrivacyLevel::Standard).unwrap().process_key
+        };
+        assert_eq!(
+            key(Some("claims-assist")).as_deref(),
+            Some("name:claims-assist")
+        );
+        assert_eq!(key(Some("hr-bot")).as_deref(), Some("name:hr-bot"));
+        assert_eq!(key(None).as_deref(), Some("name:openai.request"));
+    }
+
+    /// Datadog's `input_tokens` holds the cache reads and writes, beside `non_cached_input_tokens`.
+    #[test]
+    fn cache_counts_are_read_inside_the_input() {
+        let mut item = span();
+        item["attributes"]["metrics"] = json!({"input_tokens": 9000, "output_tokens": 40,
+            "non_cached_input_tokens": 708, "cache_read_input_tokens": 8192,
+            "cache_write_input_tokens": 100});
+        let r = row(&item, &Pseudonymiser::new([6; 32]), PrivacyLevel::Standard).unwrap();
+        assert_eq!(
+            (r.tokens_in, r.cache_read_tokens, r.cache_write_tokens),
+            (Some(9000), Some(8192), Some(100))
+        );
+    }
+
+    /// Datadog's export API answers `meta.status: "timeout"` with part of a page and no cursor.
+    /// Such a page is asked for again; still partial after the tries, the pull is refused as
+    /// `SOURCE_PARTIAL`, so the resume point never moves past calls it did not read.
+    #[tokio::test]
+    async fn a_partial_page_is_asked_again_then_refused() {
+        let server = MockServer::start().await;
+        let partial = json!({"data": [span()], "meta": {"status": "timeout"}});
+        Mock::given(method("GET"))
+            .and(query_param("filter[from]", "2026-11-01T00:00:00Z"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(partial.clone()))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(query_param("filter[from]", "2026-11-01T00:00:00Z"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"data": [span(), span()], "meta": {"status": "done"}})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(query_param("filter[from]", "2026-11-02T00:00:00Z"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(partial))
+            .mount(&server)
+            .await;
+        let c = DatadogClient::new(reqwest::Client::new(), &server.uri(), "api", "app").unwrap();
+        let p = Pseudonymiser::new([6; 32]);
+        let page = c
+            .page("2026-11-01T00:00:00Z", None, &p, PrivacyLevel::Standard)
+            .await
+            .unwrap();
+        assert_eq!(page.fetched, 2, "the whole page, asked again");
+        let e = c
+            .page("2026-11-02T00:00:00Z", None, &p, PrivacyLevel::Standard)
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), "SOURCE_PARTIAL");
+        let asked = server.received_requests().await.unwrap().len();
+        assert_eq!(asked, 2 + PAGE_TRIES as usize);
     }
 
     #[tokio::test]

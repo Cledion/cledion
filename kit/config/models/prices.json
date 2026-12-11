@@ -2,27 +2,42 @@
   "as_of": "2026-12",
   "currency": "USD",
   "notes": [
-    "Standard (non-batch) per-million-token rates. input_per_mtok_usd is the uncached input rate; cache_read_per_mtok_usd and cache_write_per_mtok_usd, where present, are the provider's rates for input read from and written to a prompt cache. A model without a cache rate leaves those cache tokens unpriced.",
+    "Standard (non-batch) per-million-token rates. input_per_mtok_usd is the uncached input rate; cache_read_per_mtok_usd and cache_write_per_mtok_usd, where present, are the provider's rates for input read from and written to a prompt cache. A model without a cache read rate leaves the tokens read from a cache unpriced.",
     "Anthropic: the cache read rate is 'Cache hits and refreshes'; the write rate is the 5-minute cache write, the lower of its two, since a trace does not say which cache duration a write used.",
-    "OpenAI: the read rate is 'Cached input'; the write rate is the page's '30m write' column, the lower of its two, since a trace does not say which duration a write used. gpt-5.4-mini's row lists no write rate, so it has none. OpenAI's traces report cached reads only.",
+    "OpenAI: the read rate is 'Cached input'; the write rate is the page's '30m write' column, the lower of its two, since a trace does not say which duration a write used. gpt-4o-mini and gpt-5.4-mini sit in a table without write columns: OpenAI bills cache writes at the input rate, with no extra charge (its prompt-caching guide: 'No additional cache-write charge' for models before GPT-5.6, read 2026-12-09), so they have no write rate and written tokens are priced at the input rate. OpenAI's traces report cached reads only.",
+    "A model without a cache read rate leaves the tokens read from a cache unpriced (a floor); a model without a cache write rate has the tokens written to a cache priced at its input rate (cledion-llm cost.rs).",
     "Google Gemini: the read rate is 'Context caching'. The hourly storage price for explicit caching is not a per-call price and is left out. The page states no write rate, so there is none.",
     "Bedrock and other hosts of the same model: the table holds the provider's direct prices, cache rates included, matched after dropping the Bedrock prefix; a host's own price list may differ.",
     "claude-haiku-5-5: rates, cache rates included, apply to prompts up to 100K tokens; above that Anthropic lists $0.50 input / $2.50 output.",
     "OpenAI models: rates, cache rates included, are the short-context ones, up to 272K input tokens; long-context requests are billed higher.",
-    "gemini-3.1-pro-preview: rates, cache rate included, apply to prompts up to 200K tokens.",
+    "gemini-3.1-pro-preview: rates, cache rate included, apply to prompts up to 200K tokens; above that Google lists $4.00 input / $18.00 output / $0.40 context caching.",
     "gemini-3.8-flash: rates, cache rate included, apply through 31 Dec 2026 and double on 1 Jan 2027.",
     "gpt-5.6-sol: list rates checked against OpenAI's page on 6 Dec 2026.",
     "claude-opus-5, claude-opus-4-8 and claude-sonnet-5 are listed because Anthropic's server-side refusal fallback may serve a request on them.",
     "Local models (Ollama, llama.cpp, company model servers) are intentionally absent: estimate_cost_usd returns None for them.",
-    "claude-fable-5-2, gpt-5.6-terra, gpt-5.6-luna, gpt-5.4-mini, gemini-3.1-pro-preview, gemini-3.8-flash and mistral-large-4: list prices from our own price table (Nov 2026), used to price traced calls that recorded no cost.",
-    "Model ids are matched after dropping a provider path, a Bedrock region or vendor prefix and a version or date suffix (cledion-llm cost.rs)."
+    "claude-fable-5-2, gpt-5.6-terra and gpt-5.6-luna: list prices from our own price table (Nov 2026), used to price traced calls that recorded no cost.",
+    "claude-3-5-haiku-20241022 has no entry: Anthropic retired it on 19 Feb 2026 and publishes no price for it (its replacement is claude-haiku-4-5-20251001).",
+    "Mistral: rates from the docs' per-model pricing table and model cards; the read rate is 'Cached input', shown for Mistral Large 4 only; no write rate is stated. mistral.ai/pricing's FAQ quotes Mistral Large at $0.5 / $1.5, which conflicts with the table's $0.7 / $2.1 for Mistral Large 4 and may mean the older Mistral Large 3; the table is used. mistral-large, mistral-small, ministral-14b, ministral-8b, ministral-3b, mistral-embed and codestral-embed are the aliases without their -YYMM date or -latest. -latest names the current model, so it takes the alias's price. A dated id takes it only when it belongs to that price's generation: when its date is in the alias's generation_dates (2603 for Mistral Small 4, 2512 for Ministral 3, 2312 for mistral-embed, 2505 for codestral-embed). Regional (EU) inference costs 10% more.",
+    "Mistral, no price known: a dated id of another generation than the one priced stays unpriced. mistral-large-2512 is Mistral Large 3; the docs table prices only Mistral Large 4, and the FAQ's $0.5 / $1.5 names no version, so no price is known for it. No source read names Mistral Large 4's dated id, so mistral-large lists no generation date and every dated mistral-large id has no price known; mistral-large-latest is Large 4 and keeps its price. ministral-8b-2410 and ministral-3b-2410 are the Ministral 8B and 3B of October 2024, not Ministral 3: no price known. A dated Mistral Small before mistral-small-2603 (Mistral Small 4) is an older Mistral Small: no price known.",
+    "Mistral embedding models: the page lists an input rate only; output_per_mtok_usd is 0.0 because the field is required and embeddings return no output tokens.",
+    "Groq: rates from Groq's docs (groq.com/pricing shows no table). The read rate is the model page's 'Cached Input'. Prompt caching has no write charge.",
+    "Together AI: serverless rates from the docs' chat models table; the read rate is 'Cached input pricing'; no write rate is stated. US-only inference costs 25% more.",
+    "Cohere: command-r-plus-08-2024 is priced from cohere.com/pricing's legacy FAQ ('for existing customers'); the current Command A, Command R7B and Embed models show no per-token price, so their calls stay unpriced.",
+    "A model that more than one host prices differently has no entry, since which host served a call is not in its model id: gpt-oss (Groq and Together), GLM and DeepSeek (Together and Mistral). Their calls stay unpriced.",
+    "Model ids are matched after dropping a provider path, a Bedrock region or vendor prefix, a version (-v1:0, @001, -001), a release date (-20261101, -2026-11-01), Mistral's -YYMM date and -latest (cledion-llm cost.rs). A dated id takes a price only when it belongs to that price's generation: an id whose Mistral date is dropped takes the price only when the entry lists that date in generation_dates."
   ],
   "sources": [
     "https://platform.claude.com/docs/en/about-claude/pricing (list rates read 2026-11-03; cache rates read 2026-12-06)",
-    "https://developers.openai.com/api/docs/pricing (list rates read 2026-11-28; cache rates and gpt-5.6-sol's list rates read 2026-12-06)",
+    "https://platform.claude.com/docs/en/about-claude/model-deprecations (claude-3-5-haiku-20241022 retired; read 2026-12-09)",
+    "https://developers.openai.com/api/docs/pricing (list rates read 2026-11-28; cache rates and gpt-5.6-sol's list rates read 2026-12-06; gpt-4o-mini and gpt-5.4-mini read 2026-12-09)",
+    "https://developers.openai.com/api/docs/guides/prompt-caching (no cache-write charge before GPT-5.6; read 2026-12-09)",
     "https://developers.openai.com/api/docs/models/gpt-6.2-sol (read 2026-11-28)",
     "our own price table of the providers' list prices (29 Nov 2026)",
-    "https://ai.google.dev/gemini-api/docs/pricing, which redirects to https://aistudio.google.com/docs/pricing (cache rates read 2026-12-06)"
+    "https://ai.google.dev/gemini-api/docs/pricing, which redirects to https://aistudio.google.com/docs/pricing (cache rates read 2026-12-06; rates re-confirmed 2026-12-09)",
+    "https://docs.mistral.ai/inference/pricing and the model cards under https://docs.mistral.ai/models/ (read 2026-12-09); https://mistral.ai/pricing's FAQ (read 2026-12-09, not used: see the notes)",
+    "https://console.groq.com/docs/models, the model pages under https://console.groq.com/docs/model/ and https://console.groq.com/docs/prompt-caching (read 2026-12-09)",
+    "https://docs.together.ai/docs/serverless-models, matching https://www.together.ai/pricing (read 2026-12-09)",
+    "https://cohere.com/pricing (legacy FAQ; read 2026-12-09)"
   ],
   "models": {
     "claude-opus-5-5": {
@@ -96,6 +111,11 @@
       "output_per_mtok_usd": 4.5,
       "cache_read_per_mtok_usd": 0.075
     },
+    "gpt-4o-mini": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.6,
+      "cache_read_per_mtok_usd": 0.075
+    },
     "gemini-3.1-pro-preview": {
       "input_per_mtok_usd": 2.0,
       "output_per_mtok_usd": 12.0,
@@ -106,9 +126,124 @@
       "output_per_mtok_usd": 3.75,
       "cache_read_per_mtok_usd": 0.075
     },
-    "mistral-large-4": {
+    "mistral-large-4-0": {
       "input_per_mtok_usd": 0.7,
-      "output_per_mtok_usd": 2.1
+      "output_per_mtok_usd": 2.1,
+      "cache_read_per_mtok_usd": 0.07
+    },
+    "mistral-large": {
+      "input_per_mtok_usd": 0.7,
+      "output_per_mtok_usd": 2.1,
+      "cache_read_per_mtok_usd": 0.07
+    },
+    "mistral-small-4-0-26-03": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.6
+    },
+    "mistral-small": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.6,
+      "generation_dates": ["2603"]
+    },
+    "ministral-3-14b-25-12": {
+      "input_per_mtok_usd": 0.2,
+      "output_per_mtok_usd": 0.2
+    },
+    "ministral-14b": {
+      "input_per_mtok_usd": 0.2,
+      "output_per_mtok_usd": 0.2,
+      "generation_dates": ["2512"]
+    },
+    "ministral-3-8b-25-12": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.15
+    },
+    "ministral-8b": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.15,
+      "generation_dates": ["2512"]
+    },
+    "ministral-3-3b-25-12": {
+      "input_per_mtok_usd": 0.1,
+      "output_per_mtok_usd": 0.1
+    },
+    "ministral-3b": {
+      "input_per_mtok_usd": 0.1,
+      "output_per_mtok_usd": 0.1,
+      "generation_dates": ["2512"]
+    },
+    "mistral-embed-23-12": {
+      "input_per_mtok_usd": 0.1,
+      "output_per_mtok_usd": 0.0
+    },
+    "mistral-embed": {
+      "input_per_mtok_usd": 0.1,
+      "output_per_mtok_usd": 0.0,
+      "generation_dates": ["2312"]
+    },
+    "codestral-embed-25-05": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.0
+    },
+    "codestral-embed": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.0,
+      "generation_dates": ["2505"]
+    },
+    "qwen3.8-27b": {
+      "input_per_mtok_usd": 0.8,
+      "output_per_mtok_usd": 4.0
+    },
+    "llama-prompt-guard-2-22m": {
+      "input_per_mtok_usd": 0.03,
+      "output_per_mtok_usd": 0.03
+    },
+    "llama-prompt-guard-2-86m": {
+      "input_per_mtok_usd": 0.04,
+      "output_per_mtok_usd": 0.04
+    },
+    "kimi-k3.1-pro": {
+      "input_per_mtok_usd": 2.0,
+      "output_per_mtok_usd": 10.0,
+      "cache_read_per_mtok_usd": 0.2
+    },
+    "kimi-k3": {
+      "input_per_mtok_usd": 3.0,
+      "output_per_mtok_usd": 15.0,
+      "cache_read_per_mtok_usd": 0.3
+    },
+    "qwen4-max": {
+      "input_per_mtok_usd": 1.5,
+      "output_per_mtok_usd": 4.5,
+      "cache_read_per_mtok_usd": 0.075
+    },
+    "qwen3.7-max": {
+      "input_per_mtok_usd": 2.5,
+      "output_per_mtok_usd": 7.5,
+      "cache_read_per_mtok_usd": 0.5
+    },
+    "qwen3.8-flash": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.47
+    },
+    "muse-spark-open-816b-a42b": {
+      "input_per_mtok_usd": 1.25,
+      "output_per_mtok_usd": 4.25,
+      "cache_read_per_mtok_usd": 0.15
+    },
+    "minimax-m3.1-flash": {
+      "input_per_mtok_usd": 0.15,
+      "output_per_mtok_usd": 0.6,
+      "cache_read_per_mtok_usd": 0.015
+    },
+    "inkling-2-small": {
+      "input_per_mtok_usd": 0.3,
+      "output_per_mtok_usd": 1.0,
+      "cache_read_per_mtok_usd": 0.03
+    },
+    "command-r-plus-08-2024": {
+      "input_per_mtok_usd": 2.5,
+      "output_per_mtok_usd": 10.0
     }
   }
 }

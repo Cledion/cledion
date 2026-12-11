@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the kit's OpenTelemetry reader over a collector output file, on the test machine, and
-# prints its counts only (no row).
+# Runs the kit's OpenTelemetry reader over a collector output file, on a machine with the kit's
+# Rust toolchain, and prints its counts only (no row).
 #   capture/reader_check/run.sh <kit-workspace-copy> <file-or-folder>
 # <kit-workspace-copy> is a scratch copy of the kit's Cargo workspace (kit/);
 # this crate is copied into its crates/ there, never into the

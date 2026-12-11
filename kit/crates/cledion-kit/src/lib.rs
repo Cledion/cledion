@@ -9,10 +9,14 @@ mod failure;
 mod folder;
 #[cfg(test)]
 mod golden;
+mod memory;
 mod probe;
-#[cfg(all(test, unix))]
+// On Windows only the moved-aside race runs: the links' parts are left unused there.
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(dead_code))]
 mod race;
 mod records;
+mod retry;
 pub mod schemas;
 
 pub use commands::quoted;
@@ -36,7 +40,7 @@ pub struct Done {
     pub lines: Vec<String>,
 }
 
-/// How this run reports, for the paths that end it early (a panic, Ctrl-C).
+/// How this run reports, for the paths that end it early (a panic).
 struct Run {
     json: bool,
     command: String,
@@ -44,7 +48,7 @@ struct Run {
 }
 
 static RUN: OnceLock<Run> = OnceLock::new();
-/// Set by the one path that ends the run: the command, Ctrl-C or a panic.
+/// Set by the one path that ends the run: the command (Ctrl-C stops it) or a panic.
 static ENDED: AtomicBool = AtomicBool::new(false);
 /// The thread that claimed the end.
 static ENDER: OnceLock<std::thread::ThreadId> = OnceLock::new();
@@ -64,17 +68,49 @@ fn print_envelope(run: &Run, ended: Ended<'_>) {
     let _ = out.flush();
 }
 
-fn print_failure(run: &Run, exit: i32, code: &str, kind: Option<&str>, reason: Option<&str>) {
+fn print_failure(run: &Run, failed: Ended<'_>) {
     if run.json {
-        print_envelope(
-            run,
-            Ended::Failed {
-                exit,
-                code,
-                kind,
-                reason,
-            },
-        );
+        print_envelope(run, failed);
+    }
+}
+
+/// A command's own stop. Each gives its reason, a bug the command caught too: `unexpected error
+/// (<kind>)`, with the kind in `error.type`.
+fn stopped<'a>(failure: &'a Failure, reason: &'a str) -> Ended<'a> {
+    let kind = match failure {
+        Failure::Unexpected { kind } => Some(*kind),
+        _ => None,
+    };
+    Ended::Failed {
+        exit: failure.exit(),
+        code: failure.code(),
+        kind,
+        reason: Some(reason),
+        details: failure.details(),
+    }
+}
+
+/// A crash, with no reason of its own: a panic, or a runtime that cannot start (`kind` `panic` or
+/// `runtime`). The envelope's `error.message` says what exit 4 means, and `lines` is empty.
+fn crashed(kind: &str) -> Ended<'_> {
+    Ended::Failed {
+        exit: EXIT_UNEXPECTED,
+        code: "",
+        kind: Some(kind),
+        reason: None,
+        details: None,
+    }
+}
+
+/// Ctrl-C, with no reason of its own: `error.message` says what exit 130 means, and `lines` is
+/// empty.
+fn interrupted() -> Ended<'static> {
+    Ended::Failed {
+        exit: EXIT_INTERRUPTED,
+        code: "interrupted",
+        kind: None,
+        reason: None,
+        details: None,
     }
 }
 
@@ -108,6 +144,16 @@ fn without_user_info(word: &str) -> String {
         Some(i) => format!("{}***{}", &word[..start], &word[start + i..]),
         None => word.to_string(),
     }
+}
+
+/// Clap's error on one line: its first lines, up to the blank line before its tips or usage. A
+/// missing option, which clap puts on the line after the first, is named too.
+fn clap_reason(text: &str) -> String {
+    text.lines()
+        .take_while(|line| !line.trim().is_empty() && !line.starts_with("Usage:"))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The command named in words clap could not run.
@@ -166,8 +212,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
                 return printed(&e, json, argv);
             }
             let _ = e.print();
-            let reason = e.to_string();
-            let reason = reason.lines().next().unwrap_or_default();
+            let reason = clap_reason(&e.to_string());
             let command = command_word(&argv);
             print_failure(
                 &Run {
@@ -175,10 +220,13 @@ pub fn run(args: Vec<OsString>) -> i32 {
                     command,
                     argv,
                 },
-                EXIT_USAGE,
-                "usage",
-                None,
-                Some(reason),
+                Ended::Failed {
+                    exit: EXIT_USAGE,
+                    code: "usage",
+                    kind: None,
+                    reason: Some(&reason),
+                    details: None,
+                },
             );
             return EXIT_USAGE;
         }
@@ -203,15 +251,15 @@ pub fn run(args: Vec<OsString>) -> i32 {
                 // reader): no other path will end the process.
                 std::process::exit(EXIT_UNEXPECTED);
             }
-            // Ctrl-C or the command ended the run first: that path prints the one envelope and
-            // sets the exit code, so this thread waits for it to end the process.
+            // The command ended the run first (its work done, or stopped by Ctrl-C): that path
+            // prints the one envelope and sets the exit code, so this thread waits for it.
             loop {
                 std::thread::park();
             }
         }
         if let Some(run) = RUN.get() {
             eprintln!("cledion-audit {}: unexpected (panic)", run.command);
-            print_failure(run, EXIT_UNEXPECTED, "", Some("panic"), None);
+            print_failure(run, crashed("panic"));
         }
         std::process::exit(EXIT_UNEXPECTED);
     }));
@@ -223,27 +271,53 @@ pub fn run(args: Vec<OsString>) -> i32 {
         Ok(rt) => rt,
         Err(_) => {
             eprintln!("cledion-audit: unexpected (runtime)");
-            print_failure(run, EXIT_UNEXPECTED, "", Some("runtime"), None);
+            print_failure(run, crashed("runtime"));
             return EXIT_UNEXPECTED;
         }
     };
-    runtime.spawn(async {
+    // Ctrl-C. `read` and `probe` stop softly: the first Ctrl-C asks the work to stop at its next
+    // safe point (between files, batches of rows or pages) and returns, or drops work awaiting a
+    // source's answer where it waits; the store's connection is closed before this function
+    // returns 130. A second Ctrl-C ends the process at once with 130, as the first does for every
+    // other command, whose work has no safe point to stop at.
+    let soft = matches!(run.command.as_str(), "read" | "probe");
+    let stop = std::sync::Arc::new(tokio::sync::Notify::new());
+    let asked = stop.clone();
+    runtime.spawn(async move {
+        if soft && tokio::signal::ctrl_c().await.is_ok() {
+            cledion_traces::interrupt::ask();
+            asked.notify_one();
+        }
         if tokio::signal::ctrl_c().await.is_ok() && claim_the_end() {
             if let Some(run) = RUN.get() {
                 eprintln!("cledion-audit {}: interrupted", run.command);
-                print_failure(run, EXIT_INTERRUPTED, "interrupted", None, None);
+                print_failure(run, interrupted());
             }
             std::process::exit(EXIT_INTERRUPTED);
         }
     });
-
-    let outcome = runtime.block_on(commands::dispatch(&cli));
+    let outcome = runtime.block_on(async {
+        tokio::select! {
+            outcome = commands::dispatch(&cli) => Some(outcome),
+            () = stop.notified() => None,
+        }
+    });
     if !claim_the_end() {
-        // Ctrl-C won: its task prints the one envelope and ends the process with 130.
+        // A panic on another thread, or a Ctrl-C that ends the process, ended the run first: it
+        // prints the one envelope and exits.
         loop {
             std::thread::park();
         }
     }
+    if cledion_traces::interrupt::asked() {
+        drop(outcome);
+        eprintln!("cledion-audit {}: interrupted", run.command);
+        print_failure(run, interrupted());
+        return EXIT_INTERRUPTED;
+    }
+    let Some(outcome) = outcome else {
+        return EXIT_UNEXPECTED;
+    };
     match outcome {
         Ok(done) => {
             let mut out = std::io::stdout().lock();
@@ -265,11 +339,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
                 run.command,
                 failure.code()
             );
-            let kind = match &failure {
-                Failure::Unexpected { kind } => Some(*kind),
-                _ => None,
-            };
-            print_failure(run, failure.exit(), failure.code(), kind, Some(&reason));
+            print_failure(run, stopped(&failure, &reason));
             failure.exit()
         }
     }
@@ -316,5 +386,34 @@ mod tests {
             "https://git.example.test/a.git"
         );
         assert_eq!(without_user_info("git@host:a.git"), "git@host:a.git");
+    }
+
+    #[test]
+    fn only_a_crash_or_an_interrupt_stops_without_a_reason() {
+        // A bug a command catches still gives its reason, in the message and the lines.
+        let failure = Failure::Unexpected { kind: "json" };
+        let reason = failure.to_string();
+        let v = envelope("map", &[], stopped(&failure, &reason));
+        assert_eq!(v["exit"], 4);
+        assert_eq!(v["error"]["code"], "unexpected");
+        assert_eq!(v["error"]["type"], "json");
+        assert_eq!(v["error"]["message"], "unexpected error (json)");
+        assert_eq!(v["lines"], json!(["unexpected error (json)"]));
+
+        // A panic, a runtime that cannot start and Ctrl-C have none: the message says what the
+        // exit means, and the lines are empty.
+        let bug = "an unexpected error (a bug)";
+        for (ended, exit, kind, means) in [
+            (crashed("panic"), 4, json!("panic"), bug),
+            (crashed("runtime"), 4, json!("runtime"), bug),
+            (interrupted(), 130, Value::Null, "interrupted (Ctrl-C)"),
+        ] {
+            let v = envelope("map", &[], ended);
+            assert_eq!(v["exit"], exit, "{v}");
+            assert_eq!(v["error"]["type"], kind, "{v}");
+            assert_eq!(v["lines"], json!([]), "{v}");
+            let message = v["error"]["message"].as_str().unwrap_or_default();
+            assert!(message.starts_with(means), "{v}");
+        }
     }
 }

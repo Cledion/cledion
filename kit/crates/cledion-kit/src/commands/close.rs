@@ -9,15 +9,16 @@ use serde_json::json;
 
 use crate::cli::CloseArgs;
 use crate::config::CONFIG_FILE;
-use crate::failure::{cannot_read, cannot_write, refused, usage, Outcome};
+use crate::failure::{cannot_read, cannot_write, refused, usage, Failure, Outcome};
 use crate::folder::{
     self, file_id, hard_link_refused, is_temporary_name, leftover, link_refused, path_id, present,
     size_and_sha256, walk, AuditDir, FileId, Kind, Write, CLOSING_FILE, KEPT, KEY_ENV, KEY_FILE,
-    LOCK_FILE, RECORD_FILE, STORE_FILE, STORE_FILES, TEMPORARY,
+    LOCK_FILE, PREDICTIONS_FILES, RECORD_FILE, STORE_FILE, STORE_FILES, TEMPORARY,
 };
 use crate::records::{
     pretty, Deleted, DeletionRecord, Kept, KeySource, Left, Method, Planned, DELETION_KIND, VERSION,
 };
+use crate::retry::retried;
 use crate::Done;
 
 // The overwrite is best effort on flash storage and copy-on-write file systems, which may keep
@@ -45,7 +46,7 @@ fn overwrite_and_remove(held: &HeldDir, name: &str, rel: &str) -> Outcome<()> {
     }
     file.sync_all().map_err(failed())?;
     drop(file);
-    held.remove_file(name).map_err(failed())?;
+    retried(|| held.remove_file(name)).map_err(failed())?;
     Ok(())
 }
 
@@ -111,9 +112,23 @@ fn tool_written(rel: &str) -> bool {
     let parts: Vec<&str> = rel.split('/').collect();
     match parts.as_slice() {
         ["map", name] => matches!(*name, "map.json" | "map.html" | "money.json"),
-        ["drafts", name] => name.ends_with(".card.json"),
+        ["drafts", name] => name.ends_with(".card.json") || name.ends_with(".plan.txt"),
         ["settle", name] => name.ends_with(".json"),
-        ["scan", name] => name.ends_with(".json.sealed"),
+        ["scan", name] => name.ends_with(".json.sealed") || name.ends_with(".plan.txt"),
+        _ => false,
+    }
+}
+
+/// The measuring job's answers in clear: the predictions files `answers import` keeps in
+/// `answers/<process>/<labelling id>/`, and the copies `verdict` makes in
+/// `verdicts/<process>/exchange-<labelling id>/`. An answer may echo a secret of the company's
+/// process, so close removes them; the verdict keeps their hash as the record.
+fn answers_in_clear(rel: &str) -> bool {
+    match rel.split('/').collect::<Vec<_>>().as_slice() {
+        ["answers", _, _, name] => PREDICTIONS_FILES.contains(name),
+        ["verdicts", _, exchange, name] => {
+            exchange.starts_with("exchange-") && PREDICTIONS_FILES.contains(name)
+        }
         _ => false,
     }
 }
@@ -244,6 +259,12 @@ fn plan(folder: &AuditDir, audit: String) -> Outcome<DeletionRecord> {
         let is_kept = KEPT.iter().any(|k| rel.starts_with(&format!("{k}/")));
         if in_leftover || tool_written(&rel) {
             todo.push(planned(path, Method::Removed));
+        } else if answers_in_clear(&rel) {
+            let id = path_id(path).map_err(cannot_read("a file close deletes"))?;
+            if id.links > 1 {
+                return Err(hard_link_refused(&rel));
+            }
+            todo.push(planned(path, Method::OverwrittenThenRemoved));
         } else if is_kept {
             let (bytes, sha256) = size_and_sha256(path).map_err(cannot_read("a kept file"))?;
             kept.push(Kept {
@@ -342,12 +363,33 @@ fn remove_empty_folders(folder: &AuditDir) {
             continue;
         };
         if let Ok(Some(held)) = folder.held_at(parent) {
-            let _ = held.remove_dir(name);
+            let _ = retried(|| held.remove_dir(name));
         }
     }
 }
 
+/// `close --yes`. A file it cannot write or delete stops it with `write_failed`, saying that a
+/// second `close --yes` is safe: what it planned and what it did are in its unfinished record,
+/// and the next one finishes from there.
 pub fn run(dir: &Path, args: &CloseArgs) -> Outcome<Done> {
+    closing(dir, args).map_err(|failure| match failure {
+        Failure::Refused {
+            code,
+            message,
+            details,
+        } if code == "write_failed" => Failure::Refused {
+            message: format!(
+                "{message}: close stopped before it finished and nothing is lost; running \
+                 cledion-audit close --yes again is safe and finishes it"
+            ),
+            code,
+            details,
+        },
+        other => other,
+    })
+}
+
+fn closing(dir: &Path, args: &CloseArgs) -> Outcome<Done> {
     if !args.yes {
         return Err(usage(
             "yes_required",
@@ -440,7 +482,7 @@ pub fn run(dir: &Path, args: &CloseArgs) -> Outcome<Done> {
                     None => Method::AlreadyGone,
                     Some(e) if e.kind == HeldKind::Link => return Err(link_refused(&next.path)),
                     Some(e) if e.kind == HeldKind::Dir && is_clone(&next.path) => {
-                        held.remove_dir_all(name)
+                        retried(|| held.remove_dir_all(name))
                             .map_err(cannot_write("a clone close deletes"))?;
                         next.method
                     }
@@ -449,7 +491,7 @@ pub fn run(dir: &Path, args: &CloseArgs) -> Outcome<Done> {
                         next.method
                     }
                     Some(_) => {
-                        held.remove_file(name)
+                        retried(|| held.remove_file(name))
                             .map_err(cannot_write("a file close deletes"))?;
                         next.method
                     }
@@ -566,13 +608,12 @@ fn record_matches_folder(folder: &AuditDir, record: &DeletionRecord) -> Outcome<
 fn clean_up_after_record(folder: &mut AuditDir, root: &HeldDir) -> Outcome<String> {
     let (_, sha256) =
         size_and_sha256(&folder.path(RECORD_FILE)).map_err(cannot_read("the deletion record"))?;
-    root.remove_file(CLOSING_FILE)
+    retried(|| root.remove_file(CLOSING_FILE))
         .map_err(cannot_write("close's unfinished record"))?;
     // The lock goes last, so no second close starts before the record is out and the partial
     // record gone.
     folder.release();
-    root.remove_file(LOCK_FILE)
-        .map_err(cannot_write("the folder's lock file"))?;
+    retried(|| root.remove_file(LOCK_FILE)).map_err(cannot_write("the folder's lock file"))?;
     Ok(sha256)
 }
 
@@ -646,6 +687,9 @@ mod tests {
             "drafts/doc-type-classify-1a2b3c4d5e6f708192a3b4c5d6e7f809.card.json"
         ));
         assert!(tool_written(
+            "drafts/doc-type-classify-1a2b3c4d5e6f708192a3b4c5d6e7f809.plan.txt"
+        ));
+        assert!(tool_written(
             "settle/invoice-extract-1a2b3c4d5e6f708192a3b4c5d6e7f809-first.json"
         ));
         assert!(!tool_written("map/my-notes.txt"));
@@ -680,7 +724,7 @@ mod race_tests {
     use super::*;
     use crate::commands::review::tests::init;
     use crate::race::{run_for, Race, Swapping, RACE};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     const DRAFTS: usize = 20;
 
@@ -784,6 +828,25 @@ mod race_tests {
             "files outside the audit changed or removed ({calls} closes, {swaps} swaps): {lost:?}"
         );
     }
+}
+
+/// The deletion-verification race, on every system: a Windows build runs it too, with the folder
+/// moved aside and back (a link to a folder takes a privilege there).
+#[cfg(test)]
+mod verification_race_tests {
+    use super::*;
+    use crate::commands::review::tests::init;
+    use crate::race::{Race, Swapping};
+    use std::time::{Duration, Instant};
+
+    /// The records the race reads, and the time it may take for them. A Windows rename and close
+    /// take far longer, and a folder held open cannot be moved aside there, so it reads fewer.
+    const RECORDS: usize = if cfg!(windows) { 100 } else { 500 };
+    const LIMIT: Duration = Duration::from_secs(if cfg!(windows) { 300 } else { 120 });
+
+    fn draft(i: usize) -> String {
+        format!("p{i}.card.json")
+    }
 
     #[test]
     fn a_folder_moved_aside_and_back_while_close_runs_is_never_verified_as_deleted() {
@@ -796,15 +859,24 @@ mod race_tests {
         let race = Race::with(&drafts, &tmp.path().join("outside"), None, swapping);
         let (mut records, mut false_claims) = (0, 0);
         let start = Instant::now();
-        while records < 500 && start.elapsed() < Duration::from_secs(120) {
-            race.paused(|| {
+        while records < RECORDS && start.elapsed() < LIMIT {
+            let fresh = race.paused(|| {
                 let _ = std::fs::remove_dir_all(&root);
+                // A file a scanner holds (Windows) can keep the last close's folder: a record
+                // left from it would be read as this close's, so this round is tried again.
+                if std::fs::symlink_metadata(&root).is_ok() {
+                    return false;
+                }
                 std::fs::create_dir_all(&drafts).unwrap();
                 std::fs::write(root.join(CONFIG_FILE), &config).unwrap();
                 for i in 0..5 {
                     std::fs::write(drafts.join(draft(i)), "{}").unwrap();
                 }
+                true
             });
+            if !fresh {
+                continue;
+            }
             let _ = run(&root, &CloseArgs { yes: true });
             // Read with the folder in place: a file the record vouches for must be gone.
             race.paused(|| {
@@ -824,7 +896,7 @@ mod race_tests {
         }
         let (swaps, _) = race.end();
         assert!(
-            swaps > 0 && records >= 500,
+            swaps > 0 && records >= RECORDS,
             "{records} records, {swaps} swaps"
         );
         assert_eq!(

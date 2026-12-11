@@ -1,4 +1,4 @@
-//! A scale test, run by hand on the test machine, in release:
+//! A scale test, run by hand on a machine kept for tests, in release:
 //! `cargo test --release -p cledion-scan --test hundred_thousand -- --ignored --nocapture`.
 //! It writes a repository of 100,000 files (50,000 Python, 50,000 TypeScript, in 100 folders,
 //! one file of each language in every 100 with an OpenAI call), scans it, and holds the scan to

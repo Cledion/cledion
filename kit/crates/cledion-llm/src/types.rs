@@ -16,7 +16,7 @@ pub enum ProviderKind {
     Anthropic,
     /// `https://api.openai.com` (Chat Completions).
     OpenAi,
-    /// Local Ollama on loopback port 11434.
+    /// Ollama: on loopback port 11434 unless a `base_url` is given.
     Ollama,
     /// llama.cpp server or a company model server speaking the OpenAI Chat
     /// Completions dialect; `base_url` is required.
@@ -31,6 +31,26 @@ impl ProviderKind {
             ProviderKind::OpenAi => "open_ai",
             ProviderKind::Ollama => "ollama",
             ProviderKind::OpenAiCompatible => "open_ai_compatible",
+        }
+    }
+
+    /// The name a person gives and reads (`--provider`, a preview, the scan file).
+    pub fn name(self) -> &'static str {
+        match self {
+            ProviderKind::Anthropic => "anthropic",
+            ProviderKind::OpenAi => "openai",
+            ProviderKind::Ollama => "ollama",
+            ProviderKind::OpenAiCompatible => "openai-compatible",
+        }
+    }
+
+    /// `name` of a provider as a file may spell it: `as_str`'s spelling, which earlier scan files
+    /// keep, reads as the same provider. Any other spelling is returned as it is.
+    pub fn named(spelled: &str) -> &str {
+        match spelled {
+            "open_ai" => "openai",
+            "open_ai_compatible" => "openai-compatible",
+            other => other,
         }
     }
 }
@@ -72,6 +92,23 @@ pub struct JsonRequest {
     /// not sent to Anthropic (API version 2026-10-21 rejects it) or OpenAI
     /// (reasoning models accept only the default).
     pub temperature: f32,
+    /// The context Ollama is asked for, decided before the person's yes and stated in the plan
+    /// they approve; `None` lets the provider decide (a request outside a plan). Not sent to the
+    /// other providers.
+    #[serde(default)]
+    pub context: Option<Context>,
+}
+
+/// The context a request asks Ollama for, as its plan states it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Context {
+    /// `options.num_ctx`.
+    pub num_ctx: u32,
+    /// The one `num_ctx` the same request is sent again with when the answer shows Ollama cut it
+    /// at half the context; `None`: never sent again.
+    pub again: Option<u32>,
+    /// The model's context length, as Ollama gave it before the preview; `None`: it did not.
+    pub length: Option<u32>,
 }
 
 /// Token counts reported by the provider.

@@ -4,12 +4,12 @@
 //! rights are never drafted.
 
 use cledion_db::{CardDraftRow, CardField, CardRule, TraceSample};
-use cledion_llm::{Provider, Usage};
+use cledion_llm::{JsonRequest, Provider, Usage};
 use cledion_redact::PrivacyLevel;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{call_json, clean, clean_block, prompts, short, StructureError};
+use crate::{call_request, clean, clean_block, prompts, short, StructureError, TEMPERATURE};
 
 /// Bumped whenever the card prompt or schema changes; its hash is stored with every draft.
 pub const CARD_PROMPT_VERSION: &str = "card-2026-11-30.1";
@@ -75,7 +75,8 @@ pub fn card_prompt_sha() -> String {
     hex::encode(h.finalize())
 }
 
-/// The user message: the process and its numbered sample, redacted again, each part cut.
+/// The user message: the process and its numbered sample, each part redacted again and cut,
+/// and the whole redacted once more as it leaves.
 fn user_message(process: &str, samples: &[TraceSample], level: PrivacyLevel) -> String {
     let mut text = String::new();
     let mut last_system: Option<&str> = None;
@@ -114,14 +115,15 @@ fn user_message(process: &str, samples: &[TraceSample], level: PrivacyLevel) -> 
         text.push('\n');
     }
     let (_, template) = prompts::parts(prompts::PROCESS_CARD);
-    prompts::render(
+    let message = prompts::render(
         template,
         &[
             ("process", &clean(process, level)),
             ("count", &samples.len().to_string()),
             ("samples", text.trim_end()),
         ],
-    )
+    );
+    cledion_redact::redact_text(&message, level).text
 }
 
 /// Cut to `max` characters, marking the cut.
@@ -159,6 +161,23 @@ pub fn estimate_card(
     }
 }
 
+/// The request a draft of `process` sends, exactly as it leaves: the card prompt and the numbered
+/// sample, redacted again at `level`. When the answer does not match the schema, the same request
+/// is sent once more with one sentence added that says so.
+pub fn card_request(process: &str, samples: &[TraceSample], level: PrivacyLevel) -> JsonRequest {
+    let (system, _) = prompts::parts(prompts::PROCESS_CARD);
+    JsonRequest {
+        schema_name: "process_card".to_string(),
+        system: system.to_string(),
+        user: user_message(process, samples, level),
+        schema: prompts::process_card_schema(),
+        max_tokens: CARD_MAX_TOKENS,
+        temperature: TEMPERATURE,
+        // Set for ollama, as the plan states it, before the person's yes.
+        context: None,
+    }
+}
+
 /// Drafts the card of `process` from `samples` with `provider`.
 pub async fn draft_card(
     provider: &dyn Provider,
@@ -166,20 +185,28 @@ pub async fn draft_card(
     samples: &[TraceSample],
     level: PrivacyLevel,
 ) -> Result<CardDraft, StructureError> {
+    draft_card_from(
+        provider,
+        card_request(process, samples, level),
+        samples,
+        level,
+    )
+    .await
+}
+
+/// Drafts the card with `provider` by sending `request`, which [`card_request`] made from
+/// `samples` at `level`.
+pub async fn draft_card_from(
+    provider: &dyn Provider,
+    request: JsonRequest,
+    samples: &[TraceSample],
+    level: PrivacyLevel,
+) -> Result<CardDraft, StructureError> {
     if samples.is_empty() {
         return Err(StructureError::Empty);
     }
     let mut usage = Usage::default();
-    let out: CardOut = call_json(
-        provider,
-        "process_card",
-        prompts::PROCESS_CARD,
-        user_message(process, samples, level),
-        prompts::process_card_schema(),
-        CARD_MAX_TOKENS,
-        &mut usage,
-    )
-    .await?;
+    let out: CardOut = call_request(provider, request, &mut usage).await?;
     let model = provider.model().to_string();
     tracing::info!(
         target: "cledion::structure",
@@ -190,15 +217,15 @@ pub async fn draft_card(
         "card drafted"
     );
     Ok(CardDraftRow {
-        task: clean(&short(&out.task, 240), level),
-        input_kind: out.input_kind,
-        output_kind: out.output_kind,
+        task: short(&clean(&out.task, level), 240),
+        input_kind: clean(&out.input_kind, level),
+        output_kind: clean(&out.output_kind, level),
         input_fields: fields(out.input_fields, level),
         output_fields: fields(out.output_fields, level),
         rules: rules(out.rules, samples, level),
-        error_cost: Some(out.error_cost),
-        error_cost_note: clean(&short(&out.error_cost_note, 240), level),
-        labelers: clean(&short(&out.labelers, 120), level),
+        error_cost: Some(clean(&out.error_cost, level)),
+        error_cost_note: short(&clean(&out.error_cost_note, level), 240),
+        labelers: short(&clean(&out.labelers, level), 120),
         open_questions: open_questions(out.open_questions, level),
         sample_trace_ids: samples.iter().map(|s| s.id.clone()).collect(),
         drafted_with: format!("{}:{model}", provider.kind().as_str()),
@@ -212,15 +239,15 @@ pub async fn draft_card(
 fn fields(items: Vec<FieldOut>, level: PrivacyLevel) -> Vec<CardField> {
     let mut out: Vec<CardField> = Vec::new();
     for f in items {
-        let name = clean(&short(&f.name, 60), level);
+        let name = short(&clean(&f.name, level), 60);
         if name.is_empty() || out.iter().any(|o| o.name == name) {
             continue;
         }
         out.push(CardField {
             name,
-            kind: f.kind,
+            kind: clean(&f.kind, level),
             required: f.required,
-            description: clean(&short(&f.description, 200), level),
+            description: short(&clean(&f.description, level), 200),
             path: None,
             item: None,
             key: false,
@@ -234,7 +261,7 @@ fn fields(items: Vec<FieldOut>, level: PrivacyLevel) -> Vec<CardField> {
 fn rules(items: Vec<RuleOut>, samples: &[TraceSample], level: PrivacyLevel) -> Vec<CardRule> {
     let mut out: Vec<CardRule> = Vec::new();
     for r in items {
-        let text = clean(&short(&r.text, 240), level);
+        let text = short(&clean(&r.text, level), 240);
         if text.is_empty() || out.iter().any(|o| o.text == text) {
             continue;
         }
@@ -264,7 +291,7 @@ fn rules(items: Vec<RuleOut>, samples: &[TraceSample], level: PrivacyLevel) -> V
 fn open_questions(items: Vec<String>, level: PrivacyLevel) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for q in items {
-        let q = clean(&short(&q, 200), level);
+        let q = short(&clean(&q, level), 200);
         if !q.is_empty() && !out.contains(&q) {
             out.push(q);
         }

@@ -67,6 +67,12 @@ which the reader does not read. That package was not run here.
    export OTEL_INSTRUMENTATION_GENAI_EMIT_EVENT=false
    ```
 
+   - **The app's own OTLP settings.** Check its environment first, with `env | grep '^OTEL_'`.
+     A signal's own variable, such as `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`,
+     `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, wins over the
+     lines above and sends the calls, with their prompts and replies, somewhere else: the
+     collector then gets none. Unset those for the audit, or ask the company where its traces
+     go: the kit may read them there.
    - **Content capture is off by default.** `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`
      switches it on, and `span_only` puts the prompts and replies on the span:
      `gen_ai.input.messages` and `gen_ai.output.messages` (JSON strings), and
@@ -78,6 +84,12 @@ which the reader does not read. That package was not run here.
    - **The process name.** `OTEL_SERVICE_NAME` names the process. The reader takes the service as
      a call's process, unless the span carries `gen_ai.agent.name`, and keys it `name:<that name>`
      when the span has no prompt name. Give every distinct use of the model its own name.
+     When the scan finds several processes in one program (a classifier and an extractor, say),
+     their calls share the program's one service name, so the map shows them as one process and
+     never judges them one by one. To keep them apart, have the app give each task's calls a
+     fixed name of their own on the call's span, a prompt name (below) or `gen_ai.agent.name`,
+     both read before the service name; or run each task as a process of its own, under its own
+     `OTEL_SERVICE_NAME`.
    - **The prompt's name and version.** Nothing this guide sets up writes the prompt's name and
      version: an app that has them sets `gen_ai.prompt.name` and `gen_ai.prompt.version` on the
      call's span itself, for example from a span processor. With a prompt name, the reader keys
@@ -110,9 +122,10 @@ when the stream has been read to the end. The kit reads all of these: in the tes
 
 ## Not covered
 
-- Embeddings and the Responses API are instrumented too. The reader takes `chat`,
-  `text_completion` and `generate_content` operations only, and the test app makes chat
-  completions only.
+- Embeddings and the Responses API are instrumented too. The reader takes model calls only: the
+  `chat`, `text_completion` and `generate_content` operations, and the call types litellm's own
+  `otel` callback writes (`completion`, `acompletion`, `atext_completion`). The test app makes
+  chat completions only.
 - The collector's port has no TLS or authentication, and a private network does not encrypt the
   traffic. An app on another machine needs TLS on the receiver or an encrypted tunnel to it, or a
   collector of its own.

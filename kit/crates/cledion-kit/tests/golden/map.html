@@ -12,14 +12,15 @@ footer{margin-top:40px;color:var(--quiet);font-size:12px}
 @media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}}
 </style></head><body><main>
 <h1>AI process map: Fixture audit</h1>
-<p class="meta">30 days ending 2026-11-30T00:00:00Z: 420 calls, 30.0 requests a day, $12.50 a month across 1 processes.</p>
+<p class="meta">30 days ending 2026-11-30T00:00:00Z: 420 calls, 30.0 calls a day, $12.67 a month (730 hours) across 1 processes; calls observed from 16 Nov 2026 to 29 Nov 2026 (14.0 days).</p>
 <section><h2>Processes</h2>
-<table><thead><tr><th>Process</th><th>Key</th><th class="n">Requests a day</th><th class="n">Cost a month</th><th class="n">Cost known</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th class="n">Repeated inputs</th><th>Card</th></tr></thead><tbody>
-<tr><td>doc-type-classify</td><td>name:doc-type-classify</td><td class="n">30.0</td><td class="n">$12.50</td><td class="n">100%</td><td>claude-haiku-5 (100%)</td><td class="n">640 ms / 1,400 ms</td><td class="n">1%</td><td class="n">5%</td><td>confirmed</td></tr>
+<p>A month on this page is 730 hours (30.4 days), the money model&#39;s month: each cost a month is the rate a day times 30.4, the rate a day being over the days from the window&#39;s first call to its last. A cost counts only the calls with a known price: a call without one (a call that records no token counts, a local model the price list leaves out, a failed call with no tokens) adds nothing, and Calls priced gives the share that have one.</p>
+<table><thead><tr><th>Process</th><th>Key</th><th class="n">Calls a day</th><th class="n">Cost a month (730 hours)</th><th class="n">Calls priced</th><th>Models</th><th class="n">Latency p50 / p95</th><th class="n">Errors</th><th class="n">Repeated inputs</th><th>Card</th></tr></thead><tbody>
+<tr><td>doc-type-classify</td><td>name:doc-type-classify</td><td class="n">30.0</td><td class="n">$12.67</td><td class="n">100%</td><td>claude-haiku-5 (100%)</td><td class="n">640 ms / 1,400 ms</td><td class="n">1%</td><td class="n">5%</td><td>confirmed</td></tr>
 </tbody></table>
 </section>
 <section><h2>Calls left out of the counts</h2>
-<p>These calls hold a value no count may hold, so the flags and the ranking below count none of them; the table above counts every call.</p>
+<p>These calls hold a value no count may hold, so the flags and the ranking below count none of them. A call left out for its process&#39;s or model&#39;s name, its tokens, its cost or its latency adds nothing to any cost: the table above counts it among its calls, as a call without a known price. A process left out whole because its counts do not hold together keeps its cost in the table above, and is named here.</p>
 <table><thead><tr><th>Process</th><th class="n">Calls left out</th><th class="n">Of its calls</th><th>Why</th></tr></thead><tbody>
 <tr><td>name:doc-type-classify</td><td class="n">2</td><td class="n">422</td><td>a token count is below 0 or above 10,000,000</td></tr>
 </tbody></table>

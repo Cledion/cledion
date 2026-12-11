@@ -23,13 +23,13 @@ endobj
 stream
 BT 0.09 0.12 0.2 rg /F2 24 Tf 56 770 Td (AI process audit) Tj ET
 BT 0.43 0.47 0.52 rg /F1 9.5 Tf 56 750 Td (Golden audit · 1 Dec 2026 · 820 model calls from Synthetic export) Tj ET
-BT 0.09 0.12 0.2 rg /F1 12.5 Tf 56 724 Td (2 AI processes cost $1.54 a month at the rate of the last 28 days. 1 has a verdict: 0) Tj ET
+BT 0.09 0.12 0.2 rg /F1 12.5 Tf 56 724 Td (2 AI processes cost $1.47 a month at the rate of the last 27 days. 1 has a verdict: 0) Tj ET
 BT 0.09 0.12 0.2 rg /F1 12.5 Tf 56 706 Td (now, 1 close, 0 not yet.) Tj ET
 0.96 0.95 0.95 rg 56 628 113.25 60 re f
 BT 0.09 0.12 0.2 rg /F2 15 Tf 66 664 Td (2) Tj ET
 BT 0.36 0.39 0.45 rg /F1 8 Tf 66 648 Td (AI processes) Tj ET
 0.96 0.95 0.95 rg 179.25 628 113.25 60 re f
-BT 0.09 0.12 0.2 rg /F2 15 Tf 189.25 664 Td ($1.54) Tj ET
+BT 0.09 0.12 0.2 rg /F2 15 Tf 189.25 664 Td ($1.47) Tj ET
 BT 0.36 0.39 0.45 rg /F1 8 Tf 189.25 648 Td (a month today) Tj ET
 0.96 0.95 0.95 rg 302.5 628 113.25 60 re f
 BT 0.09 0.12 0.2 rg /F2 15 Tf 312.5 664 Td (0 · 1 · 0) Tj ET
@@ -47,16 +47,16 @@ BT 0.36 0.39 0.45 rg /F1 8 Tf 442 576 Td (Verdict) Tj ET
 BT 0.36 0.39 0.45 rg /F1 8 Tf 483.42 576 Td (Saving a month) Tj ET
 0.89 0.88 0.87 RG 0.6 w 56 570 m 539 570 l S
 BT 0.09 0.12 0.2 rg /F1 9 Tf 56 556 Td (invoice-extract) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 243.49 556 Td (24.9) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 243.49 556 Td (26.2) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 274 556 Td (claude-sonnet-5-5) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 556 Td ($1.52) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 556 Td ($1.44) Tj ET
 BT 0.72 0.54 0.12 rg /F2 9 Tf 442 556 Td (Close) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 520.99 556 Td (-$67) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 520.99 556 Td (-$68) Tj ET
 0.89 0.88 0.87 RG 0.6 w 56 550 m 539 550 l S
 BT 0.09 0.12 0.2 rg /F1 9 Tf 56 536 Td (ticket-triage) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 248.49 536 Td (4.3) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 248.49 536 Td (4.5) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 274 536 Td (gpt-5.4-mini) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 536 Td ($0.02) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 408.48 536 Td ($0.03) Tj ET
 BT 0.43 0.47 0.52 rg /F1 9 Tf 442 536 Td (Not scored) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 536 536 Td (-) Tj ET
 0.89 0.88 0.87 RG 0.6 w 56 530 m 539 530 l S
@@ -88,13 +88,13 @@ BT 0.09 0.12 0.2 rg /F1 9 Tf 148 289 Td (17 by rule, 5 by person) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 273.5 Td (Two people) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 148 273.5 Td (agreed on 2 of 2 cases) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 258 Td (Cost today) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 148 258 Td ($1.52 a month at 24.9 calls a day \(under $0.01 a call\)) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 258 Td ($1.44 a month at 26.2 calls a day \(under $0.01 a call\)) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 242.5 Td (Self-hosted) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 148 242.5 Td ($69 a month on 1 × L4 \(eu-central\), shared by 9 processes) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 227 Td (Saving) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 148 227 Td (none: self-hosting costs $67 a month more) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 227 Td (none: self-hosting costs $68 a month more) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 211.5 Td (Break-even) Tj ET
-BT 0.09 0.12 0.2 rg /F1 9 Tf 148 211.5 Td (1,130 calls a day) Tj ET
+BT 0.09 0.12 0.2 rg /F1 9 Tf 148 211.5 Td (1,256 calls a day) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 196 Td (Payback) Tj ET
 BT 0.09 0.12 0.2 rg /F1 9 Tf 148 196 Td ($900 one-time, not earned back) Tj ET
 BT 0.36 0.39 0.45 rg /F1 9 Tf 56 180.5 Td (Scored) Tj ET

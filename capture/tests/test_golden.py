@@ -1,6 +1,6 @@
 """The committed golden file, the collector's output from the test app (written by
-``test_app.py`` on the test machine), checked against what the kit's OpenTelemetry reader needs.
-Runs everywhere: no Docker, no network."""
+``test_app.py`` on a machine with Docker), checked against what the kit's OpenTelemetry reader
+needs. Runs everywhere: no Docker, no network."""
 
 from __future__ import annotations
 

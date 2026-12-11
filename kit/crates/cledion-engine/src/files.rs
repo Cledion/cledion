@@ -812,10 +812,42 @@ mod tests {
 #[cfg(all(test, unix))]
 mod race_tests {
     use super::*;
-    use crate::race::{run_for, Race, RACE};
+    use crate::race::{exchange_works, run_racing, Race, RACE};
 
     fn any(_: &str) -> bool {
         true
+    }
+
+    /// The harness itself: while it swaps, the folder's path always holds the folder or the
+    /// link. A path left missing for a moment lets a publish make a folder of its own there,
+    /// which stops the swap from placing its link: under load, a race could then end with no
+    /// swap at all, and prove nothing. That holds only where the file system exchanges two names
+    /// in one step; elsewhere the harness swaps in two steps, the path is missing between them,
+    /// and only the swaps and the folder's file are checked. The tests that the outside is left
+    /// alone run either way.
+    #[test]
+    fn the_swapped_folder_is_never_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exchanges = exchange_works(tmp.path());
+        let out = tmp.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("a.json"), b"old a").unwrap();
+        let race = Race::start(&out, &tmp.path().join("outside"), None);
+        let mut missing = 0u64;
+        let looks = run_racing(&race, RACE, || {
+            if std::fs::symlink_metadata(&out).is_err() {
+                missing += 1;
+            }
+        });
+        let (swaps, _) = race.end();
+        assert!(swaps > 0 && looks > 0);
+        if exchanges {
+            assert_eq!(
+                missing, 0,
+                "the folder was missing {missing} times in {looks} looks ({swaps} swaps)"
+            );
+        }
+        assert_eq!(std::fs::read(out.join("a.json")).unwrap(), b"old a");
     }
 
     #[test]
@@ -826,7 +858,7 @@ mod race_tests {
         let race = Race::start(&out, &tmp.path().join("outside"), Some(any));
         let bundle = [("a.json", b"new a".as_slice()), ("b.json", b"new b")];
         let mut gone = 0;
-        let calls = run_for(RACE, || {
+        let calls = run_racing(&race, RACE, || {
             let _ = publish(&out, &bundle);
             gone += race.gone();
         });
@@ -848,7 +880,7 @@ mod race_tests {
         race.plant_empty_dir(".set-v1.old");
         let bundle = [("a.json", b"new a".as_slice())];
         let mut gone = 0;
-        let calls = run_for(RACE, || {
+        let calls = run_racing(&race, RACE, || {
             let _ = publish_folder(&out.join("set-v1"), &bundle);
             gone += race.gone();
         });

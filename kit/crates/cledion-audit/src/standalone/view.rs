@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use super::sections::{
     basis_words, flag_words, hourly, of_estimate, outcome_words, range_words, shape_words,
+    unpriced_calls,
 };
 use super::*;
+use crate::map::facts::month_words;
 use crate::money::{AssumptionValue, Source};
 use crate::page::{ms, share, Block, Page, Section, Table, EMPTY};
 use crate::report::{day, money as usd, per_day, thousands};
@@ -39,26 +41,30 @@ fn summary(s: &Summary) -> Section {
     }
 }
 
-/// A cost a month, marked partial when only some calls have a known price, with its
-/// extrapolation named as one.
+/// A cost a month, marked partial when only some calls have a known price, with how many have
+/// none: they add nothing, and are never priced at the average of the others.
 fn cost(p: &MapRow) -> String {
-    dash(p.monthly_cost_usd, |c| match p.extrapolated_cost_usd {
-        Some(e) => format!(
-            "{} (partial: {} of calls priced; {} extrapolated to all calls)",
-            usd(c),
-            share(p.cost_coverage),
-            usd(e)
-        ),
-        None => usd(c),
+    dash(p.monthly_cost_usd, |c| {
+        match unpriced_calls(p.calls, p.cost_coverage) {
+            0 => usd(c),
+            unpriced => format!(
+                "{} (partial: {} of {} calls unpriced)",
+                usd(c),
+                thousands(unpriced as i64),
+                thousands(p.calls as i64)
+            ),
+        }
     })
 }
 
-fn map(m: &MapSection) -> Section {
+/// The map's table; its costs are a month of `hours_a_month` hours, as its head says.
+fn map(m: &MapSection, hours_a_month: f64) -> Section {
+    let cost_head = format!("Cost a month ({})", month_words(hours_a_month));
     let mut t = Table::new(
         &[
             "Process",
-            "Requests a day",
-            "Cost a month",
+            "Calls a day",
+            &cost_head,
             "Models",
             "Latency p50 / p95",
             "Errors",
@@ -234,6 +240,49 @@ fn measured_when(m: &MeasuredWhen) -> Section {
     }
 }
 
+/// Section 9: each process the code scan found, in its repository, with its decision by the code
+/// alone.
+fn scan(s: &ScanSection) -> Section {
+    let mut t = Table::new(
+        &[
+            "Process",
+            "Repository",
+            "Decision",
+            "Reasons",
+            "Candidate",
+            "Problems",
+        ],
+        &[false; 6],
+    );
+    let listed = |items: &[String]| {
+        if items.is_empty() {
+            EMPTY.to_owned()
+        } else {
+            items.join(", ")
+        }
+    };
+    for p in &s.processes {
+        t.row(vec![
+            p.process_key.clone(),
+            if p.repository.is_empty() {
+                EMPTY.to_owned()
+            } else {
+                p.repository.clone()
+            },
+            p.decision.replace('_', " "),
+            listed(&p.reasons),
+            p.candidate.clone().unwrap_or_else(|| EMPTY.to_owned()),
+            listed(&p.problems),
+        ]);
+    }
+    let mut blocks = paras(&s.lines);
+    blocks.push(Block::Table(t));
+    Section {
+        title: s.title.clone(),
+        blocks,
+    }
+}
+
 fn lines_only(title: &str, lines: &[String]) -> Section {
     Section {
         title: title.to_owned(),
@@ -378,6 +427,17 @@ fn footer(r: &AuditReport) -> String {
 }
 
 fn full_page(r: &AuditReport) -> Page {
+    let mut sections = vec![
+        summary(&r.summary),
+        map(&r.map, r.money.defaults.hours_a_month),
+        money(&r.money),
+        data_flows(&r.data_flows),
+        lines_only(&r.not_measured.title, &r.not_measured.lines),
+        lines_only(&r.method.title, &r.method.lines),
+        measured_when(&r.measured_when),
+        lines_only(&r.data_handling.title, &r.data_handling.lines),
+    ];
+    sections.extend(r.scan.as_ref().map(scan));
     Page {
         title: format!("AI process audit: {}", r.audit),
         meta: format!(
@@ -386,16 +446,7 @@ fn full_page(r: &AuditReport) -> Page {
             r.window.days,
             day(&r.window.end),
         ),
-        sections: vec![
-            summary(&r.summary),
-            map(&r.map),
-            money(&r.money),
-            data_flows(&r.data_flows),
-            lines_only(&r.not_measured.title, &r.not_measured.lines),
-            lines_only(&r.method.title, &r.method.lines),
-            measured_when(&r.measured_when),
-            lines_only(&r.data_handling.title, &r.data_handling.lines),
-        ],
+        sections,
         footer: footer(r),
     }
 }

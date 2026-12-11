@@ -31,7 +31,7 @@ pub use sections::{deadline, DeadlineError};
 
 pub const KIND: &str = "cledion.audit_report";
 /// Minor versions only add optional members; SKILL.md says what an older reader sees.
-pub const SCHEMA_VERSION: &str = "1.1.0";
+pub const SCHEMA_VERSION: &str = "1.2.0";
 /// What the schema allows in `schema_version`: a whole version of major 1.
 pub const VERSION_PATTERN: &str = r"^1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$";
 /// How the map marks every verdict it estimates.
@@ -50,8 +50,15 @@ pub struct Window {
     /// RFC 3339.
     pub end: String,
     pub days: i64,
-    /// The days the traces cover inside the window.
+    /// The observed days every rate is taken over: from the window's first call to its last, at
+    /// least one. Before 0.1.3, from the first call to the window's end.
     pub covered_days: f64,
+    /// The window's first call (RFC 3339), when it holds one. Since 1.2.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_call_at: Option<String>,
+    /// The window's last call (RFC 3339), when it holds one. Since 1.2.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_call_at: Option<String>,
 }
 
 /// One model of a process, with its share of the process's calls.
@@ -71,8 +78,8 @@ pub struct ProcessSeen {
     pub label: String,
     pub calls: u64,
     pub requests_per_day: f64,
-    /// Per 30 days at the observed rate, as the store's inventory gives it: the calls without a
-    /// known price taken at the average of those with one. `None` when no call has a known cost.
+    /// Per 30 days at the observed rate, as the store's inventory gives it: the calls with a known
+    /// price only. `None` when no call has a known cost.
     pub monthly_cost_usd: Option<f64>,
     /// The share of calls whose cost is known.
     pub cost_coverage: f64,
@@ -400,6 +407,81 @@ pub struct Input {
     pub not_printed: Vec<RecordNotPrinted>,
     /// The store key comes from `CLEDION_AUDIT_KEY`, not from the folder's key file.
     pub key_from_environment: bool,
+    /// While the store holds no trace: the processes the folder's code scans found, each by its
+    /// repository and key, which the summary names as found by the scan, not measured yet.
+    pub found_by_scan: Vec<ScanProcess>,
+    /// What the folder's code scans found, when it holds one.
+    pub scan: Option<ScanFound>,
+}
+
+/// What the code scans of an audit folder found, as the report reads them.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ScanFound {
+    /// Each process the scans found, by its repository and key.
+    pub processes: Vec<ScanProcess>,
+    /// The calls to a model the scans found.
+    pub call_sites: u64,
+    /// The places that import an AI library or name a provider's address and that no call the
+    /// scans found explains.
+    pub leads_not_explained: u64,
+    /// Libraries the scans saw that the kit cannot price.
+    pub unpriced_libraries: Vec<String>,
+    /// The scans' own warnings, by code (`zero_not_trustworthy`, ...).
+    pub warnings: Vec<String>,
+}
+
+/// One process a code scan found, decided by the code alone. It is named by its repository and
+/// its key together: two repositories may each hold a process of the same key.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScanProcess {
+    /// `code:<path>::<function>`, with `path` from its repository's root.
+    pub process_key: String,
+    /// The repository the scan read, by the name its scan file gives it. Empty in a report
+    /// written before it was added.
+    #[serde(default)]
+    pub repository: String,
+    /// `can_move`, `test_first` or `keep`, by the move rules.
+    pub decision: String,
+    /// The rules that decided it.
+    pub reasons: Vec<String>,
+    /// The candidate model the rules name, when they name one.
+    pub candidate: Option<String>,
+    /// The problems the scan names, by kind.
+    pub problems: Vec<String>,
+}
+
+impl ScanProcess {
+    /// The process as a line names it: `<key> in <repository>`, or its key alone when the
+    /// repository is not known.
+    pub fn named(&self) -> String {
+        if self.repository.is_empty() {
+            self.process_key.clone()
+        } else {
+            format!("{} in {}", self.process_key, self.repository)
+        }
+    }
+}
+
+/// Section 9: what the code scans found, beside what the traces show; not joined to them. Its
+/// members are [`ScanFound`]'s, with the section's title and lines.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScanSection {
+    pub title: String,
+    /// Each process the scans found, by its repository and key.
+    pub processes: Vec<ScanProcess>,
+    /// The calls to a model the scans found.
+    pub call_sites: u64,
+    /// The places that import an AI library or name a provider's address and that no call the
+    /// scans found explains.
+    pub leads_not_explained: u64,
+    /// Libraries the scans saw that the kit cannot price.
+    pub unpriced_libraries: Vec<String>,
+    /// The scans' own warnings, by code (`zero_not_trustworthy`, ...).
+    pub warnings: Vec<String>,
+    pub lines: Vec<String>,
 }
 
 /// Low, expected and high, dollars a month.
@@ -461,12 +543,16 @@ pub struct ProcessOutcome {
 pub struct Summary {
     pub title: String,
     pub processes_found: usize,
-    /// The cost a month of the calls with a known price.
+    /// The cost a month of the calls with a known price, at the window's rate. Every cost a month
+    /// in the report is a month of `money.defaults.hours_a_month` hours, the money model's month.
     pub monthly_cost_usd: Option<f64>,
     /// Some calls have no known price, so the cost is partial.
     pub monthly_cost_partial: bool,
-    /// For a partial cost: each process's calls without a price taken at the average of its
-    /// calls with one. An extrapolation, not a known cost.
+    /// Always null since 0.1.3, and kept so a report of 0.1.2 still reads. Why: the cost counts
+    /// only the calls with a known price, and a call without one (no token counts, a local model,
+    /// a failed call, a model the price list lacks) adds nothing. Pricing such calls at the
+    /// average of the others guessed a price no source gave, so the summary says how many there
+    /// are instead. Reports of 0.1.2 and before held that extrapolation here.
     pub monthly_cost_extrapolated_usd: Option<f64>,
     pub bill: Option<BillCheck>,
     pub processes: Vec<ProcessOutcome>,
@@ -501,12 +587,15 @@ pub struct MapRow {
     pub label: String,
     pub calls: u64,
     pub requests_per_day: f64,
-    /// Per 30 days at the window's rate, the calls with a known price only.
+    /// A month of `money.defaults.hours_a_month` hours at the window's rate, the calls with a
+    /// known price only.
     pub monthly_cost_usd: Option<f64>,
     /// The share of calls whose cost is known; below 1 the cost is partial.
     pub cost_coverage: f64,
-    /// For a partial cost: the calls without a price taken at the average of those with one. An
-    /// extrapolation, not a known cost.
+    /// Always null since 0.1.3, and kept so a report of 0.1.2 still reads. Why: the cost counts
+    /// only the calls with a known price, and a call without one adds nothing; pricing it at the
+    /// average of the others guessed a price no source gave, so the row says how many calls are
+    /// unpriced instead. Reports of 0.1.2 and before held that extrapolation here.
     pub extrapolated_cost_usd: Option<f64>,
     pub models: Vec<ModelSeen>,
     pub latency_p50_ms: Option<i64>,
@@ -671,6 +760,10 @@ pub struct AuditReport {
     pub method: Method,
     pub measured_when: MeasuredWhen,
     pub data_handling: DataHandling,
+    /// What the folder's code scans found; present only when it holds a scan, and absent in a
+    /// report read from 1.0.0 or 1.1.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan: Option<ScanSection>,
 }
 
 /// `name` as a page shows it: at most [`NAME_CHARS`] characters, a longer one cut and marked.
@@ -741,6 +834,7 @@ pub fn build(input: &Input) -> AuditReport {
         method: sections::method(input),
         measured_when: sections::measured_when(input),
         data_handling: sections::data_handling(input, not_printed),
+        scan: sections::scan(input),
     }
 }
 

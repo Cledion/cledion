@@ -14,7 +14,16 @@ from capture.tests.harness import CAPTURE
 
 CLOUDS: Final = CAPTURE / "guides" / "clouds.md"
 INSTRUMENTED: Final = [
-    CAPTURE / "guides" / name for name in ("anthropic.md", "node.md", "python-openai.md")
+    CAPTURE / "guides" / name
+    for name in (
+        "anthropic.md",
+        "bedrock.md",
+        "google-genai.md",
+        "litellm.md",
+        "node.md",
+        "openllmetry.md",
+        "python-openai.md",
+    )
 ]
 
 # How an app sets the prompt's name and version (`cledion-traces/src/otel.rs` reads both).

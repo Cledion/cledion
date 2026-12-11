@@ -1,4 +1,6 @@
-//! Shared HTTP plumbing: POST JSON, map statuses, log codes and counts only.
+//! Shared HTTP plumbing: POST or GET JSON, map statuses, log codes and counts only.
+
+use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -6,14 +8,35 @@ use serde::Serialize;
 use crate::error::{from_reqwest, from_status};
 use crate::LlmError;
 
-/// POST `body` to `url` with `headers`, decode a success body as `T`.
+/// POST `body` to `url` with `headers`, decode a success body as `T`. The whole exchange, from
+/// connecting to the last byte of the answer, must end within `timeout`, whatever the client's
+/// own limit.
 pub(crate) async fn post_json<B: Serialize, T: DeserializeOwned>(
     http: &reqwest::Client,
     url: &str,
     headers: &[(&str, &str)],
     body: &B,
+    timeout: Duration,
 ) -> Result<T, LlmError> {
-    let mut rb = http.post(url).json(body);
+    answer(http.post(url).json(body), headers, timeout).await
+}
+
+/// GET `url` with `headers`, decode a success body as `T`, within `timeout` as [`post_json`].
+pub(crate) async fn get_json<T: DeserializeOwned>(
+    http: &reqwest::Client,
+    url: &str,
+    headers: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<T, LlmError> {
+    answer(http.get(url), headers, timeout).await
+}
+
+async fn answer<T: DeserializeOwned>(
+    mut rb: reqwest::RequestBuilder,
+    headers: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<T, LlmError> {
+    rb = rb.timeout(timeout);
     for (k, v) in headers {
         rb = rb.header(*k, *v);
     }

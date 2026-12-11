@@ -446,12 +446,12 @@
     },
     "margin": 0.03,
     "economics": {
-      "requests_per_day": 24.852071005917157,
-      "api_usd_month": 1.515834319526627,
-      "api_usd_per_request": 0.002033142857142857,
+      "requests_per_day": 26.21924018826871,
+      "api_usd_month": 1.4393014445292698,
+      "api_usd_per_request": 0.0018298285714285717,
       "self_hosted_usd_month": 68.94444444444444,
-      "saving_usd_month": -67.42861012491781,
-      "break_even_requests_per_day": 1130.3426810734288,
+      "saving_usd_month": -67.50514299991518,
+      "break_even_requests_per_day": 1255.9363123038095,
       "payback_months": null,
       "one_time_usd": 900.0
     },
@@ -503,7 +503,7 @@
       },
       {
         "label": "Cost today",
-        "value": "$1.52 a month at 24.9 calls a day (under $0.01 a call)"
+        "value": "$1.44 a month at 26.2 calls a day (under $0.01 a call)"
       },
       {
         "label": "Self-hosted",
@@ -511,11 +511,11 @@
       },
       {
         "label": "Saving",
-        "value": "none: self-hosting costs $67 a month more"
+        "value": "none: self-hosting costs $68 a month more"
       },
       {
         "label": "Break-even",
-        "value": "1,130 calls a day"
+        "value": "1,256 calls a day"
       },
       {
         "label": "Payback",

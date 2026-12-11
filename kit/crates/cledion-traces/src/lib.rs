@@ -11,8 +11,11 @@
 //! (Anthropic's `cache_read_input_tokens` and `cache_creation_input_tokens`, Converse's and
 //! Bedrock's log records' `cacheRead…` and `cacheWrite…`, Langfuse's usage types) has them added;
 //! a source that gives one input count (OpenAI's `prompt_tokens` and Gemini's
-//! `promptTokenCount`, which hold their cache reads, OpenTelemetry's `gen_ai.usage.input_tokens`,
-//! LangSmith's `prompt_tokens`, Datadog's `input_tokens`) is read as it is. A mapped CSV or JSON
+//! `promptTokenCount`, which hold their cache reads, LangSmith's `prompt_tokens`) is read as it
+//! is. OpenTelemetry's `gen_ai.usage.input_tokens` and Datadog's `input_tokens` should hold their
+//! cache reads and writes, but some OpenTelemetry instrumentations pass Anthropic's count on: an
+//! input smaller than its cache reads and writes together has them added, any other is read as it
+//! is ([`normal::input_holding_cache`]). A mapped CSV or JSON
 //! Lines column is read as the total the company maps, except the identity mapping's
 //! Anthropic-named column, which has its cache beside it added ([`mapped`]). `tokens_out` is
 //! every output token, reasoning included. Every part of a sum is read strictly (a whole count of
@@ -21,7 +24,12 @@
 //! Cache tokens are also carried apart, as `cache_read_tokens` and `cache_write_tokens`, by every
 //! reader that reports them: the Anthropic, Converse and Bedrock counts above, Langfuse's usage
 //! types that name a cache (a write when they say `creation` or `write`, else a read), the
-//! identity mapping's cache columns, and as reads OpenAI's `prompt_tokens_details.cached_tokens`
+//! identity mapping's cache columns, OpenTelemetry's `gen_ai.usage.cache_read.input_tokens` and,
+//! for writes, `gen_ai.usage.cache_write.input_tokens` (as Anthropic's SDK and the official
+//! instrumentation of it write it) or `gen_ai.usage.cache_creation.input_tokens` (each also as
+//! `..._input_tokens`), Datadog's
+//! `cache_read_input_tokens` and `cache_write_input_tokens`, and as reads OpenAI's
+//! `prompt_tokens_details.cached_tokens`
 //! and Gemini's `cachedContentTokenCount`, which already sit inside their input count and are
 //! never added to it again. The engine prices the uncached input (`tokens_in` less both), the
 //! cache reads and writes at the price table's cache rates, and the output; where the table holds
@@ -141,6 +149,21 @@ pub struct ExportRows {
     pub bad_lines: usize,
     pub records: usize,
     pub rows: Vec<TraceRow>,
+    /// For an OpenTelemetry source, each row's instrumentation scope, in the rows' order (empty
+    /// when the file names none); empty for the other sources.
+    pub scopes: Vec<String>,
+    /// Each file that could not be read, with why.
+    pub skipped: Vec<files::SkippedFile>,
+    /// Links under the source's folder: counted, never followed.
+    pub links: usize,
+    /// Folders past the depth limit, not entered.
+    pub too_deep: usize,
+    /// Model calls left out for want of a usable start time or id (OpenTelemetry spans).
+    pub unusable_calls: usize,
+    /// Model calls read whose start time is in another unit than the nanoseconds OTLP names.
+    pub other_time_units: usize,
+    /// Files passed over as unchanged since the source's last read ([`read_files_changed`]).
+    pub unchanged_files: usize,
 }
 
 /// A file source to read, with what its files do not say.
@@ -192,6 +215,18 @@ pub fn read_files(
     pseudo: &Pseudonymiser,
     level: PrivacyLevel,
 ) -> Result<ExportRows, TraceError> {
+    read_files_changed(source, pseudo, level, &mut |_| false)
+}
+
+/// [`read_files`], passing over each OpenTelemetry, Bedrock or Vertex file that `unchanged` says
+/// is as the source's last read found it: it is counted in `unchanged_files`, not read.
+/// Calls already stored are kept as they are, so a file read again would add nothing.
+pub fn read_files_changed(
+    source: &FileSource<'_>,
+    pseudo: &Pseudonymiser,
+    level: PrivacyLevel,
+    unchanged: &mut dyn FnMut(&Path) -> bool,
+) -> Result<ExportRows, TraceError> {
     let batch_of = |b: &batch::Batch<'_>, api: batch::Api| {
         if batch::api_of(b.dir) != Some(api) {
             return Err(TraceError::NoCalls);
@@ -210,28 +245,46 @@ pub fn read_files(
         FileSource::Jsonl(p, m) => return mapped::read_jsonl(p, m, pseudo, level),
     };
     let mut read = files::Read::default();
-    let list = files::list(path)?;
-    let (records, rows) = if kind == SourceKind::Otel {
-        let docs: Vec<serde_json::Value> = list
-            .iter()
-            .flat_map(|f| files::documents(f, &mut read))
-            .collect();
+    let list = files::list_counted(path, &mut read)?;
+    let mut passed_over = 0;
+    let list: Vec<_> = list
+        .into_iter()
+        .filter(|f| {
+            let same = unchanged(f);
+            passed_over += usize::from(same);
+            !same
+        })
+        .collect();
+    let mut stamps = otel::Stamps::default();
+    let (records, rows, scopes) = if kind == SourceKind::Otel {
+        let mut docs: Vec<serde_json::Value> = Vec::new();
+        for f in &list {
+            interrupt::check()?;
+            docs.extend(files::documents(f, &mut read));
+        }
+        interrupt::check()?;
+        stamps = otel::stamps(&docs);
+        let (scopes, rows) = otel::scoped_rows_with_logs(&docs, pseudo, level)
+            .into_iter()
+            .unzip();
         (
             docs.iter()
                 .map(|d| otel::operations(d).values().sum::<usize>())
                 .sum(),
-            otel::rows_with_logs(&docs, pseudo, level),
+            rows,
+            scopes,
         )
     } else {
         let mut records = 0;
         let mut rows = Vec::new();
         for f in &list {
+            interrupt::check()?;
             for doc in files::documents(f, &mut read) {
                 records += 1;
                 rows.extend(file_rows(kind, &doc, pseudo, level));
             }
         }
-        (records, rows)
+        (records, rows, Vec::new())
     };
     Ok(ExportRows {
         files: read.files,
@@ -239,6 +292,13 @@ pub fn read_files(
         bad_lines: read.bad_lines,
         records,
         rows,
+        scopes,
+        skipped: read.skipped,
+        links: read.links,
+        too_deep: read.too_deep,
+        unusable_calls: stamps.unusable,
+        other_time_units: stamps.other_units,
+        unchanged_files: passed_over,
     })
 }
 
@@ -295,12 +355,61 @@ pub enum TraceError {
     Decode,
     #[error("the files cannot be read")]
     Unreadable,
+    /// A source's path that does not exist or cannot be read, named with why (`UNREADABLE`).
+    #[error("{0}")]
+    PathUnreadable(String),
     #[error("the folder holds too many files")]
     TooManyFiles,
     #[error("the files hold no model calls this source writes")]
     NoCalls,
     #[error("Parquet files are not read yet")]
     ParquetNotRead,
+    #[error("the source answered with part of a page, again after asking again")]
+    Partial,
+    #[error("the workspace lists more projects than a read lists (100,000)")]
+    TooManyProjects,
+    #[error("the host is the site's web address, not its API's: use {0}")]
+    WebAddress(&'static str),
+    #[error("stopped (Ctrl-C)")]
+    Interrupted,
+    /// The files to read need more memory than is free (`NOT_ENOUGH_MEMORY`), by
+    /// [`files::memory_needed`]: nothing is read.
+    #[error(
+        "reading these files needs about {} of memory, and {} is free: read them in parts, \
+         moving the files into subfolders by time, each period's trace and log files \
+         together, each subfolder a source of its own in audit.toml",
+        files::amount(.needed),
+        files::amount(.available)
+    )]
+    NotEnoughMemory { needed: u64, available: u64 },
+}
+
+/// Ctrl-C: a request that the work under way stop at its next safe point (between files,
+/// batches of rows or pages), so that the store is closed before the process ends. Set once,
+/// never cleared: a stopped run ends.
+pub mod interrupt {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ASKED: AtomicBool = AtomicBool::new(false);
+
+    /// Asks the work to stop.
+    pub fn ask() {
+        ASKED.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether the work was asked to stop.
+    pub fn asked() -> bool {
+        ASKED.load(Ordering::SeqCst)
+    }
+
+    /// `Err(Interrupted)` once the work was asked to stop.
+    pub fn check() -> Result<(), super::TraceError> {
+        if asked() {
+            Err(super::TraceError::Interrupted)
+        } else {
+            Ok(())
+        }
+    }
 }
 
 impl TraceError {
@@ -313,10 +422,15 @@ impl TraceError {
             TraceError::Status(_) => "SOURCE_STATUS",
             TraceError::Network => "NETWORK",
             TraceError::Decode => "DECODE",
-            TraceError::Unreadable => "UNREADABLE",
+            TraceError::Unreadable | TraceError::PathUnreadable(_) => "UNREADABLE",
             TraceError::TooManyFiles => "TOO_MANY_FILES",
             TraceError::NoCalls => "NO_CALLS",
             TraceError::ParquetNotRead => "PARQUET_NOT_READ",
+            TraceError::Partial => "SOURCE_PARTIAL",
+            TraceError::TooManyProjects => "TOO_MANY_PROJECTS",
+            TraceError::WebAddress(_) => "DATADOG_WEB_ADDRESS",
+            TraceError::Interrupted => "INTERRUPTED",
+            TraceError::NotEnoughMemory { .. } => "NOT_ENOUGH_MEMORY",
         }
     }
 }

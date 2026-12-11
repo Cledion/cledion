@@ -6,7 +6,9 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::patterns::{next_char, Detector, PERSONAL, SECRETS};
+use crate::code::{names_a_call, names_code, Mode};
+use crate::finders::extra_secrets;
+use crate::patterns::{next_char, Assigned, Detector, PERSONAL, SECRETS};
 use crate::{Kind, PrivacyLevel, Redacted, Span};
 
 /// A run of ASCII letters and digits: the unit a rejected match is trimmed by.
@@ -309,14 +311,42 @@ fn find_with(detectors: &[Detector], text: &str) -> Vec<Span> {
     hits_with(detectors, text).into_spans()
 }
 
-/// The spans of `detectors` without their [`Detector::adjacent`] spans and with them; each
-/// regex runs once for both.
-fn find_with_both(detectors: &[Detector], text: &str) -> (Hits, Hits) {
+/// The secrets in `text`: the detectors' spans, then those found by where they stand
+/// ([`extra_secrets`]: gitleaks' rules, URLs, random values after a label, passwords in a sentence
+/// or under a password-like name). In code, a value a key-named detector finds that only names a
+/// value (a variable, an attribute, a call) is no secret ([`names_code`]); in text too, a call
+/// (`pwd = os.getcwd()`) is none ([`names_a_call`]).
+fn secret_hits(text: &str, mode: Mode) -> Hits {
+    let (_, all) = secret_hits_both(text, mode);
+    all
+}
+
+/// Whether a key-like rule's value at `start..end` is no secret: a name the code refers to, in
+/// code, or a call, anywhere.
+fn names_no_secret(
+    text: &str,
+    start: usize,
+    end: usize,
+    how: Option<Assigned>,
+    mode: Mode,
+) -> bool {
+    how.is_some_and(|how| {
+        names_a_call(text, start, end, how)
+            || (mode == Mode::Code && names_code(text, start, end, how))
+    })
+}
+
+/// [`secret_hits`] without the [`Detector::adjacent`] spans and with them; each regex runs once
+/// for both.
+fn secret_hits_both(text: &str, mode: Mode) -> (Hits, Hits) {
     let mut base = Hits::default();
     let mut all = Hits::default();
-    for detector in detectors {
+    for detector in SECRETS.iter() {
         let kind = detector.kind;
         for (start, end) in spans(detector, text) {
+            if names_no_secret(text, start, end, detector.assigned, mode) {
+                continue;
+            }
             let wide = is_wide(kind, &text[start..end]);
             base.add(text, Span { start, end, kind }, wide);
             all.add(text, Span { start, end, kind }, wide);
@@ -328,14 +358,139 @@ fn find_with_both(detectors: &[Detector], text: &str) -> (Hits, Hits) {
             }
         }
     }
+    for found in extra_secrets(text) {
+        if names_no_secret(text, found.start, found.end, found.assigned, mode) {
+            continue;
+        }
+        let span = Span {
+            start: found.start,
+            end: found.end,
+            kind: found.kind,
+        };
+        base.add(text, span, false);
+        all.add(text, span, false);
+    }
     (base, all)
 }
 
 /// Every secret in `text`, non-overlapping, sorted by start.
 pub fn find_secrets(text: &str) -> Vec<Span> {
-    find_with(&SECRETS, text)
+    secret_hits(text, Mode::Text).into_spans()
 }
 
+/// The name of the rule that finds `value` a secret, when it is one: `value` read alone, or,
+/// with `name`, as the value assigned to that name (`name = "value"`), so a rule that needs a
+/// key-like name before its value (`api_key`, `aws_secret`) can take it. The rules are the ones
+/// [`redact_text`] applies at every level: a gitleaks rule's id (`stripe-access-token`), or one
+/// of this crate's, named `cledion:` and what it finds (`cledion:password-assignment`). When
+/// several take it, the most specific is named: a key's own shape before a URL or a command
+/// line, before a key-like name's value, before gitleaks' generic rules and a random value after
+/// a label. `None` when no rule takes the value, and for a placeholder, a template or a lookup in
+/// its place (`${OPENAI_API_KEY}`, `<your-key>`, `{{ key }}`, `os.environ['KEY']`).
+pub fn secret_rule(name: Option<&str>, value: &str) -> Option<&'static str> {
+    if stands_for_a_value(value) {
+        return None;
+    }
+    let text = match name {
+        Some(name) => format!("{name} = \"{value}\""),
+        None => value.to_string(),
+    };
+    let from = text.len() - value.len() - usize::from(name.is_some());
+    let to = from + value.len();
+    let overlaps = |start: usize, end: usize| start < to && from < end && start < end;
+    let mut best: Option<(u8, &'static str)> = None;
+    let mut consider = |rule: &'static str| {
+        let tier = specificity(rule);
+        if best.is_none_or(|(t, _)| tier < t) {
+            best = Some((tier, rule));
+        }
+    };
+    for detector in SECRETS.iter() {
+        if spans(detector, &text)
+            .into_iter()
+            .chain(detector.adjacent.map(|a| a(&text)).unwrap_or_default())
+            .any(|(start, end)| overlaps(start, end))
+        {
+            consider(detector.rule);
+        }
+    }
+    for found in extra_secrets(&text) {
+        if overlaps(found.start, found.end) {
+            consider(found.rule);
+        }
+    }
+    best.map(|(_, rule)| rule)
+}
+
+/// Every span a rule takes in `text`, with the rule's name, before overlapping spans are resolved
+/// and before code's names are let go: the detectors', then [`extra_secrets`]'.
+pub(crate) fn rule_spans(text: &str) -> Vec<(usize, usize, &'static str)> {
+    let mut out = Vec::new();
+    for detector in SECRETS.iter() {
+        let adjacent = detector.adjacent.map(|a| a(text)).unwrap_or_default();
+        for (start, end) in spans(detector, text).into_iter().chain(adjacent) {
+            out.push((start, end, detector.rule));
+        }
+    }
+    for found in extra_secrets(text) {
+        out.push((found.start, found.end, found.rule));
+    }
+    out
+}
+
+/// How specific a rule is, most specific first: a key's own shape (the crate's), a gitleaks
+/// rule's, a URL's or a command line's, a key-like name's value, a connection string's, gitleaks'
+/// generic rules and those it limits to some files, a random value after a label.
+fn specificity(rule: &str) -> u8 {
+    match rule {
+        "cledion:random-value-after-a-label" => 6,
+        "cledion:connection-string" => 4,
+        "cledion:password-colon"
+        | "cledion:password-assignment"
+        | "cledion:pass-key"
+        | "cledion:pass-colon"
+        | "cledion:api-key-assignment"
+        | "cledion:token-assignment"
+        | "cledion:password-in-a-sentence"
+        | "cledion:secret-name-assignment" => 3,
+        "cledion:connection-url"
+        | "cledion:url-user-information"
+        | "cledion:url-query-secret"
+        | "cledion:command-line-password"
+        | "cledion:environment-default" => 2,
+        r if r.starts_with("generic") || path_limited(r) => 5,
+        r if r.starts_with("cledion:") => 0,
+        _ => 1,
+    }
+}
+
+/// Whether `rule` is a gitleaks rule gitleaks reads only in some files.
+fn path_limited(rule: &str) -> bool {
+    crate::gitleaks::RULES
+        .rules
+        .iter()
+        .any(|r| r.id == rule && r.path_limited)
+}
+
+/// Whether a value stands for one rather than being one: a template, a placeholder, a variable
+/// or an environment lookup.
+fn stands_for_a_value(value: &str) -> bool {
+    let v = value.trim().trim_matches(['"', '\'']).trim();
+    let variable = v.len() > 1
+        && v.starts_with('$')
+        && v[1..]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_');
+    v.is_empty()
+        || variable
+        || (v.starts_with("${") && v.ends_with('}'))
+        || (v.starts_with("{{") && v.ends_with("}}"))
+        || (v.starts_with('<') && v.ends_with('>'))
+        || v.starts_with("os.environ")
+        || v.starts_with("process.env.")
+        || v.contains("getenv(")
+        || crate::is_placeholder(v)
+}
 /// Every email address and phone number in `text`, non-overlapping, sorted by start.
 pub fn find_personal(text: &str) -> Vec<Span> {
     find_with(&PERSONAL, text)
@@ -344,8 +499,8 @@ pub fn find_personal(text: &str) -> Vec<Span> {
 /// All spans to redact at `level`: secrets always, personal data at [`PrivacyLevel::Strict`];
 /// fused where they overlap (a secret's kind wins), sorted by start; each with the kinds it
 /// stands for.
-fn find_all_counted(text: &str, level: PrivacyLevel) -> Vec<(Span, Kinds)> {
-    let secrets = hits_with(&SECRETS, text);
+fn find_all_counted(text: &str, level: PrivacyLevel, mode: Mode) -> Vec<(Span, Kinds)> {
+    let secrets = secret_hits(text, mode);
     let hits = if level == PrivacyLevel::Strict {
         with_personal(secrets, &hits_with(&PERSONAL, text))
     } else {
@@ -357,7 +512,7 @@ fn find_all_counted(text: &str, level: PrivacyLevel) -> Vec<(Span, Kinds)> {
 /// [`find_all_counted`]'s spans.
 #[cfg(test)]
 pub(crate) fn find_all(text: &str, level: PrivacyLevel) -> Vec<Span> {
-    find_all_counted(text, level)
+    find_all_counted(text, level, Mode::Text)
         .into_iter()
         .map(|(span, _)| span)
         .collect()
@@ -365,7 +520,7 @@ pub(crate) fn find_all(text: &str, level: PrivacyLevel) -> Vec<Span> {
 
 /// [`find_all`] without the [`Detector::adjacent`] spans and with them.
 pub(crate) fn find_all_both(text: &str, level: PrivacyLevel) -> (Vec<Span>, Vec<Span>) {
-    let (base, all) = find_with_both(&SECRETS, text);
+    let (base, all) = secret_hits_both(text, Mode::Text);
     if level != PrivacyLevel::Strict {
         return (base.into_spans(), all.into_spans());
     }
@@ -407,7 +562,19 @@ fn with_personal(secrets: Hits, personal: &Hits) -> Hits {
 /// addresses and phone numbers only at [`PrivacyLevel::Strict`]. Idempotent: redacting the
 /// output again changes nothing.
 pub fn redact_text(text: &str, level: PrivacyLevel) -> Redacted {
-    let hits = find_all_counted(text, level);
+    redact(text, level, Mode::Text)
+}
+
+/// [`redact_text`] for source code a model reads: a value written as a literal is masked
+/// whatever its shape, but a name the code refers to after a key-like name (`api_key=key`,
+/// `password=get_password()`, `token: str`) is left as written, as it holds no secret. A comment
+/// and a string are read as text.
+pub fn redact_code(text: &str, level: PrivacyLevel) -> Redacted {
+    redact(text, level, Mode::Code)
+}
+
+fn redact(text: &str, level: PrivacyLevel, mode: Mode) -> Redacted {
+    let hits = find_all_counted(text, level, mode);
     let mut out = String::with_capacity(text.len());
     let mut counts: BTreeMap<Kind, u32> = BTreeMap::new();
     let mut cursor = 0;
@@ -503,8 +670,25 @@ mod tests {
         hits
     }
 
-    fn find_all_by_scan(text: &str, level: PrivacyLevel) -> Vec<Span> {
+    /// [`find_by_scan`] over the secret detectors, then the secrets found by where they stand.
+    fn secrets_by_scan(text: &str) -> Vec<Span> {
         let mut hits = find_by_scan(&SECRETS, text);
+        for found in extra_secrets(text) {
+            let span = Span {
+                start: found.start,
+                end: found.end,
+                kind: found.kind,
+            };
+            if span.start < span.end {
+                merge_by_scan(&mut hits, span);
+            }
+        }
+        hits.sort_by_key(|h| (h.start, h.end));
+        hits
+    }
+
+    fn find_all_by_scan(text: &str, level: PrivacyLevel) -> Vec<Span> {
+        let mut hits = secrets_by_scan(text);
         if level == PrivacyLevel::Strict {
             for span in find_by_scan(&PERSONAL, text) {
                 merge_by_scan(&mut hits, span);
@@ -537,7 +721,7 @@ mod tests {
             }
         }
         for text in &texts {
-            assert_eq!(find_secrets(text), find_by_scan(&SECRETS, text), "{text:?}");
+            assert_eq!(find_secrets(text), secrets_by_scan(text), "{text:?}");
             assert_eq!(
                 find_personal(text),
                 find_by_scan(&PERSONAL, text),
@@ -553,6 +737,40 @@ mod tests {
         }
     }
 
+    /// In JSON written as text, a line break inside a string is the two characters `\n`: a bare
+    /// value ends there, and the next line stays.
+    #[test]
+    fn a_bare_value_in_json_text_stops_at_an_escaped_line_break() {
+        for text in [
+            r#"{"answer":"login with password=Vq5Po8Db6Qv7\nr2: next line"}"#, // gitleaks:allow
+            r#"{"answer":"Passwort: Vq5Po8Db6Qv7\nr2: next line"}"#,
+            r#"{"answer":"Server=db;Pwd=Vq5Po8Db6Qv7\nr2: next line"}"#,
+        ] {
+            for level in [PrivacyLevel::Standard, PrivacyLevel::Strict] {
+                let out = redact_text(text, level).text;
+                assert!(!out.contains("Vq5Po8Db6Qv7"), "{out}");
+                assert!(out.contains(r"\nr2: next line"), "{out}");
+            }
+        }
+    }
+    #[test]
+    fn secret_rule_names_the_rule_that_finds_a_value() {
+        let stripe = ["sk_live_", &"Ab3Cd4".repeat(5)].concat();
+        assert_eq!(secret_rule(None, &stripe), Some("cledion:service-key"));
+        assert_eq!(
+            secret_rule(Some("api_key"), "local-dev"),
+            Some("cledion:api-key-assignment")
+        );
+        let hex = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
+        assert_eq!(secret_rule(None, hex), None, "a bare hex value");
+        assert_eq!(
+            secret_rule(Some("signature"), hex),
+            Some("cledion:random-value-after-a-label")
+        );
+        for (name, value) in [(None, "hello world"), (Some("model"), "gpt-4o-mini")] {
+            assert_eq!(secret_rule(name, value), None, "{value}");
+        }
+    }
     #[test]
     fn strict_with_no_personal_span_keeps_the_secret_spans() {
         let text = "pwd=ab ".repeat(1_000);

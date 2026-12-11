@@ -22,6 +22,9 @@ here.
   cargo test --locked
   ```
 
+- For a change under `capture/`, also run its tests from the repository's root:
+  `uv run pytest capture/tests` ([`capture/README.md`, "How it is tested"](capture/README.md#how-it-is-tested)
+  says which need Docker).
 - Test data is invented. Never add traces, prompts, keys or records from a real company.
 - By contributing, you agree that your change is licensed under Apache-2.0, as [LICENSE](LICENSE)
   says.

@@ -131,8 +131,12 @@ pub fn any_tool_call(c: &Value) -> Option<Value> {
             c.get("name")?.as_str()?,
             c.get("input"),
         )),
+        // OpenTelemetry's part, as Node's OpenAI instrumentation writes a Responses item: the
+        // item's `call_id`, which a tool's result names, before the item's own `id`.
         Some("tool_call") => Some(tool_call(
-            c.get("id"),
+            c.get("call_id")
+                .filter(|v| !v.is_null())
+                .or_else(|| c.get("id")),
             c.get("name")?.as_str()?,
             c.get("arguments"),
         )),
@@ -273,6 +277,59 @@ pub fn from_unix_nanos(v: &Value) -> Option<OffsetDateTime> {
     OffsetDateTime::from_unix_timestamp_nanos(n).ok()
 }
 
+/// An instant from a Unix time whose unit its size tells: seconds, milliseconds, microseconds or
+/// nanoseconds since 1970 (below 10^11, 10^14 and 10^17, as Datadog's reader reads one), a
+/// number, whole or not, or the same as text; with whether it was in nanoseconds. A whole number
+/// is read exactly. `None` at or before 1970, past any date, or for anything else. Nanoseconds
+/// before March 1973 would be read as microseconds; no trace is that old.
+pub fn from_unix_any(v: &Value) -> Option<(OffsetDateTime, bool)> {
+    let per_unit = |magnitude: f64| -> i128 {
+        if magnitude < 1e11 {
+            1_000_000_000
+        } else if magnitude < 1e14 {
+            1_000_000
+        } else if magnitude < 1e17 {
+            1_000
+        } else {
+            1
+        }
+    };
+    let whole = match v {
+        Value::String(s) => s.trim().parse::<i128>().ok(),
+        Value::Number(n) => n
+            .as_i64()
+            .map(i128::from)
+            .or_else(|| n.as_u64().map(i128::from)),
+        _ => return None,
+    };
+    let (nanos, unit) = match whole {
+        Some(n) if n <= 0 => return None,
+        Some(n) => {
+            let unit = per_unit(n as f64);
+            (n.checked_mul(unit)?, unit)
+        }
+        None => {
+            let x = match v {
+                Value::String(s) => s.trim().parse::<f64>().ok()?,
+                Value::Number(n) => n.as_f64()?,
+                _ => return None,
+            };
+            if !(x.is_finite() && x > 0.0) {
+                return None;
+            }
+            let unit = per_unit(x);
+            let nanos = (x * unit as f64).round();
+            if nanos >= i128::MAX as f64 {
+                return None;
+            }
+            (nanos as i128, unit)
+        }
+    };
+    OffsetDateTime::from_unix_timestamp_nanos(nanos)
+        .ok()
+        .map(|t| (t, unit == 1))
+}
+
 /// An instant from RFC 3339, or from an ISO time without an offset (read as UTC), as some
 /// sources write it.
 pub fn parse_time(s: &str) -> Option<OffsetDateTime> {
@@ -341,6 +398,36 @@ pub fn input_with_cache(
         cache_read: part(read),
         cache_write: part(write),
     })
+}
+
+/// The input of a source whose input count should hold its cache reads and writes: OpenTelemetry's
+/// conventions ask it of `gen_ai.usage.input_tokens`, and OpenAI's counts and Datadog's
+/// `input_tokens` do; Anthropic's API counts them apart, and some instrumentations pass that on.
+/// An input smaller than its cache reads and writes together cannot hold them, so they are added
+/// to it; any other input is taken to hold them. A cache count is kept only beside an input count,
+/// and a negative count is no count. Known limit: an input counted apart that is still as large as
+/// its cache is read as holding it, so the cache is not added.
+pub fn input_holding_cache(input: Option<i64>, read: Option<i64>, write: Option<i64>) -> Input {
+    let valid = |n: Option<i64>| n.filter(|n| *n >= 0);
+    let (Some(input), read, write) = (valid(input), valid(read), valid(write)) else {
+        return Input::default();
+    };
+    let Some(cache) = read.unwrap_or(0).checked_add(write.unwrap_or(0)) else {
+        return Input::default();
+    };
+    let tokens = if input < cache {
+        input.checked_add(cache)
+    } else {
+        Some(input)
+    };
+    match tokens {
+        Some(_) => Input {
+            tokens,
+            cache_read: read,
+            cache_write: write,
+        },
+        None => Input::default(),
+    }
 }
 
 /// Redacts and pseudonymises a call into a row, its names too: they become the process key,

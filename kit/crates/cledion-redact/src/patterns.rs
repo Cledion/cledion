@@ -39,9 +39,34 @@ pub(crate) struct Detector {
     pub(crate) longest_window: Option<WindowSearch>,
     /// More valid spans of this kind, which a number touching them hides from the regex.
     pub(crate) adjacent: Option<AdjacentSearch>,
+    /// The rule's name, as [`crate::secret_rule`] gives it.
+    pub(crate) rule: &'static str,
+    /// How code may name a value instead of holding it, for a detector of a value assigned to a
+    /// key (`api_key=key`); `None` when its match is a secret wherever it stands.
+    pub(crate) assigned: Option<Assigned>,
+}
+
+/// Where a detector's value is in its span, for code that may name a value instead of holding it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Assigned {
+    /// The span is the value.
+    Value,
+    /// The span holds its key: the value follows the first `:` or `=`.
+    AfterSign,
 }
 
 impl Detector {
+    fn named(self, rule: &'static str) -> Self {
+        Detector { rule, ..self }
+    }
+
+    fn assigned(self, how: Assigned) -> Self {
+        Detector {
+            assigned: Some(how),
+            ..self
+        }
+    }
+
     /// The next span at or after byte `pos`, as `(start, end, match_end)`: the span's bytes
     /// and the end of the whole match (the consumed look-ahead character included). A span
     /// that is exactly a placeholder is already redacted and is passed over.
@@ -118,6 +143,8 @@ fn detector(
         validator,
         longest_window: None,
         adjacent: None,
+        rule: "",
+        assigned: None,
     }
 }
 
@@ -190,6 +217,11 @@ pub fn iban_valid(candidate: &str) -> bool {
     remainder == 1
 }
 
+/// Whether `candidate` has its country's IBAN length, by ISO 13616's registry; separators aside.
+pub fn iban_of_its_country_length(candidate: &str) -> bool {
+    crate::adjacent::iban_of_its_length(candidate)
+}
+
 /// Standard base64, its padding optional (a credential pasted without its `=` still counts).
 const BASE64: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
@@ -254,10 +286,15 @@ pub fn is_phone_number(candidate: &str) -> bool {
     (8..=15).contains(&digits)
 }
 
+/// The words a password is labelled with before a colon, in the languages a trace is likely written
+/// in ("Passwort: …", "mot de passe : …").
+pub(crate) const PASSWORD_LABELS: &str = r"password|passwd|passphrase|passwort|kennwort|contrase(?:\x{f1}|n)a|wachtwoord|senha|mot de passe|motdepasse|l\x{f6}senord|losenord|salasana|has\x{142}o|haslo";
+
 /// Key names whose value is a password. `pass` alone is matched only as a quoted key with a
 /// string value ([`PASS_KEY`], [`is_pass_key`]): its value is a grader's verdict or score
 /// (`{"pass": true}`, "Test pass: 5 of 6") far more often than a secret.
-const PASSWORD_KEYS: &str = "password|passwd|passphrase|pwd";
+const PASSWORD_KEYS: &str =
+    "password|passwd|passphrase|pwd|passwort|kennwort|contrase(?:\u{f1}|n)a|wachtwoord|senha|motdepasse";
 /// Key names whose value is an API key or a client secret (`x-api-key`, `DD-APPLICATION-KEY`).
 const API_KEY_KEYS: &str =
     "(?:api|application)[_-]?key|client[_-]?secret|secret[_-]?key|private[_-]?key";
@@ -302,6 +339,7 @@ fn assignment(kind: Kind, keys: &str) -> Detector {
         any_before,
         None,
     )
+    .assigned(Assigned::Value)
 }
 
 /// Secret-named keys, by the kind of secret their value is.
@@ -332,7 +370,8 @@ pub(crate) static SECRETS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
             r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\z)",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:private-key"),
         detector(
             Kind::Token,
             // `{"` encodes as eyJ or eyI; `{ ` as eyA; `{` and a newline, a return or a tab
@@ -340,46 +379,59 @@ pub(crate) static SECRETS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
             r"\be(?:y[AIJ]|w[0ko])[\w-]{5,}\.e(?:y[AIJ]|w[0ko])[\w-]{5,}\.[\w-]{10,}",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:jwt"),
+        // A URL with a password, its user name empty or not (`redis://:password@host`).
         detector(
             Kind::ConnectionString,
-            r#"(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|oracle|jdbc:[a-z]+|ftp|sftp|smtp|ldaps?)://[^\s:/@'"<>]+:[^\s@'"<>]+@[^\s'"<>]+"#,
+            r#"(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|oracle|jdbc:[a-z]+|ftp|sftp|smtp|ldaps?)://[^\s:/@'"<>]*:[^\s@'"<>]+@[^\s'"<>]+"#,
             any_before,
             None,
-        ),
+        )
+        .named("cledion:connection-url"),
         detector(
             Kind::ConnectionString,
-            r#"(?i)(?:\b(?:Server|Data Source|Host|AccountName)\s*=[^;\n]*;[^\n]*?)?\b(?:Password|Pwd|AccountKey|SharedAccessKey)\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|[^;\s'"]+);?"#,
+            r#"(?i)(?:\b(?:Server|Data Source|Host|AccountName)\s*=(?:[^;\n\\]|\\[^n\s])*;(?:[^\n\\]|\\[^n\s])*?)?\b(?:Password|Pwd|AccountKey|SharedAccessKey)\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|(?:[^;\s'"\\()]|\\[^n\s])+);?"#,
             any_before,
             None,
-        ),
+        )
+        .named("cledion:connection-string")
+        .assigned(Assigned::AfterSign),
         // New here: "password: hunter2" in notes, chats and config files (a quoted or a
-        // bare value; a placeholder in brackets is already redacted text).
+        // bare value; a placeholder in brackets is already redacted text), in the languages
+        // a trace is likely written in.
         detector(
             Kind::Password,
-            r#"(?i)\b(?:password|passwd|passphrase)\s*:\s*(?:"[^"\n]+"|'[^'\n]+'|[^\s\[]\S*)"#,
+            &format!(
+                r#"(?i)\b(?:{PASSWORD_LABELS})\s*:\s*(?:"[^"\n]+"|'[^'\n]+'|(?:[^\s\[\\]|\\[^n\s])(?:[^\s\\]|\\[^n\s])*)"#
+            ),
             any_before,
             None,
-        ),
-        assignment(Kind::Password, PASSWORD_KEYS),
-        detector(Kind::Password, PASS_KEY, any_before, None),
+        )
+        .named("cledion:password-colon")
+        .assigned(Assigned::AfterSign),
+        assignment(Kind::Password, PASSWORD_KEYS).named("cledion:password-assignment"),
+        detector(Kind::Password, PASS_KEY, any_before, None).named("cledion:pass-key"),
         // "pass: hunter2" in prose; a number or a fraction after it is a count or a score. A
         // quoted value runs to its closing quote, past escaped ones.
         detector(
             Kind::Password,
-            r#"(?i)\bpass[ \t]*:[ \t]*("(?:[^"\\\n]|\\.)+"|'(?:[^'\\\n]|\\.)+'|[^\s\[]\S*)"#,
+            r#"(?i)\bpass[ \t]*:[ \t]*("(?:[^"\\\n]|\\.)+"|'(?:[^'\\\n]|\\.)+'|(?:[^\s\[\\]|\\[^n\s])(?:[^\s\\]|\\[^n\s])*)"#,
             any_before,
             Some(is_pass_value),
-        ),
-        assignment(Kind::ApiKey, API_KEY_KEYS),
-        assignment(Kind::Token, TOKEN_KEYS),
+        )
+        .named("cledion:pass-colon")
+        .assigned(Assigned::Value),
+        assignment(Kind::ApiKey, API_KEY_KEYS).named("cledion:api-key-assignment"),
+        assignment(Kind::Token, TOKEN_KEYS).named("cledion:token-assignment"),
         // New here: an opaque credential after "Bearer" ([`is_bearer_credential`]).
         detector(
             Kind::Token,
             r"(?i)\bbearer[ \t]+([A-Za-z0-9._~+/-]{10,}=*)",
             any_before,
             Some(is_bearer_credential),
-        ),
+        )
+        .named("cledion:bearer"),
         // New here: a bare HTTP Basic credential, base64 of "user:password".
         Detector {
             longest_window: Some(crate::basic::longest_window),
@@ -389,51 +441,70 @@ pub(crate) static SECRETS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
                 any_before,
                 Some(is_basic_credential),
             )
-        },
+        }
+        .named("cledion:basic"),
         detector(
             Kind::ApiKey,
             r"\b(?:AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z0-9]{16}\b",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:aws-access-key-id"),
         detector(
             Kind::ApiKey,
             r#"(?i)aws.{0,20}?(?:secret|private)?.{0,20}?key.{0,5}?['"]?\s*[:=]\s*['"]?([A-Za-z0-9/+=]{40})(?:[^A-Za-z0-9/+=]|$)"#,
             any_before,
             None,
-        ),
+        )
+        .named("cledion:aws-secret-key"),
         detector(
             Kind::ApiKey,
             r"\b(AIza[0-9A-Za-z_-]{35})(?:[^0-9A-Za-z_-]|$)",
             any_before,
             None,
-        ),
-        detector(Kind::Token, r"\bya29\.[0-9A-Za-z_-]{20,}", any_before, None),
+        )
+        .named("cledion:google-api-key"),
+        detector(Kind::Token, r"\bya29\.[0-9A-Za-z_-]{20,}", any_before, None)
+            .named("cledion:google-oauth-token"),
         detector(
             Kind::ApiKey,
             r"\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{60,255})\b",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:github-token"),
         detector(
             Kind::Token,
             r"https://hooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:slack-webhook"),
         detector(
             Kind::ApiKey,
             r"\bxox[abposr]-[A-Za-z0-9-]{10,}",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:slack-token"),
         // New here: OpenAI ("sk-", "sk-proj-") and Anthropic ("sk-ant-") keys.
         detector(
             Kind::ApiKey,
             r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{20,})(?:[^A-Za-z0-9_-]|$)",
             any_before,
             None,
-        ),
+        )
+        .named("cledion:openai-anthropic-key"),
+        // Also: the keys of the AI and developer services an audit of AI traces meets,
+        // by their prefixes: Hugging Face, Stripe, LangSmith, Langfuse, Groq, xAI, Replicate,
+        // Perplexity, Pinecone, Tavily, GitLab, npm, SendGrid, Google OAuth client secrets.
+        detector(
+            Kind::ApiKey,
+            r"\b(?:hf_[A-Za-z0-9]{30,}|api_org_[A-Za-z0-9]{30,}|(?:sk|rk)_(?:live|test|prod)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9+/=]{20,}|lsv2_[a-z]{2}_[A-Za-z0-9_]{20,}|(?:pk|sk)-lf-[A-Za-z0-9-]{8,}|gsk_[A-Za-z0-9]{40,}|xai-[A-Za-z0-9]{40,}|r8_[A-Za-z0-9]{30,}|pplx-[A-Za-z0-9]{40,}|pcsk_[A-Za-z0-9_]{40,}|tvly-[A-Za-z0-9-]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|SG\.[A-Za-z0-9_-]{16,32}\.[A-Za-z0-9_-]{16,64}|GOCSPX-[A-Za-z0-9_-]{20,})",
+            any_before,
+            None,
+        )
+        .named("cledion:service-key"),
         Detector {
             adjacent: Some(crate::adjacent::ibans),
             ..detector(
@@ -442,7 +513,8 @@ pub(crate) static SECRETS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
                 any_before,
                 Some(iban_valid),
             )
-        },
+        }
+        .named("cledion:iban"),
         Detector {
             adjacent: Some(crate::adjacent::cards),
             ..detector(
@@ -451,9 +523,19 @@ pub(crate) static SECRETS: LazyLock<Vec<Detector>> = LazyLock::new(|| {
                 not_digit_or_dash,
                 Some(is_card_number),
             )
-        },
+        }
+        .named("cledion:card"),
     ]
 });
+/// The pattern of the keys of AI and developer services the crate finds by their prefixes
+/// (`cledion:service-key`), as written: it is also RE2, so the capture collector's patterns are made
+/// from it.
+pub(crate) fn service_key_pattern() -> &'static str {
+    SECRETS
+        .iter()
+        .find(|d| d.rule == "cledion:service-key")
+        .map_or("", |d| d.regex.as_str())
+}
 
 /// Soft hyphens and zero-width characters, which can split an address or a number unseen.
 const INVISIBLE: &str = r"\u{AD}\u{200B}\u{200C}\u{200D}\u{2060}\u{FEFF}";

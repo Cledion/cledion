@@ -202,11 +202,15 @@ fn site(tools: Option<Tools>) -> CallSite {
             string_parsed: false,
             timeout: Some(10.0),
             timeout_set: true,
+            timeout_may_be_set: false,
             retries: None,
             retries_unbounded: false,
             user_text_in_system: false,
         },
         found_by: Default::default(),
+        priced: true,
+        reason: None,
+        without_lead: false,
     }
 }
 
